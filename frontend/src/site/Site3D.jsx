@@ -4,12 +4,18 @@ import {
   MapPin, Sun, Tags, X,
 } from 'lucide-react'
 import { IconButton } from '../Controls.jsx'
+import { useResource } from '../useResource.js'
 import { hasModel } from '../unit/types.js'
 import { heights } from './amenities.js'
 import { sunAt } from './siteMetrics.js'
 import { createSiteViewer } from './three/viewer.js'
 import { places } from './three/places.js'
 import './site3d.css'
+
+// Same cacheable sheets as the 2D workspace. The ground view needs neither.
+const sheets = import.meta.glob('./cad/{B1,B2}.json', {
+  eager:true, import:'default', query:'?url&no-inline',
+})
 
 function HomePicker({ building, home, choose, onLine, onUnit }) {
   const rows = building.placements
@@ -71,12 +77,15 @@ export default function Site3D({ complex, building, saved, onSelect, onLine, onU
   const [open,setOpen] = useState(false)
   const [state,setState] = useState('loading')
   const [attempt,setAttempt] = useState(0)
+  const [sheet,setSheet] = useState('')
+  const {data,error,retry} = useResource(sheet ? sheets['./cad/'+sheet+'.json'] : null)
   const [place,setPlace] = useState(()=>{
     if (saved.view) return saved.view.place ?? ''
     const id = new URLSearchParams(location.search).get('sitePlace')
     return places.find(p=>p.id===id)?.id ?? ''
   })
   const [choice,choose] = useState(saved.home)
+  const level = places.find(p=>p.id===place)?.level
   const home = useMemo(()=>{
     const same = choice?.buildingId===building.id
     const index = same ? choice.index : 0
@@ -98,7 +107,8 @@ export default function Site3D({ complex, building, saved, onSelect, onLine, onU
         const initial = current()
         const view = saved.view ?? (initial.place ? {mode:initial.place,place:initial.place} : null)
         const scene = createSiteViewer(stage,complex.buildings,view,
-          {home:initial.home,pick:id=>pick(id),compass:compass.current,pin:pin.current,onPlace:setPlace})
+          {home:initial.home,pick:id=>pick(id),compass:compass.current,pin:pin.current,
+            onPlace:setPlace,onSheet:setSheet})
         scene.sunlight(initial.date,initial.minutes)
         viewer.current = scene
         setState('ready')
@@ -114,6 +124,11 @@ export default function Site3D({ complex, building, saved, onSelect, onLine, onU
       viewer.current = null
     }
   },[complex,saved,attempt])
+  useEffect(()=>{
+    if (!data || state!=='ready' || !sheet) return
+    viewer.current.loadFloor(sheet,data)
+    setSheet('')
+  },[sheet,data,state])
   useEffect(()=>{
     saved.home = home
     viewer.current?.select(home)
@@ -139,14 +154,25 @@ export default function Site3D({ complex, building, saved, onSelect, onLine, onU
         <button onClick={()=>frame('building')} title="앞쪽 동을 숨기고 선택 세대의 추정 창 위치 표시"><Crosshair/>동 확대</button>
         <label className="complex-place" data-active={!!place}><MapPin/>
           <select aria-label="주요 공간" value={place} onChange={e=>frame(e.target.value || 'all')}>
-            <option value="">주요 공간</option>
-            {places.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value="">층·주요 공간</option>
+            {places.filter(p=>p.level && p.id===p.level.toLowerCase()).map(p=>
+              <option key={p.id} value={p.id}>{p.name}</option>)}
+            {[[undefined,'지상·진입광장'],['B1','지하 1층 단면'],['B2','지하 2층 단면']].map(([floor,title])=>
+              <optgroup key={title} label={title}>
+                {places.filter(p=>p.level===floor && p.id!==floor?.toLowerCase()).map(p=>
+                  <option key={p.id} value={p.id}>{p.name}</option>)}
+              </optgroup>)}
           </select>
         </label>
       </div>
       <div role="group" aria-label="단지 표시">
-        <button aria-pressed={labels} onClick={()=>setLabels(!labels)}><Tags/>동 번호</button>
-        <button aria-expanded={open} onClick={()=>setOpen(!open)}><Sun/>그림자</button>
+        {level ? <>
+          <button onClick={()=>frame('b1')} aria-pressed={level==='B1'}><Layers/>지하 1층</button>
+          <button onClick={()=>frame('b2')} aria-pressed={level==='B2'}><Layers/>지하 2층</button>
+        </> : <>
+          <button aria-pressed={labels} onClick={()=>setLabels(!labels)}><Tags/>동 번호</button>
+          <button aria-expanded={open} onClick={()=>setOpen(!open)}><Sun/>그림자</button>
+        </>}
         <label><Building2/>
           <select aria-label="단지 3D 동 목록" value={building.id}
             onChange={e=>onSelect(complex.buildings.find(b=>b.id===e.target.value))}>
@@ -157,10 +183,11 @@ export default function Site3D({ complex, building, saved, onSelect, onLine, onU
     </div>
     <div className="complex-stage">
       <div className="complex-canvas" ref={host}>
-        <div className="complex-labels" hidden={!labels || state!=='ready'}>
+        <div className="complex-labels" hidden={(!labels && !level) || state!=='ready'}>
           {complex.buildings.map(b=><button type="button" key={b.id} data-building={b.id}
             aria-label={b.name+' 선택'} aria-pressed={building.id===b.id} title={b.name+' · 최고 '+b.floors+'층'}
-            onClick={()=>onSelect(b)} onDoubleClick={()=>frame('building')}>{b.id}</button>)}
+            onClick={()=>level && building.id===b.id ? viewer.current?.entrance(b.id) : onSelect(b)}
+            onDoubleClick={()=>frame('building')}>{b.id}</button>)}
         </div>
         <div className="complex-pin" ref={pin} hidden title="선택 세대의 추정 창 위치"/>
       </div>
@@ -176,7 +203,14 @@ export default function Site3D({ complex, building, saved, onSelect, onLine, onU
         <IconButton label="확대" icon={Plus} onClick={()=>viewer.current?.zoomBy(1.3)}/>
         <IconButton label="축소" icon={Minus} onClick={()=>viewer.current?.zoomBy(1/1.3)}/>
       </div>
-      {open && <SunPanel {...{date,minutes}} onDate={setDate} onTime={setMinutes} onClose={()=>setOpen(false)}/>}
+      {open && !level && <SunPanel {...{date,minutes}} onDate={setDate} onTime={setMinutes} onClose={()=>setOpen(false)}/>}
+      {sheet && state==='ready' && <div className="site-preview" role="status">
+        {error ? <>
+          <span>{sheet} 도면을 불러오지 못했습니다.</span>
+          <button onClick={retry}>다시 시도</button>
+          <button onClick={()=>frame('all')}>지상 전체 보기</button>
+        </> : sheet+' 단면을 구성하는 중…'}
+      </div>}
       {state!=='ready' && <div className="site-preview" role="status">
         {state==='loading' ? '단지 3D를 구성하는 중…' : <>
           <h2>단지 3D를 표시할 수 없습니다</h2>
@@ -187,10 +221,15 @@ export default function Site3D({ complex, building, saved, onSelect, onLine, onU
       </div>}
     </div>
     <div className="complex-caption">
-      <span>{complex.buildings.length}개 동 · {complex.buildings.reduce((total,b)=>total+b.households,0).toLocaleString('ko-KR')}세대</span>
-      <span className="complex-overview-note">{place ? '앞쪽 동 생략 · 마감·조경 추정' : '외장·조경은 개략 표현'}</span>
+      {level ? <>
+        <span>{level} 단면 · {level==='B1' ? '주차 도형 2,267면' : '주차 도형 2,684면'}</span>
+        <span>{level==='B1' ? '계획표 2,269면' : '창고 도형 3,241칸'} · 내부 마감 추정</span>
+      </> : <>
+        <span>{complex.buildings.length}개 동 · {complex.buildings.reduce((total,b)=>total+b.households,0).toLocaleString('ko-KR')}세대</span>
+        <span className="complex-overview-note">{place ? '앞쪽 동 생략 · 마감·조경 추정' : '외장·조경은 개략 표현'}</span>
+      </>}
       <span className="complex-focus-note">앞쪽 동 생략 · 창 위치 추정</span>
-      <span>드래그 회전 · 오른쪽 드래그 이동 · 휠 확대</span>
+      <span>WASD 또는 오른쪽 드래그로 이동 · 드래그로 회전 · 휠로 확대</span>
     </div>
     <HomePicker {...{building,home,choose,onLine,onUnit}}/>
   </div>

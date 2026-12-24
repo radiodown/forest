@@ -3,6 +3,7 @@ import { edge, rectangle } from './geometry.js'
 import { arc, between } from './places.js'
 import { metal, stone, trim, wood } from './details.js'
 import { cafe } from './plazas.js'
+import { playAreas } from './fixtures.js'
 
 function curve(nodes,n) {
   return new CatmullRomCurve3(nodes.map(([x,z])=>new Vector3(x,0,z)))
@@ -194,38 +195,69 @@ function neighborhood(m) {
   }
 }
 
-export const daycarePlots = [[572,425,617,445],[809,499,838,523]]
-function daycare(m,x,z,r,b) {
-  const bays = Math.round((r-x)/7.5), step = (r-x)/bays
-  m.box(x,z,r,b,0,4.53,'#bca892','#bdb9ae')
-  m.box(x-.45,z-.45,r+.45,b+.45,4.52,4.97,trim,stone,'tile')
-  m.box(x+.58,z+.58,r-.58,b-.58,4.97,5.06,'#8fae73')
-  m.floor(rectangle(x-1,b,r+1,b+5.65),.017,trim,'paver')
-  for (let i=0;i<bays;i++) {
-    const a = x+i*step, end = a+step
-    m.wall([a+.39,b+.04],[end-.35,b+.04],i===2?.04:.69,3.18,trim,'glass',1.1)
-    m.wall([end-.35,z-.04],[a+.39,z-.04],.68,3.18,trim,'glass',1.1)
-    if (i===2) {
-      m.box(a,b,end,b+2,3.24,3.53,metal)
-    } else {
-      m.hedge([a+.49,b+.86],[end-.56,b+.86],.04,.68,true)
+// A5-1019: the first nursery has a recessed central entrance. The
+// second continues under 207. Only its exposed part has a separate roof.
+export const daycarePlots = [
+  [[572,423.3],[572,441.9],[591.7,441.9],[591.7,439.55],[605.25,439.55],
+    [605.25,445.1],[618.4,445.1],[618.4,421.95],[598.9,421.95],[598.9,423.3]],
+  [[809,498.5],[809,522.2],[831.3,522.2],[831.3,520],[836.56,520],
+    [836.56,510.12],[846.55,510.12],[846.55,500.6],[819.6,500.6],[819.6,498.5]],
+]
+
+function daycare(m,plot,index) {
+  const y = .1, h = index ? 4.13 : 4.79
+  m.solid(plot,0,h-.21,'#ae9982','#bcb9ac')
+  m.solid(plot,h-.21,h,stone,'#98ad79')
+  plot.forEach((a,i)=>{
+    const {at,length} = edge(plot,i)
+    if (index && (i===4 || i===5)) return
+    const main = i===1, door = i===3
+    const accent = main || i===0 || (i===5 && !index)
+    const n = door ? 1 : Math.max(1,Math.round(length/6.1))
+    const step = length/n
+    m.beam(at(-.16),at(length+.16),h-(accent?.91:.45),h+.07,.62,accent?trim:stone,0,'tile')
+    if (length<3.2) return
+    if (door) {
+      m.beam(at(0,1.26),at(length,1.26),3.04,3.42,2.86,metal)
+      m.beam(at(.15,2.67),at(length-.15,2.67),3.055,3.11,.074,'#ffe6b4')
+      m.beam(at(0,2.42),at(length,2.42),.018,y,4.85,stone)
     }
-    if (i===1 || i===3) for (let k=0;k<7;k++) {
-      const u = a+.32+k*.29
-      m.box(u,b+.15,u+.12,b+.53,.12,4.51,wood)
+    for (let j=0;j<n;j++) {
+      const p = j*step, r = p+step
+      const from = p+(accent?.69:.61), to = r-.69, low = door?y:.78
+      const high = h-1.72
+      m.wall(at(from,.065),at(to,.065),low,high,'#ffedcf','glass',door?1.8:1)
+      for (const v of [low,high]) m.beam(at(from,.1),at(to,.1),v,v+.092,.16,metal)
+      for (let k=0;k<=4;k++) {
+        const u = from+(to-from)*k/4
+        m.beam(at(u,.036),at(u,.18),low,high,.07,metal)
+      }
+      if (!door && accent) {
+        for (let k=0;k<5;k++) {
+          const u = p+.07+k*.122
+          m.beam(at(u,.12),at(u,.42),y,h-.9,.078,k%2?wood:'#665343')
+        }
+        if (j===0 || j===n-1 || !main) m.beam(at(p,.01),at(p,.62),0,h+.07,.57,trim)
+        m.hedge(at(p+.5,1.02),at(r-.45,1.02),.02,.78,true)
+      }
     }
-    m.box(a-.23,b,a+.23,b+.72,0,4.84,trim,trim,'tile')
+    if (accent) m.beam(at(length,.01),at(length,.62),0,h+.07,.57,trim)
+    if (main) m.sign(at(.85,.324),at(12,.324),h-.8,h-.12,'어린이집  DAYCARE CENTER','#473e34')
+  })
+  if (index) {
+    m.floor(rectangle(808,522.26,847,527.45),.017,trim,'paver')
+    m.wall([836.62,522.68],[846.55,522.68],.76,3.02,trim,'glass',2)
+    m.beam([836.59,522.82],[846.55,522.82],3.2,4.07,.91,stone)
+    for (const x of [836.68,841.52,846.48]) m.box(x-.23,522.46,x+.23,523.22,0,3.78,trim)
+    m.hedge([837.2,523.8],[846,523.8],.02,.74,true)
+  } else {
+    m.floor([[571,442],[591.5,442],[591.5,439.6],[605.2,439.6],[605.2,445.2],
+      [619,445.2],[619,450],[571,450]],.017,trim,'paver')
   }
-  m.box(r-.23,b,r+.23,b+.72,0,4.84,trim,trim,'tile')
-  m.box(x-.32,b+.01,r+.32,b+.76,4.06,4.97,trim,trim,'tile')
-  for (const v of [x-.05,r+.05]) {
-    m.wall([v,z+.76],[v,b-.76],.69,3.18,trim,'glass',4)
-    for (let d=z;d<b;d+=6) m.box(v-.32,d,v+.32,d+.48,0,4.6,trim)
-  }
-  m.sign([x+.63,b+.78],[x+13.5,b+.78],4.12,4.9,'어린이집   DAY CARE CENTER','#493f37')
 }
 
-function play(m,x,z,k) {
+function play(m,x,z,k,index) {
+  const colors = [['#d7863b','#539794'],['#89a74b','#da6953'],['#628aaa','#e0a344'],['#db796b','#81adac']][index]
   for (const d of [-1,1]) {
     const a = x+4*k*d
     m.box(a-1.7*k,z-1.7*k,a+1.7*k,z+1.7*k,1.62*k,1.88*k,wood)
@@ -233,17 +265,51 @@ function play(m,x,z,k) {
       const r = a+u*k, b = z+v*k
       m.box(r-.12,b-.12,r+.12,b+.12,0,k*4.3,trim)
     }
-    m.solid(arc(a,z,2.65*k,2.65*k,0,315,7),4.23*k,4.61*k,trim,d===1?'#62a6a4':'#e48d37')
-    m.beam([a,z+1.7*k],[a+1.4*k*d,z+6.9*k],1.71*k,1.87*k,1.53*k,'#ecbc37',-1.72*k)
+    const tint = colors[d===1?1:0]
+    const roof = arc(a,z,2.65*k,2.65*k,0,315,7)
+    m.solid(roof,4.23*k,4.49*k,trim,tint)
+    roof.forEach((p,i)=>{
+      const q = roof[(i+1)%8]
+      m.face([p,q,[a,z],[a,z]],[4.49*k,4.49*k,5.28*k,5.28*k],tint)
+    })
+    const bottom = a+1.4*k*d
+    m.beam([a,z+1.7*k],[bottom,z+6.9*k],1.71*k,1.87*k,1.53*k,'#ecbc37',-1.72*k)
+    for (const side of [-1,1]) {
+      const offset = k*side*.76
+      m.beam([a+offset,z+1.69*k],[bottom+offset,z+6.9*k],1.73*k,2.18*k,.11*k,tint,-1.72*k)
+      m.beam([a+offset,z-1.62*k],[a+offset,z-4.98*k],1.8*k,1.91*k,.16*k,wood,-1.77*k)
+      m.beam([a+offset,z-1.62*k],[a+offset,z-4.98*k],2.59*k,2.69*k,.12*k,tint,-1.77*k)
+      m.box(a+offset-.05,z-5*k,a+offset+.05,z-4.89*k,.02,.88*k,tint)
+    }
+    m.stairs([a,z-4.95*k],[a,z-1.64*k],1.42*k,.02,1.88*k,10)
+    const post = a+1.43*d*k
+    m.beam([post,z-1.4*k],[post,z+1.4*k],2.87*k,2.99*k,.15*k,tint)
+    for (let i=-4;i<=4;i++)
+      m.box(post-.035,z+i*.29*k-.035,post+.035,z+i*.29*k+.035,1.88*k,2.94*k,wood)
   }
   m.beam([x-2.5*k,z],[x+2.5*k,z],1.65*k,1.8*k,1.86*k,wood)
   for (const d of [-1,1]) m.rail([x-2.54*k,z+d*.89*k],[x+2.54*k,z+d*.89*k],1.79*k,0,.76*k)
+  const u = x+(index%2 ? 10:-11)*k
+  const v = z+(index%2 ? -3:1)*k
+  m.solid(arc(u,v,4.2*k,3.65*k,0,350,35),0,.043,stone,'#daa577')
+  m.beam([u-2.8*k,v],[u+2.8*k,v],2.78*k,2.97*k,.22*k,colors[1])
+  for (const d of [-1,1]) {
+    const r = u+2.53*k*d, s = u+1.19*k*d
+    for (const side of [-1,1]) {
+      m.beam([r,v+side*1.75*k],[r,v],0,.22*k,.19*k,wood,2.76*k)
+      const a = s+side*.49*k
+      m.box(a-.029,v-.029,a+.029,v+.029,.61*k,2.81*k,metal)
+    }
+    m.box(s-.57*k,v-.28*k,s+.57*k,v+.28*k,.55*k,.66*k,colors[0])
+  }
+  for (const p of arc(x-2*k,z-8.3*k,7.6*k,3.12*k,170,337,7))
+    m.solid(arc(...p,.63*k,.63*k,0,330,11),0,.37*k,wood,trim)
 }
 
 export function parks(m) {
   signature(m)
   art(m)
   neighborhood(m)
-  for (const plot of daycarePlots) daycare(m,...plot)
-  for (const [x,z,k] of [[316,532,1],[633,407,1],[847,551,1],[580,404,.64]]) play(m,x,z,k)
+  daycarePlots.forEach((plot,i)=>daycare(m,plot,i))
+  playAreas.forEach(([x,z,k],i)=>play(m,x,z,k,i))
 }

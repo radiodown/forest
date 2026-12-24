@@ -3,7 +3,7 @@ import { tileSize } from './finishes.js'
 import { usesPlanProfile } from './types.js'
 import {
   Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter,
-  RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3,
+  RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3, Vector4,
 } from 'three'
 
 // The unit stays in mm, with +Z down the drawing and +Y up. Batch different
@@ -93,6 +93,13 @@ const fragmentShader = /* glsl */ `
   uniform highp sampler3D field;
   uniform sampler2D grain, samples;
   uniform bool samplesReady;
+  // Display centre and half-width use the same unreflected metres as pos.
+  uniform vec3 displayRun;
+  uniform vec4 recess[2];
+  uniform vec4 kitchenStrip[6];
+  uniform int stripCount;
+  uniform bool displayOn, displayVertical, bronzeGlass;
+  uniform int displayStyle;
   // Mirror within one cell and clamp the mip level before it can bleed
   // into the adjacent sample. Fall back to its mean sRGB in distant views.
   vec3 sampleProduct(vec2 q,vec2 footprint) {
@@ -181,6 +188,7 @@ const fragmentShader = /* glsl */ `
       float sky=smoothstep(-.5,.55,r.y);
       float band=pow(max(0.,1.-abs(r.y+.24*(r.x+r.z)-.15)),9.);
       base=product(uv/vec2(2.2,.94))*(.58+.23*sky)+vec3(.14,.15,.16)*band;
+      if (bronzeGlass) base=base*vec3(.30,.235,.186)+vec3(.054,.043,.028)*band;
       luster=.29;
     } else if (k==${finish.screen}) {
       base=sampleProduct(frontUV,min(fwidth(frontUV),vec2(.015,.032)));
@@ -200,9 +208,9 @@ const fragmentShader = /* glsl */ `
       luster=slab?.14:.08;
     } else if (k==1 || k==${finish.wideOak}) {
       vec2 q=p.zx;
-      // The two patterns are specified by sample only. Module sizes are illustrative.
+      // Paid wide flooring, catalogue p. 41. The base module is estimated.
       bool wide=k==${finish.wideOak};
-      vec2 span=wide?vec2(1.5,.165):vec2(.9,.095);
+      vec2 span=wide?vec2(1.215,.161):vec2(.9,.095);
       float row=floor(q.y/span.y);
       vec2 stagger=vec2(row*span.x*.352,0.);
       vec2 tile=floor((q+stagger)/span);
@@ -266,6 +274,39 @@ const fragmentShader = /* glsl */ `
     float task = exp(-5.*abs(y-1.47))*(rearRun+sideRun*(1.-smoothstep(.0,.47,abs(x-6.85))));
     float lamp = falloff(vec3((x-6.54)*3.7,(z-front+.55)*3.7,(y-1.54)*3.5));
     if (cabinetLight) light += vec3(1.,.84,.61)*task*1.1;
+    for (int i=0;i<2;i++) {
+      vec4 c=recess[i];
+      if (c.z==0.) break;
+      vec2 edge=abs(p.xz-c.xy)-c.zw;
+      float dist=max(edge.x,edge.y);
+      if (dist<.86) {
+        float rimGlow=exp(-6.*abs(dist)-6.*abs(2.41-y));
+        light+=vec3(1.,.86,.67)*(1.1*rimGlow+.18*exp(-3.*max(0.,dist)));
+      }
+    }
+    if (y>.81 && y<1.60) for (int i=0;i<6;i++) {
+      if (i>=stripCount) break;
+      vec4 u=kitchenStrip[i];
+      vec2 v=clamp(p.xz,u.xy,u.zw)-p.xz;
+      light+=vec3(1.,.84,.63)*1.14*exp(-4.*length(v)-3.4*abs(1.42-y));
+    }
+    if (displayOn) {
+      vec2 uvCase = displayVertical ? p.zx : p.xz;
+      float side = abs(uvCase.x-displayRun.x);
+      float back = abs(uvCase.y-displayRun.y);
+      if (side<displayRun.z+.18 && back<.68 && y>.67 && y<2.39) {
+        float band = max(0.,side-displayRun.z+.035);
+        float span = exp(-band*18.-back*4.);
+        float gap = abs(y-1.50);
+        if (displayStyle==0) gap=min(gap,min(abs(y-1.87),abs(y-2.30)));
+        else {
+          gap=min(gap,min(abs(y-1.77),abs(y-2.03)));
+          if (displayStyle==1) gap=min(gap,abs(y-2.30));
+        }
+        light += vec3(1.,.81,.53)*span*(.52+1.95*exp(-gap*8.))
+          * smoothstep(.67,.86,y)*(1.-smoothstep(2.31,2.39,y));
+      }
+    }
     if (floorLamp) light += vec3(1.,.81,.56)*lamp*1.55;
     if (bedsideScale>0.) {
       vec3 bulb=vec3(14.137-.287*bedsideScale, .84*bedsideScale,5.72);
@@ -299,6 +340,30 @@ const fragmentShader = /* glsl */ `
 
 export function surfaceMaterial(plan,onReady) {
   const tower=plan.key==='84B'
+  const display=plan.fittings.find(f=>f.display)?.display
+  const recess=[new Vector4(0,0,0,0),new Vector4(0,0,0,0)]
+  const kitchenStrip=Array.from({length:6},()=>new Vector4())
+  const coves=plan.installation?.ceiling.filter(c=>c.kind==='cove')??[]
+  coves.forEach(({x,z,w,d},i)=>recess[i].set(x,z,w/2,d/2).multiplyScalar(.001))
+  const upper=plan.selection?.kitchen && (!plan.spec?.terraces || plan.key==='152')
+    ? plan.fittings.filter(f=>f.item[0]==='counter' && f.item[5]==='wall').slice(0,6):[]
+  upper.forEach(({item:[,x,z,w,d,,front]},i)=>{
+    const side=front==='left'||front==='right'||(!front && d>w)
+    if (side) {
+      const a=front==='left'?x+w-350:x+350
+      kitchenStrip[i].set(a,z,a,z+d)
+    } else {
+      const b=front==='up'?z+d-350:z+350
+      kitchenStrip[i].set(x,b,x+w,b)
+    }
+    kitchenStrip[i].multiplyScalar(.001)
+  })
+  const displayRun=new Vector3()
+  if (display) {
+    const {start,length,left,right,front,depth}=display
+    const half=(length-left-right)/2
+    displayRun.set(start+left+half,front-depth+70,half).multiplyScalar(.001)
+  }
   const shell=usesPlanProfile(plan.key)
   const windows=plan.geometry.openings.filter(o=>o.exterior && o.kind==='glass').slice(0,24).map(o=>{
     const mid=(o.start+o.end)/2
@@ -322,6 +387,10 @@ export function surfaceMaterial(plan,onReady) {
       tower:{value:tower}, planWidth:{value:plan.width/1000},
       front:{value:tower?(plan.expanded?15.25:13.81):(plan.expanded?10.05:8.54)},
       coveLight:{value:false}, cabinetLight:{value:false}, floorLamp:{value:false},
+      recess:{value:recess},kitchenStrip:{value:kitchenStrip},stripCount:{value:upper.length},
+      bronzeGlass:{value:['99','113'].includes(plan.key)},
+      displayOn:{value:false},displayRun:{value:displayRun},displayVertical:{value:!!display?.vertical},
+      displayStyle:{value:['open','glass','flap'].indexOf(display?.style)},
       headLight:{value:false}, bedsideScale:{value:0},
       reflection:{value:plan.mirrored?1:0},
     },

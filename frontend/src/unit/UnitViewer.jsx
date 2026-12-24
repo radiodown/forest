@@ -7,7 +7,7 @@ import {
 import { Dialog, IconButton } from '../Controls.jsx'
 import { PaidButton, PaidPanel } from '../PaidOptions.jsx'
 import { usePlan } from '../plan/usePlan.js'
-import { roomAt } from './movement.js'
+import { kitchenView, roomAt } from './movement.js'
 import { createViewer } from './viewer.js'
 import { preset, fixtureGroup, shownForPlan } from './options.js'
 import FinishSchedule, { FinishPanel } from './FinishSchedule.jsx'
@@ -77,6 +77,9 @@ function Help({address,plan,wall,selection,close}) {
       <p>실내에서 화면을 끌어 시선을 돌리고, WASD나 왼쪽 아래 이동 패드로 걸어보세요. 문 가까이에서 E를 누르면 방문을 여닫습니다. Esc로 입체 평면도로 돌아갑니다.</p>
       {!!Object.keys(plan.selection).length && <p>‘옵션’에서 고른 항목은 도면과 공유합니다. 현관중문과 유리 미닫이문은 가까이에서 E로 여닫을 수 있습니다. 기본 배치로 돌아가려면 ‘옵션’에서 ‘선택 초기화’를 누르세요.</p>}
       <h3>도면과 마감 기준</h3>
+      {kitchenView(plan) && <p>주방특화는 옵션 카탈로그 28~29쪽과
+        <a href="https://unjeong-iparkcity.com/contents/sub04_02.php" target="_blank" rel="noreferrer"> 사이버 모델하우스(74·84A·113)</a>를 참고했습니다.
+        그 외 타입의 장식장 구성과 각 타입의 선반 높이, 문 분할, 조명은 예시입니다. 연출 소품은 ‘가구·옵션’에서 끌 수 있습니다.</p>}
       <p>3D 평면과 공간별 면적은 건축도의 치수를 기준으로 합니다. 벽체와 마감 두께에 따라 실제 실내 치수가 달라질 수 있습니다.</p>
       <FinishSchedule plan={plan} selection={selection}/>
       <p>‘마감재’에서 기본형과 유상 품목을 비교하세요. ‘가구·옵션’의 ‘기본시공’은 가구와 마감을 함께 초기화합니다. ‘도면 기준’과 ‘모두 끄기’에서는 선택한 마감이 유지됩니다.</p>
@@ -109,6 +112,8 @@ export default function UnitViewer({home,expansion,furnishing,options:[selection
   const [expanded,setExpanded] = expansion
   const {address,wallData,wall,plan} = usePlan(home,expanded,true,selection)
   const { rooms } = plan
+  const feature=kitchenView(plan)?.name
+  const shortcuts=feature ? ['거실','주방',feature,...primary.slice(2)] : primary
   const basic=useMemo(()=>({shown:preset('basic',plan.key),sizes:{}}),[plan.key])
   const [layout=basic,setLayout] = furnishing
   const [status,setStatus] = useState(initial)
@@ -271,12 +276,13 @@ export default function UnitViewer({home,expansion,furnishing,options:[selection
         {blocked?'한 걸음 물러나세요':door?'문 닫기':'문 열기'} <kbd>E</kbd>
       </button>}
       <div className="unit-bar unit-rooms" role="group" aria-label="실내 바로가기">
-        {primary.filter(name=>plan.rooms.some(r=>r.room===name)).map(name=>
+        {shortcuts.filter(name=>name===feature || plan.rooms.some(r=>r.room===name)).map(name=>
           <button key={name} aria-pressed={inside&&name===room} onClick={()=>watch(name)}>{name}</button>)}
         <label>
-          <MapPin size={15}/>{inside && !primary.includes(room) ? room : '공간 선택'}<ChevronDown size={15}/>
+          <MapPin size={15}/>{inside && !shortcuts.includes(room) ? room : '공간 선택'}<ChevronDown size={15}/>
           <select value="" aria-label="공간 선택" onChange={e=>watch(e.target.value)}>
             <option value="" disabled>공간 선택</option>
+            {feature==='주방 장식장' && <option>{feature}</option>}
             {plan.rooms.map(({room})=><option key={room}>{room}</option>)}
           </select>
         </label>

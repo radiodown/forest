@@ -3,12 +3,12 @@ import { counter, doubleDoor, gap, h, slide, storage, v } from './wallGeometry.j
 // Only the seven expanded layouts in data/타입별 유상옵션 평면도 have
 // option drawings. The blue callouts on 99 and 113 are free alternatives.
 const kitchen = {
-  74:'조리대와 상부장 변경',
-  '84A':'아일랜드 연장과 상부장 변경',
+  74:'복도 팬트리 축소와 조명형 유리 장식장',
+  '84A':'팬트리 2를 개방형 장식장과 키큰장으로 변경',
   '84B':'조리대 연장과 쿡탑 이동',
-  '84C':'아일랜드와 상부장 변경',
-  99:'알파룸을 주방과 통합',
-  113:'아일랜드 확장과 주방 가구 변경',
+  '84C':'현관 팬트리 확장과 팬트리 2 자리의 장식장·복도장',
+  99:'알파룸을 주방과 통합하고 팬트리 2 확장',
+  113:'아일랜드 확장과 조명형 유리 장식장',
 }
 const dress113 = [
   ['multi','드레스룸특화 1','멀티룸과 드레스룸'],
@@ -24,7 +24,11 @@ const penthouseEntries={
 
 export function paidOptions(typeId) {
   const key=typeId.split('-')[0]
-  if (Object.hasOwn(penthouseEntries,key)) return [{id:'entry',name:'현관중문',note:'원슬라이딩'}]
+  if (Object.hasOwn(penthouseEntries,key)) return [
+    {id:'entry',name:'현관중문',note:'원슬라이딩'},
+    {id:'dress',name:'드레스룸특화',note:['192','197'].includes(key)?'침실 4':'침실 1'},
+    ...(key==='152'?[{id:'dress4',name:'드레스룸특화',note:'침실 4'}]:[]),
+  ]
   if (key!=='63' && !Object.hasOwn(kitchen,key)) return []
   const groups=[{id:'entry',name:'현관중문',note:'유리 슬라이딩 도어'}]
   if (kitchen[key]) groups.push({id:'kitchen',name:'주방특화',note:kitchen[key]})
@@ -211,6 +215,55 @@ function dressing113(plan,mode) {
   replaceRooms(plan,['드레스룸','침실 2','파우더룸'],...rooms)
 }
 
+// Catalogue pp. 11–14. In the penthouses the order of the room labels
+// differs from the bedroom they serve. Preserve the exterior, bathroom
+// and plant-room access and only move the internal closet divider.
+function penthouseDressing(plan) {
+  const {key,frame,paid}=plan
+  const remove=(vertical,axis)=>{ frame.runs=frame.runs.filter(r=>r.vertical!==vertical || r.axis!==axis) }
+  function slider(axis,start) {
+    const run=frame.runs.find(r=>r.axis===axis && r.slots.some(s=>s[0]===start))
+    run.slots=run.slots.map(([a,b,...rest])=>a===start?screen(a,b,1):[a,b,...rest])
+  }
+  // Face the illuminated shelves towards the aisle, including short returns.
+  for (const item of frame.fittings) {
+    const [kind,x,z,w,d,id,front]=item
+    if (kind!=='storage' || front || !id.startsWith('dress')) continue
+    if (id==='dress3' ? !paid.dress4 : !paid.dress) continue
+    if (key==='152' && (z===5020 || (id==='dress2' && x===27950))) item[6]=w>d?'up':'left'
+    if (key==='171' && x===30600) item[6]='left'
+    if (key==='192' && x===49570) item[6]='left'
+    if (key==='197' && z===3980) item[6]='up'
+  }
+  if (paid.dress4) {
+    remove(true,19770)
+    slider(20990,3730)
+    frame.fittings.push(storage('dress3',19770,5020,20990,5500,'up'))
+  }
+  if (!paid.dress) return
+  removeStorage(frame,'powder')
+  if (key==='192') {
+    remove(false,4140)
+    slider(5360,48380)
+    frame.fittings.push(storage('dress2',49570,4140,50180,5360,'left'))
+  } else if (key==='197') {
+    remove(true,44940)
+    slider(46180,3500)
+    frame.fittings.push(storage('dress2',44940,2425,46180,2970,'down'))
+  } else {
+    const type152=key==='152'
+    const axis=type152?26610:29300
+    const start=type152?5500:5250, end=type152?6830:6610
+    const name=type152?'dress2':'dress'
+    const right=type152?28580:31180
+    const lower=type152?26590:29200
+    frame.runs=frame.runs.filter(r=>r.vertical || r.axis!==end || r.start!==lower)
+    frame.runs.push(h(end,lower,axis,110),v(axis,start,end,110,screen(start+85,end-85,1)))
+    frame.fittings.push(storage(name,right-580,type152?4800:4250,right,end,'left'))
+    replaceRooms(plan,['파우더룸'])
+  }
+}
+
 function specialKitchen(plan) {
   const {key,frame}=plan
   const tops=frame.fittings.filter(item=>item[0]==='counter')
@@ -221,11 +274,15 @@ function specialKitchen(plan) {
     frame.runs.find(r=>r.vertical && r.axis===6200).start=2450
     frame.runs.push(h(2450,4460,6200,115))
     replaceRooms(plan,['알파룸'])
+    // 99 paid floor plan inset: a freestanding island below the rear
+    // counter. Keep the room annotation in the aisle on the dining side.
+    Object.assign(plan.rooms.find(r=>r.room==='주방'),{x:8390,y:4050})
     removeStorage(frame,'pantry2')
     frame.fittings.push(storage('pantry2',4460,2450,6200,2740),
       storage('pantry2',4670,2790,5050,5250),storage('pantry2',5050,4890,6200,5250))
     // Keep the worktops below the sink and hob symbols in SVG paint order.
     frame.fittings=[counter(4460,100,10680,1090),counter(4460,1090,5170,2450,'wall','right'),
+      counter(7000,2140,9700,3070,'island','up'),
       ...frame.fittings.filter(([kind])=>kind!=='counter')]
     hob.splice(1,3,7350,675,0)
   } else if (key==='113') {
@@ -243,6 +300,8 @@ function specialKitchen(plan) {
     frame.runs.push(v(6160,4520,6540,110))
     removeStorage(frame,'pantry1','pantry2')
     frame.fittings.push(storage('pantry1',5780,4520,6160,6515,'left'),
+      storage('pantry1',4780,4520,5780,4790,'down'),
+      storage('hall',4780,6080,5780,6540,'down'),
       storage('tall',6160,4660,6690,6520,'right'))
     replaceRooms(plan,['팬트리 1','팬트리 2'],room('팬트리 1',5420,5850,225))
   } else {
@@ -257,7 +316,8 @@ function specialKitchen(plan) {
       frame.runs.push(v(6120,3390,4920,110))
       removeStorage(frame,'pantry2')
       frame.fittings.push(storage('pantry2',4480,3390,6120,3720),
-        storage('pantry2',4480,3720,4800,4810),storage('pantry2',5820,3720,6120,4810))
+        storage('pantry2',4480,3720,4800,4810),storage('pantry2',5820,3720,6120,4810),
+        storage('tall',6120,2910,6760,4860,'right'))
     } else {
       frame.runs=frame.runs.filter(r=>!(r.vertical && r.axis===5210 && r.start===3330))
       removeStorage(frame,'pantry2')
@@ -278,7 +338,10 @@ export function applyPaidOptions(plan,selection) {
   plan.paid=paid
   if (paid.kitchen) specialKitchen(plan)
   if (paid.bedroom) bedroom(plan,paid.bedroom)
-  if (paid.dress) dressing(plan,paid.dress)
+  if (paid.dress || paid.dress4) {
+    if (Object.hasOwn(penthouseEntries,plan.key)) penthouseDressing(plan)
+    else dressing(plan,paid.dress)
+  }
   if (paid.entry) entryDoor(plan)
 }
 
@@ -288,9 +351,68 @@ export function fittingOption(plan,[kind,,,,,id]) {
   const {paid,key}=plan
   if (paid.kitchen && ['counter','sink','hob'].includes(kind)) return 'kitchen'
   if (kind!=='storage') return
+  if (plan.selection?.kitchen && (id==='tall' || id===kitchenPantries[key]?.shelf ||
+      (id==='hall' && key==='84C'))) return 'kitchen'
   if (plan.selection?.wardrobeMove && ['closet2','closet3','closet4'].includes(id)) return 'wardrobeMove'
   if (paid.bedroom && ['closet3','dressExtra'].includes(id)) return 'bedroom'
+  if (Object.hasOwn(penthouseEntries,key)) {
+    if (id==='dress3' && paid.dress4) return 'dress4'
+    if (paid.dress && (id==='dress2'||(id==='dress' && ['152','171'].includes(key)))) return 'dress'
+    return
+  }
   if (paid.dress && (id==='dress' || id==='powder' || (key==='113' && id==='dress2'))) return 'dress'
+}
+
+// The hall and kitchen have other doors on the same wall. Identify the
+// pantry opening by its jamb as well as the axis. Panel ends are in mm.
+const kitchenPantries={
+  '74': {shelf:'pantry2',axis:4920,jamb:5030,ends:[4480,6470]},
+  '84A':{shelf:'pantry3',axis:3330,jamb:5280,ends:[4760,6215]},
+  '84C':{shelf:'pantry1',axis:4780,jamb:4800,ends:[4625,6480],side:-1},
+  '99': {shelf:'pantry2',axis:6200,jamb:3730,ends:[2450,5250]},
+  '113':{shelf:'kitchenPantry',axis:7190,jamb:1160,ends:[1070,2710]},
+  '171':{shelf:'pantry2',axis:3310,jamb:780,ends:[130,2180]},
+  '192':{shelf:'pantry2',axis:5360,jamb:27290,ends:[26650,28680]},
+  '197':{shelf:'pantry2',axis:5360,jamb:27290,ends:[26650,28680]},
+}
+
+// Use the existing opening and threshold for the floor calculation. The
+// cabinet leaves are fittings on that opening, shared by the two renderers.
+export function furnishedOpening(plan,o) {
+  if (o.kind!=='slide') return o
+  if (plan.selection?.fridge && o.vertical && ((plan.key==='152' && o.axis===7560) ||
+      (plan.key==='171' && o.axis===6880))) return {...o,kind:'gap'}
+  if (!plan.selection?.kitchen) return o
+  // The short return in 84C opens onto the corridor cupboard, not into
+  // the enlarged pantry. Keep the existing floor boundary behind the front.
+  if (plan.key==='84C' && !o.vertical && o.axis===6540 && o.start===4950)
+    return {...o,kind:'cabinet'}
+  const front=kitchenPantries[plan.key]
+  if (!front || front.axis!==o.axis || front.jamb!==o.start) return o
+  return {...o,kind:'door',paired:true,side:front.side??1,pantry:front}
+}
+
+// Kitchen catalogue pp. 28–29. Distances along the cabinet run are taken
+// from its clipped edges. The side modules and display widths are estimates.
+export function kitchenDisplay(key,{item,rings,option}) {
+  if (option!=='kitchen' || item[5]!=='tall') return
+  const vertical=item[6]==='right'
+  const axis=vertical?1:0
+  const along=rings[0].map(p=>p[axis]), normal=rings[0].map(p=>p[1-axis])
+  const front=Math.max(...normal)
+  // A return in 171-P leaves a narrow scribe at the end of the run.
+  const start=Math.min(...along.filter((_,i)=>normal[i]<front-30))
+  const length=Math.max(...along)-start
+  if (length<1000) return
+  const depth=front-Math.max(...normal.filter(v=>v<front-30))
+  const [style,left,right]=({
+    '74':['glass',26,26],
+    '84A':['open',335,335],
+    '84C':['open',260,455],
+    '113':['flap',470,470],
+    '152':['glass',320,320],
+  })[key] ?? ['flap',510,510]
+  return {vertical,start,length,front,depth,style,left,right}
 }
 
 // Retain all source coordinates and counts. Regroup marks in converted
@@ -306,7 +428,8 @@ export function optionOutlets({key,paid,electrical},locate) {
   if (key==='84A' && paid.kitchen) affected['팬트리 2']='주방'
   if (key==='84C' && paid.kitchen) affected['팬트리 2']='팬트리 1'
   if (paid.dress) {
-    affected['파우더룸']=key==='84B'?'드레스룸 1':'드레스룸'
+    affected['파우더룸']=({ '84B':'드레스룸 1',152:'드레스룸 2',171:'드레스룸 1',
+      192:'드레스룸 2',197:'드레스룸 2' })[key]??'드레스룸'
     if (key==='113') {
       affected['드레스룸']=paid.dress==='split'?'드레스룸 1':'드레스룸'
       affected['침실 2']=({multi:'멀티룸',wrap:'드레스룸',split:'드레스룸 2'})[paid.dress]

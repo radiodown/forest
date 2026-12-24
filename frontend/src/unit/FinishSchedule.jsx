@@ -72,6 +72,7 @@ export function FinishPanel({plan,layout,setLayout,close,watch,currentRoom}) {
 
 export default function FinishSchedule({plan,selection,f=finishes(plan,selection),watch,currentRoom}) {
   const upgrades=f.groups.filter(g=>g.active.id!=='basic').map(g=>g.title)
+  if (plan.selection.entryFinish) upgrades.push('현관 방화문 측벽')
   if (f.shelf) upgrades.push('드레스룸 선반·벽 패널')
   const changed=upgrades.length>0
   const walls=new Map()
@@ -84,11 +85,15 @@ export default function FinishSchedule({plan,selection,f=finishes(plan,selection
   const rows=[
     ['바닥 마감',f.wood],['공통 천장',f.ceiling],['방문 · 걸레받이',f.trim],['창호 안쪽',f.window],
     ['현관 바닥',f.room('현관').floor],['현관 디딤판 · 걸레받이',f.natural],
-    ['현관 · 복도 벽',f.hallWall],['거실 벽',f.room('거실').wall],['거실 아트월',f.art],['소파 뒷벽',f.sofaWall],
+    ['현관 벽',f.room('현관').wall],['복도 벽',f.hallWall],
+    ...(plan.selection.entryFinish?[['현관 방화문 측벽',f.trim]]:[]),
+    ...(plan.selection.hall||plan.selection.entryFinish && plan.spec?.terraces?[['특화 PET판넬',f.cabinet]]:[]),
+    ['거실 벽',f.room('거실').wall],['거실 아트월',f.art],['소파 뒷벽',f.sofaWall],
     ['현관 신발장',f.cabinet],['팬트리 문',f.pantry],
     ...(f.shelf?[['특화 드레스룸 선반',f.shelf],['특화 드레스룸 벽 패널',f.backing]]:[]),
     ['주방 상판',f.top],['주방 벽',f.splash],['주방 상부장 도어',f.upperDoor],['주방 하부장 도어',f.lowerDoor],
     ...(plan.fittings.some(({item})=>item[5]==='tall')?[['주방 키큰장',f.tall]]:[]),
+    ...(plan.fittings.some(r=>r.display)?[['주방 장식장 상판 · 뒷벽',f.displayStone]]:[]),
     ['욕실 바닥',f.bathTile],
     ...Array.from(walls.values(),({names,paint})=>[[...names].join(' · ')+' 벽',paint]),
     ['발코니 바닥',f.room('발코니').floor],['발코니 벽 · 천장',f.room('발코니').wall],
@@ -108,6 +113,12 @@ export default function FinishSchedule({plan,selection,f=finishes(plan,selection
     </div>}
     <p>타일은 화면의 가로 × 세로 방향으로 표기합니다.</p>
     <dl>{rows.map(([label,paint])=><Swatch key={label} {...{label,paint}}/>)}</dl>
+    {plan.installation.fridge.length>0 && <p>빌트인 냉장고 · {plan.installation.fridge.map(m=>m.name).join(' + ')}</p>}
+    {plan.installation.fridge.some(m=>m.scaled) && <p>가전 선택 후 칸막이 상세 치수가 없어 기본 도면의 개구부 폭에 맞춘 예시입니다.</p>}
+    {plan.selection.dishwasher && <p>식기세척기 · LG {plan.selection.dishwasher.toUpperCase()}PT · 하부장 동일 마감</p>}
+    {plan.selection.windows && <p>외부창호 · profine KPS88 · {plan.selection.windows==='living'?'거실':'지정 위치 전체'}</p>}
+    {plan.selection.fan && <p>욕실팬 · 힘펠 FHD3-C150P</p>}
+    {plan.selection.bidet && <p>일체형 비데 · 아메리칸 스탠다드 플랫내추럴</p>}
     {sinks.map(({bowl,tap})=><p key={bowl}>{bowl==='CANOVA 540'?'아일랜드 보조':'주방'} 싱크볼 {bowl} · 수전 {tap}</p>)}
     <p>색상과 무늬는 자료의 견본을 반복해 표현했습니다. 마루 폭, 줄눈 방향, 조명 위치와 가구 치수는 추정값이며 실제 시공 제품과 다를 수 있습니다.</p>
   </details>

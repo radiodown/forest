@@ -2,6 +2,8 @@ import { edge, rectangle } from './geometry.js'
 import { arc, between, courts, level } from './places.js'
 import { metal, stone, trim, wood } from './details.js'
 import { elevator } from './plazas.js'
+import fixtures from '../cad/fixtures.json' with {type:'json'}
+import { parking } from './parking.js'
 
 const asphalt = '#fafafa', yellow = '#ffbf45', dark = '#393939'
 const brand = 'I PARK   운정 아이파크 포레스트'
@@ -104,6 +106,18 @@ function lane(m,a,b,y) {
   for (const d of [-.15,.15]) m.beam(at(0,d),at(length,d),y+.03,y+.04,.11,yellow)
 }
 
+// Five marked bus bays and one short drop-off marking in the north lane.
+function pickup(m,a,b,y) {
+  const {at,length} = edge([a,b],0)
+  m.beam(a,b,y+.025,y+.054,3.57,'#747a74')
+  for (const d of [-1.73,1.73]) m.beam(at(0,d),at(length,d),y+.054,y+.068,.106,trim)
+  for (const u of [0,length]) m.beam(at(u,-1.78),at(u,1.78),y+.054,y+.068,.09,trim)
+  m.marking(at(1.84,-.75),at(length-.27,-.75),y+.081,1.32,'승  하  차','#ffe39b')
+  m.marking(at(1.84,.71),at(length-.27,.71),y+.081,1.38,'어린이버스')
+  m.beam(at(.88,-1.37),at(.88,1.37),y+.054,y+.072,1.17,trim)
+  for (let k=0;k<5;k++) m.beam(at(.71,k*.49-1.12),at(.71,k*.49-.81),y+.072,y+.08,.43,metal)
+}
+
 function retail(m) {
   const y = level.south
   // L-shaped podium and the three glazed storeys alongside gate 1.
@@ -172,16 +186,15 @@ function south(m) {
   for (const x of [428.3,443.2]) m.beam([x,606],[x,575],y+.029,y+.04,.17,trim)
   for (let z=552;z<606;z+=5) m.beam([431.1,z],[431.1,z+2.42],y+.03,y+.04,.14,trim)
   crossing(m,[416.2,602.7],[443.4,602.7],y,3.9)
-  for (let z=582;z<600;z+=8.4) {
-    m.floor(rectangle(444,z,447,z+7.9),y+.04,'#757c78')
-    m.beam([444.3,z+.4],[446.65,z+.4],y+.04,y+.05,.13,trim)
-  }
+  pickup(m,[444.98,582.2],[444.98,591.04],y)
+  pickup(m,[444.98,591.04],[444.98,599.88],y)
   booth(m,441.9,556.7,y)
+  m.sign([439.73,559.69],[439.73,553.7],y+.21,y+.75,'셔틀스테이션 1')
   for (const x of [445,451]) {
     m.hedge([x,549],[x,567],y,.83,true)
     for (const z of [552,560,566]) m.tree([x,z],2.35,2,y)
   }
-  elevator(m,464.9,542.6,y,-1)
+  elevator(m,...fixtures.lift[0],y,-1)
   retail(m)
   portico(m,[[398,598.6],[414.5,598.6],[457.8,598.6]],y,4.24,3.5)
   for (let x=400.1;x<414;x+=2.55)
@@ -223,16 +236,14 @@ function east(m) {
   // Four outdoor retail bays beside the crosswalk (one accessible).
   m.floor(rectangle(901.1,498.8,924.8,524.5),y+.021,asphalt,'asphalt')
   crossing(m,[907.5,501.4],[918,501.4],y)
-  for (let i=0;i<4;i++) {
-    const z = 505+i*3.67
-    if (i===3) m.floor(rectangle(918.2,z,924.7,z+3.53),y+.026,'#367998')
-    m.beam([918.1,z],[924.8,z],y+.031,y+.05,.11,trim)
-    m.beam([923.8,z+.48],[923.8,z+3.04],y+.03,y+.21,.42,metal)
-  }
-  m.beam([918.1,519.7],[924.8,519.7],y+.03,y+.05,.11,trim)
+  parking(m,fixtures.outdoor,y+.045)
+  for (const z of [506.56,509.63,512.69,516.17])
+    m.beam([923.8,z-1.08],[923.8,z+1.08],y+.046,y+.2,.39,metal)
   m.floor([[909,482],[914,479],[920,479],[924,482]],y+.055,'#82a456')
   m.hedge([913,481],[920.5,481],y+.05,.73,true)
   booth(m,899.1,478.4,y,true)
+  m.sign([902.58,480.38],[902.58,476.42],y+.2,y+.7,'셔틀스테이션 2')
+  pickup(m,[909.54,476.5],[918.44,476.5],y)
   m.stairs([916.3,467.1],[894.5,461.2],6.5,y,0,22,2,true)
   // Emergency ramp curving up behind external stair 7.
   const ramp = [
@@ -251,7 +262,7 @@ function east(m) {
   m.hedge([898,468],[910,470.2],y,.9,true)
   m.hedge([915,471],[920.6,470],y,.92)
   m.tree([919.4,470],2.5,0,y)
-  elevator(m,892,471.9,y,1)
+  elevator(m,...fixtures.lift[1],y,1)
   portico(m,[[897.1,504],[897.1,500.4],[897.1,481.6],[897.1,475.8]],y,4.81)
   m.sign([898.4,498.6],[898.4,483.5],3.72,4.67,brand,'#433f3a')
   m.wall([900.2,501],[900.2,524.8],y+.21,-.39,trim,'glass',5)
@@ -280,9 +291,13 @@ function north(m) {
   // continues into the notch below 223, not into the vehicle lanes.
   m.stairs([545,335],[545,350.1],11.76,y,0,34,3,true)
   booth(m,553.2,335.1,y)
+  m.sign([555.3,331.62],[551.1,331.62],y+.18,y+.74,'셔틀스테이션 3')
+  pickup(m,[577.05,334.29],[585.94,334.29],y)
+  pickup(m,[590.38,332.37],[590.38,323.5],y)
+  m.marking([571.22,316.14],[573.87,317.08],y+.068,1.05,'승하차')
   m.wall([591.9,340.26],[574,340.26],y+.12,-1.86,trim,'glass',3.2)
   m.beam([592,340.1],[574,340.1],-2.13,-1.65,1.42,dark)
-  elevator(m,578.8,344,y,-1)
+  elevator(m,...fixtures.lift[2],y,-1)
   portico(m,[[591,337.5],[581.5,337.5],[573.4,337.5],[555.7,337.5],[550.6,337.5]],y,4.14,2.33)
   m.sign([572.4,336.28],[556.8,336.28],3.02,4.02,brand,'#453f39')
   const turn = arc(550.6,326.6,11.5,10.9,90,180,14)

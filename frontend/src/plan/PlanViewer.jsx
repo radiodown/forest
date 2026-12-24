@@ -6,7 +6,7 @@ import {
   Minus, Plus, Ruler, Scan, Sofa, SquareDashed, Trash2, Type, Undo2,
 } from 'lucide-react'
 import { areaBasis } from './exclusiveArea.js'
-import { indoorUnits } from './airPositions.js'
+import { OptionSymbols } from './OptionSymbols.jsx'
 import { drawingDatum } from './drawingDatum.js'
 import { usePlan } from './usePlan.js'
 import { Dialog, IconButton } from '../Controls.jsx'
@@ -39,6 +39,7 @@ const architectural = {
   labels: ['공간 이름', Type], roomAreas: ['공간별 면적', SquareDashed, '벽 안쪽 추정 면적 · ㎡와 평'],
   roomSizes: ['내부 치수', MoveDiagonal2, '최대 가로 × 세로 mm · 추정'],
   dimensions: ['치수선', ArrowLeftRight], fixtures: ['가구·설비', Sofa], structure: ['벽체 구분', BrickWall],
+  ceiling: ['선택 조명·천장 설비', Grid2X2, '조명은 황색, 환기와 욕실팬은 청록색, 에어컨은 청색 · 위치 추정'],
   windows: ['창호 크기·방향', Grid2X2, '폭 × 높이 mm · ↔ 방향 추정'],
   swings: ['문 개폐 반경', DoorOpen, 'R 반경 mm · 여닫이문 추정'],
   shafts: ['배관·설비 공간', Pipette, 'PS 배관 · TPS/EPS 통신·전기 · 빗금은 용도 미확인'],
@@ -51,9 +52,9 @@ function LayerPanel({ layers, setLayers, plan, showReport }) {
     [key, visibleSymbols({ [key]: true },plan.electrical).length]))
   function buttons(group) {
     return Object.entries(group).map(([key, [name, Icon, note]]) => {
-      const locked = hasOriginal(plan) && layers.original && ['fixtures', 'structure', 'windows', 'swings'].includes(key)
+      const locked = hasOriginal(plan) && layers.original && ['fixtures', 'structure', 'windows', 'swings','ceiling'].includes(key)
       const disabled = Boolean(key === 'structure' && !expanded && plan.spec) || locked ||
-        (!expanded && key in electrical) || (key === 'original' && !hasOriginal(plan))
+        (!expanded && (key in electrical || key==='ceiling')) || (key === 'original' && !hasOriginal(plan))
       const enabled = layers[key] && !disabled
       return <Fragment key={key}>
         <LayerToggle {...{name,enabled,disabled}}
@@ -208,15 +209,8 @@ export function PlanViewer({ active, unit, home, expansion, options }) {
           : <TracedPlan {...{plan,layers}}/>}
         {layers.service && <ServiceLayer plan={plan} />}
         {layers.shafts && <ShaftLayer plan={plan} />}
+        {expanded && !(layers.original && hasOriginal(plan)) && <OptionSymbols plan={plan} fixtures={layers.fixtures} ceiling={layers.ceiling}/>}
         </g>
-        {expanded && <g transform={origin} data-plan-layer="air-options" fill="#17669a" stroke="#fff">
-          {indoorUnits(plan).map(({room,model,x,z})=><g key={room}
-            transform={`translate(${plan.mirrored?plan.width-x:x} ${z-420}) scale(${1/scale})`}>
-            <title>{room} 천장형 에어컨 · {model} · 설치 공간 표시</title>
-            <rect x="-9" y="-5" width="18" height="10" rx="2"/>
-            <path d="M-5 -1H5M-5 2H5" strokeWidth="1"/>
-          </g>)}
-        </g>}
         {layers.exclusive && <ExclusiveLayer basis={basis} reflection={reflection} />}
         <g transform={origin}><RoomNames {...{ plan, rooms, scale }} labels={layers.labels} roomAreas={layers.roomAreas} roomSizes={layers.roomSizes} /></g>
         {layers.dimensions && <Dimensions plan={plan} scale={scale} />}

@@ -3,6 +3,7 @@ import { roomsFor } from './spaces.js'
 import { electricalFor } from './electrical.js'
 import { buildWalls } from './wallGeometry.js'
 import { alignRooms } from './floorRegions.js'
+import { optionLayout } from './optionLayout.js'
 import { towerFrame } from './towerFrame.js'
 import { slabFrames } from './slabFrames.js'
 import { penthouseFrames } from './penthouseFrames.js'
@@ -179,5 +180,7 @@ export function getPlan(typeId,expanded,mirrored,blocks,selection) {
   plan.selection=normalizeOptions(typeId,expanded,selection)
   applyPaidOptions(plan,plan.selection)
   applyFreeOptions(plan)
-  return alignRooms(plan,buildWalls(plan.frame,expanded?blocks:[]))
+  const result=alignRooms(plan,buildWalls(plan.frame,expanded?blocks:[]))
+  result.installation=optionLayout(result)
+  return result
 }

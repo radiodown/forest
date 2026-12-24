@@ -71,6 +71,11 @@ export function buildModel(plan,onReady) {
     root.position.x = plan.width
   }
   const clearGlass = new MeshBasicMaterial({color:'#8ba9ac',transparent:true,opacity:.23,depthWrite:false})
+  const display=plan.fittings.find(f=>f.display)?.display
+  const bronze=display?.style==='flap'
+  const cabinetGlass=display && display.style!=='open' ? new MeshBasicMaterial({
+    color:bronze?'#342625':'#d0b893',opacity:bronze ? .56 : .18,transparent:true,depthWrite:false,
+  }) : null
   function attach(part,material=surface.material) {
     const mesh = part.mesh(material)
     root.add(mesh)
@@ -80,7 +85,8 @@ export function buildModel(plan,onReady) {
   for (const {id,x,z,flipX,swap,parts} of layers.values()) {
     for (const [level,part] of Object.entries(parts)) {
       if (part.empty) continue
-      const mesh=attach(part,level==='glass'?clearGlass:surface.material)
+      const glazing=id==='tall'?cabinetGlass:clearGlass
+      const mesh=attach(part,level==='glass'?glazing:surface.material)
       mesh.name=id+'/'+level
       if (flipX || swap) orient(mesh,flipX,swap)
       pieces.push({id,level,mesh,resize:x || z ? resizable(mesh,x,z) : null})
@@ -128,7 +134,8 @@ export function buildModel(plan,onReady) {
     }
     const {uniforms}=surface.material
     uniforms.coveLight.value = showroom && inside && !!shown.ceiling
-    uniforms.cabinetLight.value = showroom && fullHeight && !!shown.overhead
+    uniforms.cabinetLight.value = showroom && fullHeight && !!shown.overhead && !plan.selection?.kitchen
+    uniforms.displayOn.value = fullHeight && !!shown.tall && uniforms.displayRun.value.z>0
     uniforms.floorLamp.value = showroom && !!shown.accents
     uniforms.headLight.value = showroom && fullHeight && !!shown.panel
     uniforms.bedsideScale.value = showroom && shown.stands ? (sizes.stands??100)/100 : 0
@@ -144,6 +151,7 @@ export function buildModel(plan,onReady) {
   function dispose() {
     for (const part of root.children) part.geometry.dispose()
     clearGlass.dispose()
+    cabinetGlass?.dispose()
     surface.dispose()
   }
   return {root,doors,obstacles,show,toggleDoor,dispose}

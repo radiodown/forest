@@ -3,9 +3,17 @@ import { heights } from '../amenities.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import cad from '../cad/amenities.json' with { type:'json' }
 import { facade, metres } from '../siteMetrics.js'
-import { edge, rectangle, surfaces, toWorld } from './geometry.js'
+import { contains, edge, rectangle, surfaces, toWorld } from './geometry.js'
 
-export const floorBase = floor => floor===1 ? 0 : 3.55+(floor-2)*2.8
+// Architectural sections, heights from GL. The first residential slab
+// is 650 mm above grade. Seven towers have two taller top storeys.
+export function floorBase(floor,id) {
+  if (floor===1) return .65
+  const top = envelopes[id]?.at(-1).top
+  const extra = heights[id]-(4.2+(top-1)*2.8)
+  const tall = extra>.7 ? .4*Math.max(0,floor-top+1) : 0
+  return 4.2+(floor-2)*2.8+tall
+}
 
 // Match the published line to the closest large opening facing the same
 // direction on this storey. A penthouse can have several such openings.
@@ -21,7 +29,7 @@ export function homeWindow(row) {
     const distance = Math.hypot(x-origin[0],y-origin[1])
     if (!best || best.distance>distance) {
       const [u,v] = toWorld(at(offset+width/2,.22))
-      best = {position:new Vector3(u,floorBase(row.floor)+1.5,v), width:width*metres, normal, distance}
+      best = {position:new Vector3(u,floorBase(row.floor,row.buildingId)+1.5,v), width:width*metres, normal, distance}
     }
   }
   return best
@@ -108,13 +116,52 @@ export function doorways(id) {
       const s = Math.max(width/2,Math.min(length-width/2,(u-a)*normal[1]-(v-b)*normal[0]))
       const [r,t] = at(s)
       const distance = Math.hypot(r-u,t-v)
-      if (!best || best.distance>distance) best = {distance,at:(x,y)=>at(s+x*width/5.62,y)}
+      if (!best || best.distance>distance) best = {distance,index:i,s,at:(x,y)=>at(s+x*width/5.62,y)}
     })
     return best
   })
 }
 
-function lobby(mesh,id,at) {
+// Project each labelled pilotis onto the nearest pair of opposite faces.
+// Three L-shaped ends have only one nearby face and open to a recess.
+export function passages(id) {
+  const ring = envelopes[id][0].ring.map(toWorld)
+  return cad.G.pilotis.filter(([n])=>String(n)===id).map(([,x,z])=>{
+    const center = toWorld([x,z])
+    const sides = ring.flatMap(([u,v],index)=>{
+      const {normal:[nx,nz],length} = edge(ring,index)
+      const s = (center[0]-u)*nz-(center[1]-v)*nx
+      const d = (u-center[0])*nx+(v-center[1])*nz
+      if (s<0 || s>length || d<=0 || d>8.5) return []
+      return [{index,s,d,margin:Math.min(s,length-s),axis:nx?0:1,side:nx||nz}]
+    })
+    const first = sides.sort((a,b)=>b.margin-a.margin)[0]
+    const back = sides.find(s=>s.axis===first.axis && s.side===-first.side)
+    const ends = back ? [first,back] : [first]
+    const half = Math.min(2.2,...ends.map(p=>p.margin-.09))
+    const depth = first.d+(back?.d ?? 1.25)
+    const {at} = edge(ring,first.index)
+    return {center,ends,half,depth,at:(u,v)=>at(first.s+u,-v)}
+  })
+}
+
+function passage(mesh,{ends,half,depth,at}) {
+  const h = 3.65, a = at(-half,0), b = at(half,0), c = at(half,depth), d = at(-half,depth)
+  mesh.panel(a,d,0,h,'#99918a')
+  mesh.panel(c,b,0,h,'#928c84')
+  if (ends.length===1) mesh.panel(d,c,0,h,'#726e68',7)
+  mesh.cap([a,b,c,d],.036,'#c7c1b9')
+  mesh.quad([d,c,b,a],[h,h,h,h],'#857968')
+  // Inward face of the core and recessed strip lighting.
+  mesh.panel(at(half-.024,depth*.71),at(half-.024,depth*.34),.1,2.8,'#ccc2ae',7)
+  for (let v=1.1;v<depth-.45;v+=1.9) {
+    const r = Math.min(half-.11,1)
+    const ring = [at(-r,v),at(r,v),at(r,v+.14),at(-r,v+.14)]
+    mesh.quad(ring.reverse(),Array(4).fill(h-.034),'#fff5ca')
+  }
+}
+
+function lobby(mesh,id,at,open) {
   const lintel = '#e3e1da', dark = '#393a3a'
   function box(l,f,r,b,low,high,tint) {
     const ring = [at(l,f),at(l,b),at(r,b),at(r,f)]
@@ -132,8 +179,12 @@ function lobby(mesh,id,at) {
     const x = -2.18+.28*i
     box(x,1.42,x+.22,2.69,2.755,2.81,'#b79774')
   }
-  mesh.panel(at(-2.35,.19),at(2.35,.19),.04,2.84,'#ffdfad',7)
+  mesh.panel(at(open ? .12 : -2.35,.19),at(2.35,.19),.04,2.84,'#ffdfad',7)
   for (const x of [.1,1.24,2.07]) box(x-.29,.22,x+.29,1.64,0,2.82,dark)
+  for (const x of [.82,1.69]) box(x-.039,.85,x+.039,1.38,.08,2.71,'#aa8f71')
+  box(-2.26,2.802,2.26,2.819,2.835,2.865,'#ffe6b1')
+  box(-2.46,1.49,-2.32,1.525,.83,1.33,dark)
+  box(-2.43,1.53,-2.35,1.54,1.15,1.27,'#93bccc')
   const [x,y] = numberCell(id)
   const l = (x+1)/2048, r = (x+21)/2048, v = 1-(y+1)/256, b = 1-(y+49)/256
   const p = at(-.133,1.66), q = at(.333,1.66)
@@ -142,19 +193,26 @@ function lobby(mesh,id,at) {
   box(-2.6,3.43,.02,6.13,.008,.028,'#dfdbd0')
 }
 
-function elevation(mesh, data, ring, first, roof, id) {
-  const low = floorBase(first)
-  const high = Math.min(roof,floorBase(data.top+1))
+function elevation(mesh, data, ring, first, roof, id,openings) {
+  const low = floorBase(first,id)
+  const high = Math.min(roof,floorBase(data.top+1,id))
   const {panel} = mesh
   ring.forEach((a,i)=>{
     const {length,front,at} = edge(ring,i)
     const frames = data.windows.filter(w=>w[0]===i)
     const blank = !frames.length && length>6
     const wall = blank ? '#c5c4bd' : front ? '#f6f4ee' : '#dddcd6'
-    const start = first===1 ? 3.55 : low
+    const start = first===1 ? floorBase(2,id) : low
+    const cuts = openings.get(i) ?? []
     if (first===1) {
-      panel(a,at(length),0,start,'#686966')
-      panel(at(0,.05),at(length,.05),start-.47,start,'#d0caba')
+      let p = 0
+      for (const [from,to] of cuts) {
+        if (from>p) panel(at(p),at(from),0,3.65,'#686966')
+        p = Math.max(p,to)
+      }
+      if (length>p) panel(at(p),at(length),0,3.65,'#686966')
+      panel(a,at(length),3.65,start,'#918a82')
+      panel(at(0,.05),at(length,.05),start-.16,start,'#d0caba')
     }
     panel(a,at(length),start,high,wall)
     if (roof>high) panel(a,at(length),high,roof,'#f5f3eb')
@@ -178,10 +236,18 @@ function elevation(mesh, data, ring, first, roof, id) {
       const tile = front ? width>2.9 ? 1 : 2 : 3
       const shade = ['#f2f6fa','#c1d1df','#ffffff','#c7c6bd'][Math.floor(offset*10)%4]
       const begin = id==='207' && first===1 && at(left)[1]<toWorld([0,506])[1] ? 3 : Math.max(first,2)
-      const bottom = floorBase(begin)
-      if (first===1 && ground) panel(at(left,.07),at(right,.07),.16,3.08,shade,tile)
-      if (first===1 && !ground) panel(at(left,.07),at(right,.07),.1,bottom-.48,'#a0a8a9',4)
-      panel(at(left,.08),at(right,.08),bottom,high,shade,tile,data.top-begin+1)
+      const bottom = floorBase(begin,id)
+      if (first===1 && !cuts.some(([a,b])=>a<right && b>left)) {
+        if (ground) panel(at(left,.07),at(right,.07),.79,3.65,shade,tile)
+        else panel(at(left,.07),at(right,.07),.1,3.65,'#a0a8a9',4)
+      }
+      // Split raised penthouse bays from the repeated standard-height strip.
+      const split = Math.max(begin,envelopes[id].at(-1).top-1)
+      if (split<=data.top && floorBase(split+1,id)-floorBase(split,id)>3) {
+        const y = floorBase(split,id)
+        if (split>begin) panel(at(left,.08),at(right,.08),bottom,y,shade,tile,split-begin)
+        panel(at(left,.08),at(right,.08),y,high,shade,tile,data.top-split+1)
+      } else panel(at(left,.08),at(right,.08),bottom,high,shade,tile,data.top-begin+1)
       // Raised white mullion at the outside of each living-room bay.
       if (tile===1) {
         panel(at(left,.08),at(left,.31),bottom,roof,'#b5bbc1')
@@ -193,26 +259,41 @@ function elevation(mesh, data, ring, first, roof, id) {
   mesh.cap(ring,roof,'#b5bec1')
 }
 
-function rooftop(mesh, ring, lifts, roof) {
+function rooftop(mesh, ring, lifts, roof, above) {
+  const occupied = []
   for (const [x,y,r,b] of lifts) {
     const [u,v] = toWorld([x,y]), [s,t] = toWorld([r,b])
+    occupied.push([u-.7,v-.7,s+.7,t+.7])
     const box = rectangle(u-.45,v-.45,s+.45,t+.45)
-    mesh.block(box,roof,roof+3.15,'#9fa4a4','#dce0de')
-    mesh.block(rectangle(u-.55,v-.55,s+.55,t+.55),roof+3.15,roof+3.4,'#efeee7','#dadbd4')
+    mesh.block(box,roof,roof+3,'#adaba4','#dce0de')
+    mesh.block(box,roof+3,roof+5.94,'#868785','#dce0de')
+    mesh.block(rectangle(u-.55,v-.55,s+.55,t+.55),roof+5.94,roof+6.1,'#efeee7','#dadbd4')
+    for (let i=0;i<4;i++) {
+      const {at,length} = edge(box,i)
+      mesh.panel(at(.47,.02),at(length-.47,.02),roof+3.96,roof+5.14,'#aea697',5)
+    }
   }
   // A low coping and inset solar rows run along the open roof edge.
   ring.forEach((a,i)=>{
     const {length,front,at} = edge(ring,i)
-    if (length<2) return
+    if (length<2 || (above && contains(above,at(length/2,-.15)))) return
     mesh.block([a,at(length),at(length,-.24),at(0,-.24)],roof,roof+.22,'#cacdc8','#faf9ef')
     if (!front || length<9) return
     for (let k=1;k+5<length;k+=5.45) {
       const line = [at(k,-1.2),at(k+5,-1.2),at(k+5,-4),at(k,-4)]
-      mesh.panel(line[0],line[1],roof,roof+.32,'#60707b')
-      mesh.panel(line[1],line[2],roof,roof+.32,'#60707b')
-      mesh.panel(line[2],line[3],roof,roof+.32,'#60707b')
-      mesh.panel(line[3],line[0],roof,roof+.32,'#60707b')
-      mesh.sheet(line,roof+.32,6)
+      if (line.some(p=>!contains(ring,p) || (above && contains(above,p)))) continue
+      const x = Math.min(line[0][0],line[2][0]), z = Math.min(line[0][1],line[2][1])
+      const r = Math.max(line[0][0],line[2][0]), b = Math.max(line[0][1],line[2][1])
+      if (occupied.some(([l,t,right,end])=>l<r && right>x && t<b && end>z)) continue
+      if ([ring,above].some(loop=>loop?.some(([u,v])=>u>x && u<r && v>z && v<b))) continue
+      occupied.push([x,z,r,b])
+      for (const offset of [.3,2.5,4.7]) {
+        const p = at(k+offset,-1.2), q = at(k+offset,-4)
+        mesh.quad([p,q,q,p],[roof,roof,roof+.82,roof+.21],'#60707b')
+        mesh.quad([q,p,p,q],[roof,roof,roof+.21,roof+.82],'#60707b')
+      }
+      mesh.quad(line,[roof+.21,roof+.21,roof+.82,roof+.82],'#ffffff',
+        [[.752,0],[.873,0],[.873,1],[.752,1]])
     }
   })
 }
@@ -220,20 +301,32 @@ function rooftop(mesh, ring, lifts, roof) {
 export function towerGeometry(id) {
   const mesh = surfaces()
   const steps = envelopes[id]
+  const openings = new Map()
+  for (const item of passages(id)) {
+    passage(mesh,item)
+    for (const {index,s} of item.ends) {
+      if (!openings.has(index)) openings.set(index,[])
+      openings.get(index).push([s-item.half,s+item.half])
+    }
+  }
+  for (const cuts of openings.values()) cuts.sort(([a],[b])=>a-b)
   let first = 1
-  for (const step of steps) {
+  for (const [i,step] of steps.entries()) {
     const ring = step.ring.map(toWorld)
-    const roof = step===steps.at(-1) ? heights[id] : floorBase(step.top+1)
-    elevation(mesh,step,ring,first,roof,id)
-    rooftop(mesh,ring,step.lifts,roof)
+    const roof = step===steps.at(-1) ? heights[id] : floorBase(step.top+1,id)
+    elevation(mesh,step,ring,first,roof,id,first===1?openings:new Map())
+    rooftop(mesh,ring,step.lifts,roof,steps[i+1]?.ring.map(toWorld))
     first = step.top+1
   }
-  for (const entry of doorways(id)) if (entry && entry.distance<11) lobby(mesh,id,entry.at)
+  for (const entry of doorways(id)) {
+    const open = openings.get(entry.index)?.some(([l,r])=>entry.s>=l && entry.s<=r)
+    if (entry.distance<11) lobby(mesh,id,entry.at,open)
+  }
   const geometry = mesh.build()
   const center = geometry.boundingBox.getCenter(new Vector3())
   // A label belongs over a roof, not in the empty inside corner of an L.
   const top = steps.at(-1)
   const [x,y,r,b] = top.lifts[0]
   const [u,v] = toWorld([(x+r)/2,(y+b)/2])
-  return {geometry,center,anchor:new Vector3(u,heights[id]+4,v)}
+  return {geometry,center,anchor:new Vector3(u,heights[id]+6.7,v)}
 }

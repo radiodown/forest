@@ -8,6 +8,15 @@ import { metres } from '../siteMetrics.js'
 export const toWorld = ([x,y]) => [(x-527)*metres,(y-435)*metres]
 export const rectangle = (x,z,r,b) => [[x,z],[x,b],[r,b],[r,z]]
 
+export function contains(ring,[x,z]) {
+  let inside = false
+  for (let i=0,j=ring.length-1;i<ring.length;j=i++) {
+    const [a,b] = ring[i], [u,v] = ring[j]
+    if ((b>z)!==(v>z) && x<a+(u-a)*(z-b)/(v-b)) inside = !inside
+  }
+  return inside
+}
+
 export function edge(ring, i) {
   const [x,z] = ring[i]
   const [r,b] = ring[(i+1)%ring.length]
@@ -54,16 +63,6 @@ export function surfaces() {
     for (const [a,b,c] of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]))
       indices.push(start+a,start+c,start+b)
   }
-  function sheet([a,b,c,d],height,tile) {
-    const i = positions.length/3
-    const u = (tile+.01)/8, v = (tile+.99)/8
-    color.set('#ffffff')
-    vertex(a,height,u,0)
-    vertex(b,height,v,0)
-    vertex(c,height,v,1)
-    vertex(d,height,u,1)
-    indices.push(i,i+1,i+2,i,i+2,i+3)
-  }
   function block(ring,low,high,sides,roof,tile=0) {
     ring.forEach((a,i)=>panel(a,ring[(i+1)%ring.length],low,high,sides,tile))
     cap(ring,high,roof)
@@ -78,5 +77,5 @@ export function surfaces() {
     geometry.computeBoundingBox()
     return geometry
   }
-  return {panel,quad,cap,sheet,block,build}
+  return {panel,quad,cap,block,build}
 }

@@ -1,4 +1,5 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
+import { parkingSymbols } from '../parkingSymbols.js'
 
 // Small, seamless materials for the close views. The same tile is shared
 // by every piece using that finish, including the curved retaining walls.
@@ -24,7 +25,18 @@ export function textureFor(name) {
     stops.forEach(([at,color])=>fill.addColorStop(at,color))
     return fill
   }
-  if (name==='shade') {
+  if (name.startsWith('bay-')) {
+    const kind = name.slice(4)
+    const colors = {accessible:'#7758b0',charging:'#229467',electric:'#3473ba',family:'#ba8ab8'}
+    rect('#f9faf6')
+    rect(colors[kind] ?? '#879599',10,6,492,500)
+    if (parkingSymbols[kind]) {
+      ctx.translate(256,256)
+      ctx.scale(kind==='accessible'?1:1.33,.66)
+      ctx.fillStyle = 'white'
+      ctx.fill(new Path2D('M0 0'+parkingSymbols[kind]))
+    }
+  } else if (name==='shade') {
     const shadow = ctx.createRadialGradient(256,256,0,256,256,256)
     shadow.addColorStop(0,'#151e23a0')
     shadow.addColorStop(.45,'#18241d4a')
@@ -95,7 +107,7 @@ export function textureFor(name) {
 
 export function lettering() {
   const canvas = document.createElement('canvas')
-  canvas.width = 1024
+  canvas.width = 2048
   canvas.height = 2048
   const ctx = canvas.getContext('2d')
   const rows = new Map()
@@ -106,20 +118,21 @@ export function lettering() {
     const id = text+tint+ratio.toFixed(1)
     if (!rows.has(id)) {
       const row = rows.size, width = 1000, height = 116
-      const y = row*128+6
+      const x = 512+1024*(row%2)
+      const y = Math.floor(row/2)*128+6
       const font = 'bold 94px "Malgun Gothic", Arial, sans-serif'
       ctx.font = font
       const w = Math.min(width,height*ratio)
       ctx.save()
-      ctx.translate(width/2+12,y+height/2)
+      ctx.translate(x,y+height/2)
       ctx.scale(w/Math.max(ctx.measureText(text).width,ratio*93),1)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillStyle = tint
       ctx.fillText(text,0,2)
       ctx.restore()
-      const u = w/2048, v = 1-y/2048, b = v-height/2048
-      rows.set(id,[[.5-u,b],[.5+u,b],[.5+u,v],[.5-u,v]])
+      const u = w/4096, center = x/2048, v = 1-y/2048, b = v-height/2048
+      rows.set(id,[[center-u,b],[center+u,b],[center+u,v],[center-u,v]])
     }
     return rows.get(id)
   }

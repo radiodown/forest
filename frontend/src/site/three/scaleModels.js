@@ -82,8 +82,8 @@ export function scaleModels(m) {
   sedan(m,432.8,579,south+.025,0,'#f4f4ef')
   sedan(m,439.2,598,south+.025,180,'#445361')
   sedan(m,431.1,532.7,south+.025,9,'#afb9c2')
-  sedan(m,920.9,506.87,east+.025,-90,'#edf0f1')
-  sedan(m,920.9,514.23,east+.025,-90,'#596d80')
+  sedan(m,920.9,506.56,east+.054,-90,'#edf0f1')
+  sedan(m,920.9,512.69,east+.054,-90,'#596d80')
   sedan(m,563.2,320,north+.025,161,'#f8f8f7')
   const people = [
     [473.3,389.4,plaza,12],[474.45,389.7,plaza,11],[479.35,398.4,plaza*19/33,180],

@@ -9,7 +9,8 @@ const length = ([x,y],[u,v]) => Math.hypot(x-u, y-v)
 const coords = p => [p.x,p.y]
 const loop = (ring,fn) => ring.forEach((p,i)=>fn(p,ring[(i+1)%ring.length]))
 
-function vertices(path) {
+// Decode one subpath from the compact CAD layers (M followed by relative segments).
+export function vertices(path) {
   let x=0, y=0
   return Array.from(path.matchAll(/([Mlhv])(-?\d+)(?: (-?\d+))?/g), ([,op,a,b])=>{
     if (op!=='v') x+=Number(a)

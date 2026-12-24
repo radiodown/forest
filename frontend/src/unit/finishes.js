@@ -140,7 +140,7 @@ export function finishes({key,paid={},selection:options={}},selection={}) {
   if (options.floor) {
     // Representative colors sampled from the two swatches on PDF page 42.
     const [label,hex]=options.floor==='misty' ? ['미스티 그레이','#d9ccc1'] : ['켄챠 그레이','#c4bab2']
-    groups[0].items.push({id:options.floor,label,detail:'동화자연마루',paints:{wood:[hex,'wideOak',-1,label]}})
+    groups[0].items.push({id:options.floor,label,detail:'동화자연마루 · 161 × 1,215 mm',paints:{wood:[hex,'wideOak',-1,label]}})
   }
   const slots={...base}
   for (const group of groups) {
@@ -151,6 +151,11 @@ export function finishes({key,paid={},selection:options={}},selection={}) {
     Object.assign(slots,group.active.paints)
   }
   for (const name of Object.keys(slots)) slots[name]=[...slots[name],name]
+  // The kitchen package includes engineered stone at the display even
+  // with the standard 74 worktop. A ceramic selection covers the niche.
+  const displayStone=key==='74' && groups.find(g=>g.id==='kitchen').active.id!=='ceramic'
+    ? sample(spec.stone,'stone') : slots.top
+  slots.displayStone=[...displayStone.slice(0,4),'displayStone']
   const {wood,hallWall}=slots
   function room(name) {
     if (name.startsWith('욕실')) {
@@ -160,7 +165,7 @@ export function finishes({key,paid={},selection:options={}},selection={}) {
     }
     if (/발코니|다용도실|실외기실/.test(name))
       return {floor:balconyTile,wall:paint,ceiling:paint,skirt:sample('HB0180')}
-    if (name.endsWith('현관')) return {floor:entry,wall:hallWall,ceiling,skirt:natural}
+    if (name.endsWith('현관')) return {floor:entry,wall:options.hall?living:hallWall,ceiling,skirt:natural}
     let wall=name==='복도'?hallWall:living
     if (/팬트리|드레스룸|수납공간/.test(name)) wall=storage
     if (/침실|알파룸|멀티룸|스터디룸/.test(name) && !name.includes('드레스룸')) wall=bedroom
@@ -181,7 +186,10 @@ export function optionFinishes({key,paid},basic) {
   const large=key==='99'||key==='113'
   const compact=key==='63'||key==='74'
   const result={...basic}
-  if (paid.dress) {
+  if ((paid.dress || paid.dress4) && ['152','171','192','197'].includes(key)) {
+    result.shelf=sample('YQ4801-L8','sheet')
+    result.backing=sample('KAEA2-SR','sheet')
+  } else if (paid.dress) {
     result.shelf=sample(large?'YQ1807-J3':compact?'A9YA3T':'P1MK5T','sheet')
     result.backing=sample(large?'SM1-TNG405':compact?'2470SCL':'A35-328','sheet')
   }

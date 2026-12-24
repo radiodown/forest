@@ -76,6 +76,7 @@
 }
 .home-costs {
   position: sticky; top: 68px; grid-column: 2; min-width: 0;
+  max-height: calc(100dvh - 186px); overflow: auto;
   border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
   padding: 20px; font-variant-numeric: tabular-nums;
 }
@@ -99,7 +100,7 @@
 @container (max-width: 750px) {
   .my-home { --toolbar-height: 60px; }
   .home-content { display: flex; flex-direction: column; align-items: stretch; margin-top: 18px; gap: 18px; }
-  .home-costs { position: static; padding: 15px; scroll-margin-top: var(--toolbar-height); }
+  .home-costs { position: static; max-height: none; padding: 15px; scroll-margin-top: var(--toolbar-height); }
   .home-options header {
     position: sticky; top: calc(var(--toolbar-height) - 1px); justify-content: flex-end;
     background: var(--editor); padding: 4px 0; border-bottom: 1px solid var(--line);
@@ -124,5 +125,5 @@
   .home-type { gap: 4px; margin-left: 2px; font-size: 12px; }
 }
 @media (max-height: 650px) {
-  .home-costs { position: static; }
+  .home-costs { position: static; max-height: none; }
 }

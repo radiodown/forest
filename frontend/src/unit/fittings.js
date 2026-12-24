@@ -5,26 +5,22 @@ import { bathroom, bathroomSpec } from './bathroom.js'
 import { openingProfile } from './structure.js'
 import { fixtureGroup } from './options.js'
 import { hasShowroom } from './types.js'
+import { kitchenDisplay, pantryContents } from './kitchenDisplay.js'
 
-function envelope(points) {
-  const xx = points.map(([x])=>x), zz = points.map(([,z])=>z)
-  const x = Math.min(...xx), z = Math.min(...zz)
-  return [x,z,Math.max(...xx)-x,Math.max(...zz)-z]
-}
+import { bounds as envelope, cabinetRun } from '../plan/optionLayout.js'
+import { builtInFridge, dishwasherFront, independentHood } from './installedKitchen.js'
 
 // Local u runs along the cabinet, v from its back towards the aisle.
-function run(points,front) {
-  const [x,z,w,d]=envelope(points)
-  front ??= d>w?'right':'down'
-  const vertical=front==='left' || front==='right'
-  const length=vertical?d:w, depth=vertical?w:d
+function run(points,direction) {
+  const spec=cabinetRun(points,direction)
+  const {front,vertical,depth}=spec
+  const [x,z]=envelope(points)
   function box(layer,u,v,y,a,b,...rest) {
     if (front==='left' || front==='up') v=depth-v-b
     if (vertical) layer.box(x+v,z+u,y,b,a,...rest)
     else layer.box(x+u,z+v,y,a,b,...rest)
   }
-  return {box,front,vertical,length,depth,start:vertical?z:x,
-    back:({left:x+w,right:x,up:z+d,down:z})[front]}
+  return {...spec,box}
 }
 
 function storage({base,upper},points,front,f,id,powderStyle) {
@@ -76,7 +72,7 @@ function storage({base,upper},points,front,f,id,powderStyle) {
   }
 }
 
-function counter({base},points,sinks,front,f) {
+function counter({base},points,sinks,front,f,dishwasher,model) {
   const [x,z,w,d] = envelope(points)
   // 171-P has separate bowls on the back wall and on the island.
   const sink=sinks.find(([,a,b])=>a>x && a<x+w && b>z && b<z+d)
@@ -91,30 +87,38 @@ function counter({base},points,sinks,front,f) {
   base.polygon(points,82,788,f.lowerDoor,hole)
   base.polygon(points,870,38,f.top,hole)
   const {box,length,depth}=run(points,front)
-  const n = Math.max(1,Math.round(length/542))
-  const span = length/n
   box(base,0,depth-1,82,length,3,788,'#948b81')
-  for (let i=0;i<n;i++) {
-    box(base,i*span+3,depth,82,span-6,5,511,f.lowerDoor,2)
-    box(base,i*span+3,depth,603,span-6,5,240,f.lowerDoor,2)
+  const runs=dishwasher?[[0,dishwasher.offset],[dishwasher.offset+dishwasher.width,length]]:[[0,length]]
+  for (const [start,end] of runs) {
+    if (end-start<12) continue
+    const n=Math.max(1,Math.round((end-start)/542)),span=(end-start)/n
+    for (let i=0;i<n;i++) {
+      box(base,start+i*span+3,depth,82,span-6,5,511,f.lowerDoor,2)
+      box(base,start+i*span+3,depth,603,span-6,5,240,f.lowerDoor,2)
+    }
   }
+  if (dishwasher) dishwasherFront(box,base,depth,dishwasher,f.lowerDoor,model)
 }
 
 // The side run turns through 90 degrees. Keep the drawer lines and the
 // bottom rail continuous on each side of the hood and the sink window.
-function upperRun(f,{box},x,z,length,side,hood=false) {
+function upperRun(f,{box},x,z,length,side,hood=false,special) {
   function slab(u,v,y,w,d,h,paint,r=0) {
     if (side) box(x+v,z+u,y,d,w,h,paint,r)
     else box(x+u,z+v,y,w,d,h,paint,r)
   }
-  const count=Math.max(1,Math.round(length/465))
+  const count=Math.max(1,Math.round(length/(special?.flap?990:465)))
   const span=length/count
   const bottom=hood?1615:1470
   slab(0,0,bottom,length,341,2380-bottom,f.upper)
   slab(0,341,bottom,length,2,2380-bottom,'#928c82')
   slab(0,0,2380,length,357,20,p.frame)
   for (let i=0;i<count;i++) {
-    slab(i*span+2,342,bottom+6,span-4,22,2368-bottom,f.upperDoor,3)
+    if (special?.flap) {
+      slab(i*span+2,342,bottom+6,span-4,22,2368-bottom,'#403733')
+      slab(i*span+17,361,bottom+22,span-34,5,2336-bottom,f.upperDoor)
+      slab(i*span+18,366,bottom+62,span-36,2,6,p.steel)
+    } else slab(i*span+2,342,bottom+6,span-4,22,2368-bottom,f.upperDoor,3)
     slab(i*span+14,355,bottom-3,span-28,10,12,'#b4a792',3)
   }
   if (hood) {
@@ -127,10 +131,14 @@ function upperRun(f,{box},x,z,length,side,hood=false) {
   } else {
     slab(0,0,bottom-18,length,349,18,f.upper)
     slab(22,228,bottom-22,length-44,32,6,p.glow)
+    if (special) {
+      slab(0,326,bottom-24,length,20,8,['#ffe7bc','light'])
+      slab(0,24,2376,length,315,7,p.glow)
+    }
   }
 }
 
-function showroomKitchen(layer,plan,f) {
+function showroomKitchen(layer,plan,f,special) {
   const {upper} = layer('overhead')
   const counters=plan.fittings.filter(f=>f.item[0]==='counter')
   const wall=counters[plan.expanded?1:0].rings[0]
@@ -145,7 +153,7 @@ function showroomKitchen(layer,plan,f) {
     const gap=window.end-window.start
     const [,head]=openingProfile(window)
     for (const [a,b] of [[left,window.start-20],[window.end+20,left+width]]) {
-      upperRun(f,upper,a,back,b-a,false)
+      upperRun(f,upper,a,back,b-a,false,false,special)
     }
     upper.box(window.start-20,back,head,gap+40,71,2400-head,p.frame)
     const decor=layer('kitchenDecor')
@@ -159,16 +167,16 @@ function showroomKitchen(layer,plan,f) {
     kitchenPartition(layer('partition'))
   }
   const hood=800
-  upperRun(f,upper,side,start,hobZ-hood/2-start,true)
-  upperRun(f,upper,side,hobZ-hood/2,hood,true,true)
-  upperRun(f,upper,side,hobZ+hood/2,end-hobZ-hood/2,true)
+  upperRun(f,upper,side,start,hobZ-hood/2-start,true,false,special)
+  if (!special) upperRun(f,upper,side,hobZ-hood/2,hood,true,true)
+  upperRun(f,upper,side,hobZ+hood/2,end-hobZ-hood/2,true,false,special)
   // Finish the exposed end facing the dining area in the same veneer as the fronts.
   upper.box(side,end,1452,364,16,928,f.upper,3)
 }
 
 // Fit each wall run to the same direction as its drawers. Split at every
 // opening, leaving the sink window clear, and centre the hood on the hob.
-function planKitchen(upper,plan,counters,f) {
+function planKitchen(upper,plan,counters,f,special,standalone) {
   const [,hx,hz,angle]=plan.fittings.find(f=>f.item[0]==='hob').item
   let hood=false
   for (const {item,rings:[points]} of counters) {
@@ -185,16 +193,16 @@ function planKitchen(upper,plan,counters,f) {
     for (const [a,b] of [...breaks.sort(([a],[b])=>a-b),[start+length,Infinity]]) {
       if (cursor>=start+length) break
       const end=Math.min(start+length,a)
-      if (end-cursor>=100) upperRun(f,local,cursor-start,0,end-cursor,false)
+      if (end-cursor>=100) upperRun(f,local,cursor-start,0,end-cursor,false,false,special)
       cursor=Math.max(cursor,b)
     }
-    if (hasHob && !openings.some(o=>o.start<center+380 && o.end>center-380)) {
+    if (!standalone && hasHob && !openings.some(o=>o.start<center+380 && o.end>center-380)) {
       const a=Math.max(start,center-380), b=Math.min(start+length,center+380)
       upperRun(f,local,a-start,0,b-a,false,true)
       hood=true
     }
   }
-  if (!hood) {
+  if (!hood && !standalone) {
     // A peninsula has no backing wall for a row of doors.
     const w=angle?540:760,d=angle?760:540
     upper.box(hx-170,hz-145,1630,340,290,770,f.hood)
@@ -284,6 +292,8 @@ function shelves({base,upper},points,id,low,board,backing,front) {
     : layer.box(x+u,z+v,y,a,b,h,color)
   base.footprint(points)
   if (backing) {
+    const light=front==='left'||front==='up'?44:depth-60
+    for (const y of [1875,2176]) box(upper,24,light,y,length-48,16,10,['#ffe4af','light'])
     const back=front==='left'||front==='up'?depth-12:0
     box(base,0,back,0,length,12,1050,backing)
     box(upper,0,back,1050,length,12,1190,backing)
@@ -339,24 +349,56 @@ export function fittings(layer,plan,f) {
     ? options.powder??'seated' : undefined
   const sinks=plan.fittings.filter(f=>f.item[0]==='sink').map(f=>f.item)
   const counters=plan.fittings.filter(f=>f.item[0]==='counter')
-  for (const {item,rings,bay,option} of plan.fittings) {
+  for (const fitting of plan.fittings) {
+    const {item,rings,bay,option,display}=fitting
     if (item[0]==='washer' && !showroom) continue
     const id = fixtureGroup(item)
     const layers = layer(id)
     const {base} = layers, {box,oval} = base
     const [kind,x,z] = item
-    if (kind==='fridge') {
+    if (fitting.dressCase) {
+      // 113 powder layout: a glass display on the wall opposite the vanity.
+      const {box,length,depth}=run(rings[0],item[6])
+      base.footprint(rings[0])
+      box(base,0,0,45,length,depth,690,f.shelf)
+      box(base,0,0,735,length,depth,25,f.top)
+      box(base,0,0,760,length,18,290,f.backing)
+      box(layers.upper,0,0,1050,length,18,1270,f.backing)
+      for (const u of [0,length/2-12,length-24]) {
+        for (const [part,y,h] of [[base,760,290],[layers.upper,1050,1270]])
+          box(part,u,0,y,24,depth,h,p.dark)
+      }
+      for (const y of [1070,1380,1690,2000,2310]) {
+        box(layers.upper,0,0,y,length,depth-20,16,f.shelf)
+        box(layers.upper,24,64,y-10,length-48,15,10,p.glow)
+      }
+      box(layers.glass,0,depth-18,764,length,12,1547,p.glass)
+    } else if (display) {
+      kitchenDisplay(layers,layer('displayDecor').upper,fitting,f)
+    } else if (kind==='fridge') {
       fridgeCabinet(layers,bay,f.lower)
-      if (showroom && plan.expanded) refrigerators(layer('appliances'),bay.opening)
+      if (options.fridge) builtInFridge(layers,bay,plan.installation.fridge,f)
+      else if (showroom && plan.expanded) refrigerators(layer('appliances'),bay.opening)
     } else if (kind==='storage') {
+      if (fitting.mirror) {
+        const [mx,mz,w,d]=fitting.mirror
+        base.box(mx,mz,80,w,d,970,p.mirror)
+        layers.upper.box(mx,mz,1050,w,d,1280,p.mirror)
+      }
       for (const ring of rings) {
-        if (id.startsWith('dress') || id.startsWith('pantry') || id==='kitchenPantry')
-          shelves(layers,ring,id,item[6]==='low',option==='dress'?f.shelf:f.trim,
-            option==='dress'?f.backing:null,item[6])
+        if (id.startsWith('dress') || id.startsWith('pantry') || id==='kitchenPantry') {
+          const pantry=option==='kitchen'
+          const dress=option==='dress' || option==='dress4'
+          shelves(layers,ring,id,item[6]==='low',dress?f.shelf:pantry?f.pantry:f.trim,
+            dress?f.backing:null,item[6])
+          if (pantry) pantryContents(layer('displayDecor').upper,ring,item[6]==='low')
+        }
         else storage(layers,ring,item[6],f,id,id==='powder'?powderStyle:undefined)
       }
-    } else if (kind==='counter') rings.forEach(ring=>counter(layers,ring,sinks,item[6],f))
-    else if (kind==='sink' || kind==='hob') {
+    } else if (kind==='counter') {
+      const machine=plan.installation?.dishwasher
+      rings.forEach(ring=>counter(layers,ring,sinks,item[6],f,machine?.counter===fitting?machine:null,options.dishwasher))
+    } else if (kind==='sink' || kind==='hob') {
       const top=counters.find(({item:[,l,t,w,d]})=>l<x && l+w>x && t<z && t+d>z)
       if (kind==='sink') sinkBowl(base,plan,item,top.item[6])
       else if (options.cooktop) electricCooktop(base,x,z,run(top.rings[0],top.item[6]),options.cooktop)
@@ -369,8 +411,12 @@ export function fittings(layer,plan,f) {
       base.block(x-355,z-355,710,710)
     } else bathroom(layer,item,showroom,bathroomSpec(plan,item))
   }
+  const special=options.kitchen && (!plan.spec?.terraces || plan.key==='152')
+  const hood=options.hood || (special && !plan.spec?.terraces)
+  const style=special?{flap:['99','113','152'].includes(plan.key)}:null
+  if (hood) independentHood(layer('overhead').upper,plan,f)
   if (showroom) {
-    showroomKitchen(layer,plan,f)
+    showroomKitchen(layer,plan,f,style)
     if (!options.air) condenser(layer('air'))
-  } else planKitchen(layer('overhead').upper,plan,counters,f)
+  } else planKitchen(layer('overhead').upper,plan,counters,f,style,hood)
 }

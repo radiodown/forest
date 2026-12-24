@@ -5,7 +5,7 @@ export const height = 15500
 export const xAxes = [0, 3835, 8760, width]
 export const yAxes = [0, 5395, 7655, 10760, height]
 export const defaultLayers = {
-  labels: true, fixtures: true, dimensions: true, structure: false,
+  labels: true, fixtures: true, ceiling: true, dimensions: true, structure: false,
   revised: true, outlets: false, equipment: false, original: false, service: false, exclusive: false,
   panel: false, data: false, tv: false, phone: false, appliances: false, heights: false,
   roomAreas: false, roomSizes: false, windows: false, swings: false, shafts: false,

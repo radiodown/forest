@@ -23,7 +23,7 @@ function AirDetails({installation}) {
       {installation.indoor.map(({room,model})=><div key={room}><dt>{room}</dt><dd>{model}</dd></div>)}
       <div><dt>실외기</dt><dd>{installation.outdoor.join(' · ')}</dd></div>
     </dl>
-    <small>도면의 기호는 설치 공간을 표시합니다.</small>
+    <small>도면과 3D에 같은 위치로 표시합니다. 실제 설치 위치는 달라질 수 있습니다.</small>
   </div>
 }
 
@@ -88,6 +88,8 @@ export function PaidPanel({plan,change,close,expand}) {
       <div className="paid-list">
         <OptionFields {...{typeId,sections,selection,change}}/>
         <div className="paid-sources">
+          {plan.installation.fridge.some(m=>m.scaled) && <small>기본 도면의 냉장고장 개구부보다 제품 폭 합계가 커서 문 폭을 줄여 표시했습니다. 옵션용 칸막이 치수는 자료에 없습니다.</small>}
+          <small>도면의 황색은 조명, 청록색은 설비, 청색은 에어컨·창호입니다. 천장 기호는 도면 레이어에서 끌 수 있습니다.</small>
           <small>옵션 카달로그 PDF {source.page}쪽 · 판매가, 부가세 포함</small>
           {source.freePages.length>0 && <small>무상옵션 선택지 PDF {source.freePages.join(', ')}쪽</small>}
           {source.showroom && <small>{source.showroom}</small>}

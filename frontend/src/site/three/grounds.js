@@ -8,9 +8,11 @@ import cad from '../cad/amenities.json' with { type:'json' }
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import { details, stone, trim } from './details.js'
 import { entrances } from './entrances.js'
+import { frontages } from './frontages.js'
+import { exercise, playAreas, reserves, siteFixtures } from './fixtures.js'
 import { noise } from './materials.js'
 import { daycarePlots, parks, shelters } from './parks.js'
-import { courts, gardenShape, level, lightwell, plaza, podium } from './places.js'
+import { corner, courts, gardenShape, level, lightwell, plaza, podium } from './places.js'
 import { plazas } from './plazas.js'
 import { scaleModels } from './scaleModels.js'
 
@@ -51,16 +53,12 @@ function gardenMap() {
   const art = new Path2D()
   art.ellipse(250,421,30,21,0,0,Math.PI*2)
   paint(art,'#96bb68',path,4)
-  for (const [x,y,w,h] of [[314,344,38,17],[497,540,42,20],[711,540,42,20]]) {
+  for (const [x,y] of exercise) {
     const court = new Path2D()
-    court.roundRect(x,y,w,h,6)
-    paint(court,'#5b9f94',path,1.8)
-    ctx.strokeStyle = path
-    ctx.lineWidth = .5
-    ctx.strokeRect(x+4,y+2,w-8,h-4)
-    ctx.strokeRect(x+w/2,y+2,0,h-4)
+    court.ellipse(x,y,10,7,0,0,2*Math.PI)
+    paint(court,'#c7ad82',path,1.8)
   }
-  for (const [x,y,k] of [[316,532,1],[633,407,1],[847,551,1],[580,404,.64]]) {
+  for (const [x,y,k] of playAreas) {
     for (const [u,v,r,fill] of [[-6,3,13,'#e7bd87'],[6,-2,11,'#d98962'],[-2,-7,8,'#f3ac6f']]) {
       const circle = new Path2D()
       circle.arc(x+u*k,y+v*k,r*k,0,Math.PI*2)
@@ -71,7 +69,9 @@ function gardenMap() {
   // prevents crowns growing through the glazing, kerbs and street furniture.
   for (const ring of [plaza,lightwell,...Object.values(courts)])
     paint('M'+ring.join(' ')+'Z','#cbcaba','#d8d4c9',5.8)
-  for (const [x,y,r,b] of daycarePlots) paint('M'+x+' '+y+'H'+r+'V'+b+'H'+x+'Z','#748277','#dad9c8',4)
+  for (const ring of reserves)
+    paint('M'+ring.join(' ')+'Z','#acae9e','#d8d4c9',1.32)
+  for (const plot of daycarePlots) paint('M'+plot.join(' ')+'Z','#748277','#dad9c8',4)
   for (const [,x,y] of cad.G.door) {
     const approach = new Path2D()
     approach.arc(x,y,3.8,0,Math.PI*2)
@@ -97,8 +97,12 @@ function gardenMap() {
       (x>=454 && x<=483 && y>=542) || (x>=478 && x<=509 && y>=580) ||
       (x>=460 && x<=493 && y>=365 && y<=416) ||
       (x>=565 && x<=617 && y>=445 && y<=467) ||
+      (x>=804 && x<=846 && y>=521 && y<=543) ||
+      (x>=568 && x<=595 && y>=311 && y<=333) ||
       (x>=388 && x<=414 && y>=325 && y<=352) ||
       (x>=538 && x<=558 && y>=336 && y<=354) ||
+      (x>=586 && x<=595 && y>=575) || (x>=486 && x<=496 && y>=365 && y<=379) ||
+      (x>=243 && x<=261 && y>=565 && y<=580) || (x>=450 && x<=465 && y>=316 && y<=335) ||
       (x>=817 && x<=878 && y>=408 && y<=435) ||
       shelters.some(([u,v])=>(x-u)**2+(y-v)**2<54) ||
       ((x-250)**2/32**2+(y-421)**2/23**2<1))
@@ -143,10 +147,11 @@ function foundation(m) {
     const y = level[key]
     for (const p of points.slice(0,-1)) segments.add(p)
     const edge = key==='east' ? points.slice(-2) : [points.at(-1)]
-    const street = [...edge,points[0]]
+    const extra = key==='library' ? [...corner].reverse().concat([[285,606]]) : []
+    const street = [...edge,...extra,points[0]]
     for (let i=1;i<street.length;i++)
       m.wall(street[i-1],street[i],-6.64,y,stone)
-    m.floor(points,y,trim,'paver',6.1)
+    m.floor(points.concat(extra),y,trim,'paver',6.1)
   }
   podium.forEach((a,i)=>{
     if (segments.has(a)) return
@@ -163,6 +168,8 @@ export function grounds() {
   foundation(model)
   plazas(model)
   entrances(model)
+  frontages(model)
+  siteFixtures(model)
   parks(model)
   scaleModels(model)
   for (const [i,{cx,cy,r,species}] of planting.entries()) {

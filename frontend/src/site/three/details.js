@@ -46,6 +46,13 @@ export function details() {
     const ratio = edge([a,b],0).length*metres/(high-low)
     face([a,b,b,a],[low,low,high,high],'#ffffff','sign',letters.label(text,ratio,tint))
   }
+  function marking(a,b,y,height,text,tint='#fffdf1') {
+    const {at,length} = edge([a,b],0)
+    const r = height/2
+    letters ??= lettering()
+    face([at(0,r),at(length,r),at(length,-r),at(0,-r)],Array(4).fill(y),'#ffffff','sign',
+      letters.label(text,length/height,tint))
+  }
   // A sloping rectangular section, used for stair rails and road gradients.
   function beam(a,b,bottom,top,width,tint,rise=0,finish) {
     const {at,length} = edge([a,b],0)
@@ -190,5 +197,5 @@ export function details() {
     }
     return root
   }
-  return {face,floor,wall,solid,box,beam,sign,rail,stairs,tree,shrub,hedge,contact,build}
+  return {face,floor,wall,solid,box,beam,sign,marking,rail,stairs,tree,shrub,hedge,contact,build}
 }

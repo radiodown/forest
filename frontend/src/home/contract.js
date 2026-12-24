@@ -1,4 +1,5 @@
 import { normalizeOptions } from '../plan/optionsCatalog.js'
+import { purchaseSettings } from './purchase.js'
 
 // Use actual occupied floors. The top unit on a line can have a different type.
 export function homesIn(building) {
@@ -16,9 +17,11 @@ export function sameHome(a, b) {
 export function contractFor(home, values = {}) {
   const { buildingId, number, typeId } = home
   const expanded = values.expanded !== false
+  const costs = purchaseSettings(values.costs)
   return {
     buildingId, number, expanded,
     selection: normalizeOptions(typeId, expanded, values.selection),
+    ...(Object.keys(costs).length ? { costs } : {}),
     memo: typeof values.memo === 'string' ? values.memo : '',
   }
 }

@@ -5,7 +5,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildModel } from './model.js'
 import { reflection } from './reflections.js'
-import { clearAt, move, nearbyDoor, roomAt, planViews } from './movement.js'
+import { clearAt, move, nearbyDoor, roomAt, planViews, kitchenView } from './movement.js'
 
 const clamp = (n,a,b)=>Math.min(b,Math.max(a,n))
 const deg = Math.PI/180
@@ -36,7 +36,10 @@ export function createViewer(host, plan, ui, options, lastView) {
   const shell=usesPlanProfile(plan.key)
   function cameras() {
     if (shell || Object.keys(plan.paid).length) model.show({inside:true})
-    return planViews(plan,model.obstacles)
+    const rooms=planViews(plan,model.obstacles)
+    const feature=kitchenView(plan)
+    if (feature) rooms[feature.name]=feature.pose
+    return rooms
   }
   let poses=cameras()
   const initialRoom = poses[lastView.room] ? lastView.room : '거실'
@@ -104,7 +107,7 @@ export function createViewer(host, plan, ui, options, lastView) {
         const current=roomAt(plan,eye.x,eye.z)
         if (current && current!==previousRoom) focus=current
       }
-      if (!poses[focus]) focus='거실'
+      if (!poses[focus]) focus=focus==='주방 장식장'?'주방':'거실'
     }
     applyLayers()
   }

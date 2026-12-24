@@ -95,7 +95,7 @@ export function bathroomSpec(plan,[kind,x,z,angle,depth]) {
   const number=Number(name?.split(' ')[1])
   const bidet=['152','171'].includes(plan.key) ? number===3 :
     number===2 || (['192','197'].includes(plan.key) && number===4)
-  return {bidet,under:!!plan.spec?.terraces && [2,3].includes(number)}
+  return {bidet:!!plan.selection?.bidet || bidet,integrated:!!plan.selection?.bidet,under:!!plan.spec?.terraces && [2,3].includes(number)}
 }
 
 function showerSet(base,upper,x,z,d,spec,bath) {
@@ -177,6 +177,17 @@ export function bathroom(layer,item,furnished,spec) {
     return
   }
   if (kind==='wc') {
+    if (spec.integrated) {
+      // Flat Natural one-piece bowl, low lid and a narrow hinge trim.
+      bowl(x+330,z,[[0,475,264,86],[160,536,289,89],[330,652,378,148],
+        [399,658,384,150],[411,642,372,145]],p.trim)
+      box(x+3,z-165,390,240,330,66,p.trim,24)
+      box(x+177,z-174,420,474,348,41,'#fffefa',20)
+      box(x+159,z-159,454,16,318,4,p.steel)
+      box(x+43,z-80,455,24,160,3,p.frame)
+      block(x,z-192,660,384)
+      return
+    }
     box(x+67,z-162,0,440,324,341,p.trim,96)
     box(x+60,z-193,247,595,386,182,p.trim,90)
     box(x+60,z-193,432,595,386,58,'#f7fafa',28)

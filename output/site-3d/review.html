@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운정 아이파크 포레스트 · 3D 모델 검토</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f5;color:#173732;font:15px/1.7 "Pretendard","Malgun Gothic",sans-serif;word-break:keep-all}
+main{width:min(1192px,92%);margin:36px auto 60px}a{color:#046655;text-decoration-thickness:1px;text-underline-offset:4px}
+header,.row,nav,.meta,.caption{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid #9eb6ac;letter-spacing:.04em}header strong{font-size:14px}
+h1,h2,h3{line-height:1.25;margin:0;letter-spacing:-.05em}h1{font-size:clamp(28px,3.1vw,43px);margin:30px 0 12px}h2{font-size:24px}h3{font-size:21px}
+p{margin:.8em 0}small,.muted,.meta{font-size:13px;color:#506963}.meta{justify-content:flex-start;gap:12px}
+nav{justify-content:flex-start;gap:6px}button,.open{font:inherit;font-size:14px;color:#184c41;background:white;border:1px solid #c3d2ca;border-radius:6px;cursor:pointer;padding:8px 13px;text-decoration:none}
+button:hover,button[aria-pressed=true],.open{background:#164c41;border-color:#164c41;color:white}
+main>section{border-top:1px solid #c3d2ca;margin-top:33px;padding-top:24px}
+.review{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(260px,1fr);gap:23px;margin:19px 0}
+.slider{--split:50%;position:relative;aspect-ratio:1178/669;background:#dae5e8;overflow:hidden;border-radius:8px;touch-action:pan-y}
+.slider img,.slider input{position:absolute;inset:0;width:100%;height:100%;display:block;margin:0;user-select:none}
+.slider input{z-index:4;opacity:0;cursor:ew-resize;appearance:none}.slider input::-webkit-slider-thumb{appearance:none;width:4px;height:100%}
+.slider:focus-within{outline:3px solid #a37122;outline-offset:3px}#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.divider{position:absolute;height:100%;background:white;width:3px;left:var(--split);box-shadow:0 0 7px #1737325e;transform:translateX(-50%)}
+.divider b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:39px;height:39px;display:grid;place-items:center;background:white;border-radius:50%;box-shadow:0 2px 10px #10352f44;font-size:22px}
+.flag{position:absolute;top:12px;background:#133b34ea;font-size:13px;color:white;padding:4px 13px;border-radius:4px}
+#old{left:12px;background:#273433db}#new{right:12px}
+aside{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding-top:8px}
+aside p{margin:0;color:#36534a}aside small{display:block;border-top:1px solid #c3d2ca;padding-top:13px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:18px 0 8px}th,td{border-bottom:1px solid #d7e0da;padding:11px 14px;text-align:left;vertical-align:top}
+th{background:#e6eee9;color:#204b41}td:first-child{font-weight:700;min-width:8em}th:nth-child(2){width:28%}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0 12px}.counts div{border-left:3px solid #739687;padding-left:15px}
+.counts b,.counts strong{display:block}.counts b{font-size:14px}.counts strong{font-size:clamp(18px,2vw,26px);letter-spacing:-.04em}
+#gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:24px 17px;margin:20px 0 8px}
+figure{margin:0}figure img{width:100%;display:block;border-radius:6px}figcaption{padding-top:7px}
+.caption a{font-size:13px}.fine{margin-top:38px;color:#456256;font-size:14px}
+@media(max-width:850px){main{margin-top:18px}.review{grid-template-columns:1fr;gap:7px}aside{gap:10px}.row{gap:14px}th,td{padding:8px;font-size:13px}td:first-child{min-width:5em}.counts{gap:8px}.counts div{padding-left:8px}.counts small{display:block}h2{font-size:21px}}
+@media(max-width:620px){#gallery{grid-template-columns:1fr}button,.open{padding:6px 9px;font-size:13px}.review{margin-top:13px}.flag{padding:3px 7px;top:7px}.counts{grid-template-columns:1fr}.counts b,.counts strong{display:inline;margin-right:9px}.counts strong{font-size:18px}header{font-size:13px}}
+</style>
+<main>
+<header><strong>운정 아이파크 포레스트</strong><a class="open" href="http://localhost:5173/#site-3d">단지 3D 열기 ↗</a></header>
+<h1>단지 3D 모델 검토</h1>
+<div class="meta">2026. 12. 24. <span>건축 도면 2026년 4월 변경 후 기준</span><span>25개 동 · 3,250세대</span></div>
+<p>동별 단면도에 맞춰 건물 높이를 고치고, 지상에 드러나는 지하 시설과 주차장 두 층을 추가했습니다. 원도 표기만으로 형태를 알 수 없는 부분은 아래에 따로 표시했습니다.</p>
+<section>
+<div class="row"><h2>수정 전후 비교</h2><nav id="scenes" aria-label="비교할 장면"></nav></div>
+<div class="review">
+<div><div class="slider" id="compare">
+<img id="after" alt="수정 후" src="after-gate2.png"><img id="before" alt="수정 전" src="before-gate2.png">
+<span id="old" class="flag">수정 전</span><span id="new" class="flag">수정 후</span>
+<div class="divider"><b>↔</b></div><input id="split" aria-label="수정 전 이미지가 차지하는 비율" type="range" value="50" min="0" max="100">
+</div><div class="row" style="margin-top:10px"><small>경계선을 좌우로 드래그하세요.</small><nav aria-label="비교 비율"><button data-split="100">수정 전</button><button data-split="50">반씩</button><button data-split="0">수정 후</button></nav></div></div>
+<aside aria-live="polite"><div class="meta" id="source"></div><h3 id="title"></h3><p id="change"></p><small id="limit"></small><a id="link"></a></aside>
+</div>
+</section>
+<section><h2>수량 대조</h2>
+<div class="counts">
+<div><b>지하 1층 주차</b><strong>2,267면</strong><small>계획표 2,269면보다 2면 적음</small></div>
+<div><b>지하 2층 주차</b><strong>2,684면</strong><small>계획표와 도형 수 일치</small></div>
+<div><b>지하 2층 세대창고</b><strong>3,241칸</strong><small>205동 8칸, 221동 1칸이 세대 수보다 적음</small></div>
+</div>
+<p>지상 옥외 4면을 포함해 도면에서 확인한 주차 구획 4,955면을 표시했습니다. 계획표는 공동주택 4,878면과 상가 79면을 합한 4,957면입니다. 위치가 확인되지 않은 두 면과 창고 아홉 칸은 추가하지 않았습니다. 상가용 완속 충전 4면은 개별 위치가 확인되지 않아 충전 표시에서 제외했습니다.</p>
+<table><thead><tr><th>검토 항목</th><th>확인한 문제</th><th>적용한 수정</th></tr></thead><tbody>
+<tr><td>높이와 창</td><td>1층 바닥 단차와 일부 최상층 층고 누락</td><td>지면 위 0.65m에서 1층을 시작합니다. 1층 층고는 3.55m, 기준층은 2.8m, 210~214동·221동·224동의 위 두 층은 3.2m입니다. 3,250세대의 대표 창 위치를 다시 검사했습니다.</td></tr>
+<tr><td>필로티</td><td>표기 64곳의 저층 외벽이 닫혀 있었음</td><td>맞은편 벽을 찾은 61곳을 양쪽으로 열고 나머지 3곳을 안으로 물렸습니다. 개방 폭과 통행 가능 여부는 추정입니다.</td></tr>
+<tr><td>단지 가장자리</td><td>지하 1층 외벽과 보행면 일부 누락</td><td>북측 카페, 남서측 도서관·돌봄센터, 남측 상가·경로당과 외부계단을 보완했습니다. 외부 승강기 6곳과 계단 12곳을 반영했으며 계단 1~3은 지상 계단실 위주로 표현했습니다.</td></tr>
+<tr><td>옥외 시설</td><td>환기·보관 시설 누락과 운동시설 형식 불일치</td><td>급기·배기구 각 20곳, 자전거 거치대 추정 15곳, 분리수거장 추정 25곳을 배치했습니다. 놀이터 4곳과 주민운동시설 3곳은 기구와 바닥을 구분했습니다.</td></tr>
+<tr><td>지하 주차장</td><td>진입구 너머의 주차면과 층간 연결 누락</td><td>FH +10.90m와 +7.65m에 각 층 바닥을 배치했습니다. 경사로 6곳, B1의 동 출입구 84곳, B2의 90곳을 표시했습니다. 동 번호는 이동을 돕는 안내 표시입니다.</td></tr>
+<tr><td>공동시설</td><td>수영장과 체육관의 층간 높이 차이 누락</td><td>수영장 주변 바닥 +9.70m와 주 풀·보조 풀 바닥 +8.50m, +9.05m를 구분했습니다. 체육관과 탁구장, 골프연습장은 +6.50m에 두고 체육관 위를 열었습니다.</td></tr>
+</tbody></table>
+<p class="muted">외곽 대지와 지하층 경계, 벽과 창의 세부 치수, 경사로 길이와 계단 단수, 조경·마감·기구는 개략 표현입니다. 실내 설비·배관과 모든 실의 세부 배치는 생략했습니다. 이 모델로 통행 가능 여부나 세대별 창고·주차 배정을 판단할 수 없습니다.</p>
+</section>
+<section><div class="row"><h2>수정한 공간</h2><nav id="groups" aria-label="공간 분류"></nav></div>
+<p class="muted">사진을 누르면 3D에서 캡처한 원본 화면이 열립니다. ‘3D 보기’는 로컬 앱이 실행 중일 때 사용할 수 있습니다.</p>
+<div id="gallery"></div></section>
+<section class="fine"><h2>대조 자료</h2>
+<p><a href="../../data/아파트 평면도/종횡단면도 (건축).pdf">동별 종횡단면도</a> · <a href="../../data/아파트 평면도/지하주차장 평면·단면 (건축+구조).pdf">지하주차장 평면·단면</a> · <a href="../../data/단지 자료/images/site-plan.jpg">배치도</a> · <a href="../../data/단지 자료/images/birdseye.jpg">조감도</a> · <a href="../../data/단지 자료/images/community-b1.jpg">B1 안내도</a> · <a href="../../data/단지 자료/images/community-b2.jpg">B2 안내도</a> · <a href="../../data/단지 자료/images/daycare.jpg">어린이집 투시도</a> · <a href="../../frontend/src/site/README.md">모델 기준과 한계</a></p>
+</section></main>
+<script>
+const get = id => document.getElementById(id)
+const target = id => 'http://localhost:5173/'+(id ? '?sitePlace='+id : '')+'#site-3d'
+const pairs = [
+ ['gate2','주출입구 2','A5-1019 · A5-1010','옥외 주차와 버스 승하차','상가 주차 4면을 원도 좌표와 폭에 맞추고 장애인전용 구획에 기호를 넣었습니다. 오른쪽에는 어린이 버스 승하차 표시와 셔틀스테이션 안내를 추가했습니다.','표지 디자인과 차량 위치는 예시입니다.'],
+ ['daycare','어린이집 1','A5-1019 · 어린이집 투시도','외벽과 현관의 깊이','평면도에서 동쪽으로 돌출된 부분과 안쪽으로 들어간 현관을 구분했습니다. 흰색 외곽 프레임과 차양, 세로살과 낮은 화단을 더했습니다.','프레임 두께와 재료 색은 투시도를 참고했습니다.'],
+ ['lobby','224동 현관','224동 1층 평면도 · A5-1019','현관 옆 필로티','외벽을 열어 건물 안쪽으로 이어지는 공간을 표현했습니다. 차양에 조명과 금속 선을 넣고 출입 장치를 추가했습니다. 왼쪽에는 자전거 보관소 일부가 보입니다.','평면도의 필로티 표기를 기준으로 개구부 위치와 폭을 추정했습니다.'],
+ ['building','216동','동별 종횡단면도','옥탑과 층 높이','옥탑 높이를 3.4m에서 6.1m로 수정했습니다. 층별 경계와 창 높이를 조정하고, 경사진 패널이 위층과 옥탑에 겹치지 않도록 했습니다.','건물 높이에 따라 화면 배율이 자동으로 조정됩니다. 패널 수량과 기울기는 예시입니다.']
+]
+function ratio(value){
+ get('split').value=value
+ get('compare').style.setProperty('--split',value+'%')
+ get('old').hidden=value<20
+ get('new').hidden=value>80
+}
+get('split').oninput=e=>ratio(Number(e.target.value))
+document.querySelectorAll('[data-split]').forEach(b=>b.onclick=()=>ratio(Number(b.dataset.split)))
+function options(id,data,action){
+ for(const item of data){
+  const b=document.createElement('button')
+  b.textContent=item[1]
+  b.onclick=()=>{
+   for(const el of get(id).children)el.setAttribute('aria-pressed',String(el===b))
+   action(item)
+  }
+  get(id).append(b)
+ }
+ get(id).firstChild.click()
+}
+options('scenes',pairs,([key,name,source,title,change,limit])=>{
+ for(const phase of ['before','after'])get(phase).src=phase+'-'+key+'.png'
+ for(const [id,text] of Object.entries({source,title,change,limit}))get(id).textContent=text
+ get('link').href=target(key==='building'?'':key)
+ get('link').textContent=(key==='building'?'단지 전체':name)+' 3D 보기 ↗'
+ ratio(50)
+})
+const groups=[
+ ['basement','지하층',[['b1','지하 1층 전체'],['b2','지하 2층 전체'],['ramp','층간 경사로 1'],['storage','세대창고'],['pool','수영장과 보조 풀'],['court','체육관·탁구장'],['health','피트니스'],['golf','골프연습장']]],
+ ['land','조경·생활시설',[['sunken','선큰 광장'],['signature','시그니처필드'],['daycare','어린이집 1'],['daycare2','어린이집 2'],['play','놀이터'],['fitness','주민운동시설'],['recycle','분리수거장 추정 위치'],['bikes','자전거 보관소 추정 위치']]],
+ ['edge','진입부·상가',[['gate1','주출입구 1'],['parking1','주차장 입구 1'],['gate2','주출입구 2'],['gate3','주출입구 3'],['west','보행 진입광장'],['arcade','상가와 경로당'],['cafe','카페테리아'],['library','작은도서관과 돌봄센터']]]
+]
+options('groups',groups,([key,name,rows])=>{
+ get('gallery').replaceChildren()
+ for(const [id,title] of rows){
+  const figure=document.createElement('figure')
+  figure.innerHTML='<a href="'+id+'.png"><img loading="lazy" alt="'+title+'" src="'+id+'.png"></a><figcaption class="caption"><b>'+title+'</b><a href="'+target(id)+'">3D 보기 ↗</a></figcaption>'
+  get('gallery').append(figure)
+ }
+})
+</script>
+</html>

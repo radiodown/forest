@@ -1,6 +1,7 @@
 import { edge, rectangle } from './geometry.js'
 import { arc, between, courts, level, lightwell, plaza, plazaEdge } from './places.js'
 import { metal, stone, trim, wood } from './details.js'
+import fixtures from '../cad/fixtures.json' with {type:'json'}
 
 export function cafe(m,x,z,y) {
   m.contact([x,z],y,1.97,1.04)
@@ -76,7 +77,7 @@ function sunken(m) {
       }
     }
   }
-  elevator(m,464.7,395.8,y,-1)
+  elevator(m,...fixtures.lift[5],y,-1)
   for (const [x,z] of [[466.2,391.1],[470.9,381.4],[483.2,391.2]]) {
     m.solid(arc(x,z,.84,.84,0,330,11),y,y+.69,stone,'#46382d')
     m.shrub([x,z],y+.69,.97,'#639045',1.57)
@@ -123,7 +124,7 @@ function pedestrian(m) {
   m.sign([182.4,456.74],[187.6,456.74],-1.9,-1.23,'PARK STORE')
   for (const x of [180.5,189.05]) m.box(x-.32,456,x+.32,457,y,.38,trim,trim,'tile')
   m.rail([171.8,456.3],[218,456.3],.21)
-  elevator(m,194.5,458.1,y)
+  elevator(m,...fixtures.lift[4],y)
   m.wall([218,456.3],[218,489],y,0,trim,'tile')
   m.rail([218,456.3],[218,489])
   m.wall([171,489],[218,489],y,0,stone,'tile')

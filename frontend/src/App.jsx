@@ -389,7 +389,8 @@ function Workbench({ complex, theme, setTheme }) {
               {modelTypes.map(id=><button key={id} onClick={() => onOpen(id)}>{id} 3D 열기</button>)}
               <button onClick={() => onPlan(active.typeId)}>{active.name} 도면 열기</button>
             </div>}
-            {inMyHome && <MyHome {...editor} onPlan={() => previewHome(planTab)} onUnit={() => previewHome(unitTab)} />}
+            {inMyHome && <MyHome {...editor} area={unit.data?.area}
+              onPlan={() => previewHome(planTab)} onUnit={() => previewHome(unitTab)} />}
             {inSettings && <SettingsPanel {...{ theme, setTheme, showInfo, setShowInfo, compact, setCompact }} />}
           </section>
         </main>
@@ -400,7 +401,7 @@ function Workbench({ complex, theme, setTheme }) {
           <div className="option">빠른 검색<kbd>Ctrl K</kbd></div>
           <div className="option">사이드바 표시 / 숨기기<kbd>Ctrl B</kbd></div>
           <div className="option">사이드바 경계에서 너비 조절<kbd>← →</kbd></div>
-          <div className="option">세대 3D 시점 이동<kbd>W A S D</kbd></div>
+          <div className="option">단지·세대 3D 시점 이동<kbd>W A S D</kbd></div>
           <div className="option">탭에서 이전 / 다음 탭 선택<kbd>← →</kbd></div>
           <div className="option">탭 메뉴 열기<kbd>Shift F10</kbd></div>
           <div className="option">선택한 탭 닫기<kbd>Delete</kbd></div>

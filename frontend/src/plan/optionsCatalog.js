@@ -21,8 +21,8 @@ function dataFor(typeId) {
 }
 
 const choice=(id,label,price,note)=>({id,label,price,note})
-const group=(id,title,choices,note,preview)=>({id,title,choices,note,preview})
-const toggle=(id,title,price,note,preview)=>group(id,title,[choice(true,title,price)],note,preview)
+const group=(id,title,choices,note)=>({id,title,choices,note,preview:'2D·3D'})
+const toggle=(id,title,price,note)=>group(id,title,[choice(true,title,price)],note)
 const byKitchen=(price,selection)=>Array.isArray(price) ? price[selection.kitchen ? 1 : 0] : price
 const hasLessBedrooms=selection=>selection.dress==='wrap' || selection.dress==='split'
 const byLayout=(price,selection)=>typeof price==='object'
@@ -95,9 +95,9 @@ function lighting(lights,selection) {
       choice('living','거실',lights.living),
       ...(lights.kitchen ? [choice('livingKitchen','거실·주방',lights.kitchen)] : []),
     ]),
-    toggle('lightBedroom','침실 조명',byLayout(lights.bedrooms,selection)),
+    toggle('lightBedroom','침실 조명',byLayout(lights.bedrooms,selection),'앰버 조명 · 안방 650 / 침실 500 mm'),
     toggle('lightBath','욕실 살균 조명',lights.baths),
-    toggle('downlight','고급 다운라이트',byKitchen(lights.downlight,selection)),
+    toggle('downlight','고급 다운라이트',byKitchen(lights.downlight,selection),'현관·복도·주방 · 드레스룸은 특화 선택 시 적용'),
   ]
 }
 
@@ -110,43 +110,43 @@ export function optionSections(typeId,selection={}) {
   const {entry,entryFinish,kitchen,stone,ceramic,living,hall,floor,wardrobePage,powderPage,
     dress,dress4,bedroom,fridge,fridgeSides,hood,tap,bowl,lights,curtains,windows}=data
   const layout=[
-    toggle('entry','현관중문',entry,small?'3연동 슬라이딩':dualEntry?'원슬라이딩 · 메인·서브현관':'원슬라이딩','2D·3D'),
-    toggle('kitchen','주방특화',kitchen[0],kitchen[1],data.kitchenPreview ?? (small && typeId==='63'?'3D':ph?'':'2D·3D')),
+    toggle('entry','현관중문',entry,small?'3연동 슬라이딩':dualEntry?'원슬라이딩 · 메인·서브현관':'원슬라이딩'),
+    toggle('kitchen','주방특화',kitchen[0],kitchen[1]),
   ]
   if (bedroom) layout.push(group('bedroom','침실특화',[
     choice('closet','붙박이장형',bedroom[0],'침실 3 붙박이장'),
     choice('storage','수납강화형',bedroom[1],small?'침실 2 드레스룸·스터디룸':'침실 2 드레스룸·멀티룸'),
-  ],undefined,'2D·3D'))
+  ]))
   const dressNote=typeId==='84B'?'드레스룸·파우더룸 통합 · 안방 쪽 원슬라이딩 도어'
     :'조명형 벽판넬 시스템가구·슬라이딩 도어·조명'
   layout.push(Array.isArray(dress) ? group('dress','드레스룸특화',[
     choice('multi','멀티룸형',dress[0],'드레스룸 고급화와 멀티룸'),
     choice('wrap','수납형',dress[1],'드레스룸 통합 연장'),
     choice('split','파우더형',dress[2],'드레스룸 변경과 유리 장식장'),
-  ],undefined,'2D·3D') : toggle('dress',dress4?'드레스룸특화 · 침실 1':
-    dualEntry?'드레스룸특화 · 침실 4':'드레스룸특화',dress,dressNote,ph?undefined:'2D·3D'))
+  ]) : toggle('dress',dress4?'드레스룸특화 · 침실 1':
+    dualEntry?'드레스룸특화 · 침실 4':'드레스룸특화',dress,dressNote))
   if (dress4) layout.push(toggle('dress4','드레스룸특화 · 침실 4',dress4,dressNote))
 
   const free=[]
   if (wardrobePage) free.push(toggle('wardrobeMove','붙박이장 위치 변경',0,
-    '침실조정형 · 측면 가구 거울 마감','2D·3D'))
+    '침실조정형 · 측면 가구 거울 마감'))
   if (powderPage) free.push({
     ...group('powder','파우더장',[choice('standing','입식',0,'하부 서랍장')],
-      '기본 좌식은 스툴을 포함합니다.','3D'),
+      '기본 좌식은 스툴을 포함합니다.'),
     disabled:!!(selection.dress || selection.dress4) && typeId!=='113',
     reason:'드레스룸특화를 해제하면 선택할 수 있습니다.',
   })
 
   const finishes=[
     toggle('entryFinish','현관특화',entryFinish,ph?'방화문 측벽 시트판넬·현관 PET판넬':'방화문 측벽 시트판넬'),
-    toggle('hall','복도특화',hallPrice(hall,selection),small?'시트·PET판넬 · 소파 뒷벽 포함':'시트·PET판넬','3D'),
-    toggle('living','거실특화',living,small?'아트월 세라믹':'아트월·소파 뒷벽 세라믹','3D'),
+    toggle('hall','복도특화',hallPrice(hall,selection),small?'시트·PET판넬 · 소파 뒷벽 포함':'시트·PET판넬'),
+    toggle('living','거실특화',living,small?'아트월 세라믹':'아트월·소파 뒷벽 세라믹'),
     group('worktop','주방 마감',[
       ...(stone ? [choice('stone','엔지니어드 스톤',byKitchen(stone,selection),small?'상판·벽':'벽')] : []),
       choice('ceramic','세라믹 타일',byKitchen(ceramic,selection),'상판·벽'),
-    ],undefined,'3D'),
+    ]),
     group('floor','마루(국산)',[choice('misty','미스티 그레이',floor),choice('kencha','켄챠 그레이',floor)],
-      '동화자연마루','3D'),
+      '동화자연마루'),
   ]
   const kitchenGear=[
     group('fridge','빌트인 냉장고',[
@@ -160,27 +160,27 @@ export function optionSections(typeId,selection={}) {
       choice('hybrid','인덕션 2구·하이라이트 1구',850,'LG BEY3GSBIE'),
       choice('black','블랙 인덕션 3구',1050,'LG BEI3ASB4BIE'),
       choice('white','화이트 인덕션 3구',1200,'LG BEI3ANHLBIE'),
-    ],undefined,'3D'),
+    ]),
   ]
   if (hood) kitchenGear.push(toggle('hood','렌지후드',hood,'힘펠 아일랜드형'))
-  if (bowl!==false) kitchenGear.push(toggle('bowl','사각싱크볼',bowl??320,'리젠스 LQCR 9545 · 엠보 마감','3D'))
-  if (tap!==false) kitchenGear.push(toggle('tap','외산 주방 수전',tap??600,'Nobili MANIA','3D'))
+  if (bowl!==false) kitchenGear.push(toggle('bowl','사각싱크볼',bowl??320,'리젠스 LQCR 9545 · 엠보 마감'))
+  if (tap!==false) kitchenGear.push(toggle('tap','외산 주방 수전',tap??600,'Nobili MANIA'))
 
   const equipment=[
-    group('air','시스템 에어컨',airChoices(typeId,selection,data),'LG 휘센 · 천장형 GRILL TYPE','2D·3D'),
+    group('air','시스템 에어컨',airChoices(typeId,selection,data),'LG 휘센 · 천장형 GRILL TYPE'),
     toggle('ventilation','각실제어 환기시스템',data.ventilation,'HDC랩스 · 공기청정·제균·각방환기'),
     group('curtains','전동커튼',[
       choice('full','전실',byLayout(curtains[0],selection)),
       choice('basic','거실·안방',curtains[1]),
-    ]),
-    toggle('closer','현관도어 오토클로저',1310),
-    toggle('bidet','욕실비데',990*baths,'아메리칸 스탠다드 플랫내추럴 · '+baths+'개소'),
+    ],'레일·구동부 · 커튼 원단 미포함'),
+    toggle('closer','현관도어 오토클로저',1310,'현관 상부 개폐기 · 작동은 미구현'),
+    toggle('bidet','욕실비데',990*baths,'아메리칸 스탠다드 플랫내추럴 일체형 · '+baths+'개소'),
     toggle('fan','욕실팬',550*baths,'힘펠 FHD3-C150P · '+baths+'개소'),
   ]
   if (windows) equipment.push(group('windows','외부창호 업그레이드',[
     choice('full','전체 적용 위치',windows[0]),
     ...(windows[1] ? [choice('living','거실',windows[1])] : []),
-  ],'profine 독일 창호'))
+  ],'profine KPS88 · 카탈로그 지정 위치'))
   return [
     {title:'평면·가구',groups:layout},
     ...(free.length ? [{title:'무상옵션',groups:free}] : []),

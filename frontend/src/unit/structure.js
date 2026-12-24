@@ -2,7 +2,8 @@ import { clad, cover, isRail, kitchenTiles } from './roomSurfaces.js'
 import { roomAt } from './movement.js'
 import { usesPlanProfile } from './types.js'
 import { paint as p, batch } from './geometry.js'
-import { indoorUnits } from '../plan/airPositions.js'
+import { installedServices, recessed } from './installedServices.js'
+import { furnishedOpening } from '../plan/paidOptions.js'
 
 const ceiling = 2400, cut = 1050
 const cap = '#65594e'
@@ -63,7 +64,9 @@ function windowBay({base,upper,slice,glass},o,plan,f) {
   const openRight = plan.key==='84B' && z===13900
   const panelWidth = passage ? w*.49 : w
   const panelX = openRight ? x : end-panelWidth
-  const metal = '#b1b1aa'
+  const upgraded=plan.installation?.glazing.some(g=>g.opening===o && g.upgrade)
+  const metal = upgraded?'#545552':'#b1b1aa'
+  const frameFinish=upgraded?['#807e77','metal']:f.window
   if (sill) {
     base.box(x,z-depth/2,0,w,depth,Math.min(cut,sill),p.wall)
     if (sill>cut) upper.box(x,z-depth/2,cut,w,depth,sill-cut,p.wall)
@@ -72,17 +75,34 @@ function windowBay({base,upper,slice,glass},o,plan,f) {
   }
   if (head<ceiling) upper.box(x,z-depth/2,head,w,depth,ceiling-head,p.wall)
   if (passage) glass.box(panelX,z-6,0,panelWidth,12,head,p.mirror)
-  const divs = w>=3000 && !passage ? [x,x+w*.245,x+w*.755,end] : [x,x+w/2,end]
+  const divs = upgraded && !passage?[x,x+w/2,end]:w>=3000 && !passage ? [x,x+w*.245,x+w*.755,end] : [x,x+w/2,end]
   const frame = (group,from,to) => {
     if (to<=from) return
     if (!passage) group.box(x,z-10,from,w,20,to-from,p.glass)
     for (const u of divs) {
       const a = u===x ? x : u===end ? end-54 : u-26
-      group.box(a,z-64,from,54,128,to-from,f.window)
-      group.box(a+21,z-68,from,8,136,to-from,metal)
+      if (upgraded) {
+        const edge=u===end?end-82:u===x?x:u-41
+        group.box(edge,z-44,from,82,88,to-from,frameFinish)
+        group.box(edge+7,z-47,from,68,94,to-from,metal)
+        group.box(edge+12,z-48,from,58,96,to-from,frameFinish)
+      } else {
+        group.box(a,z-64,from,54,128,to-from,f.window)
+        group.box(a+21,z-68,from,8,136,to-from,metal)
+      }
     }
     if (kind==='grille') for (let y=from;y<to;y+=95)
       group.box(x,z-55,y,w,110,20,metal)
+  }
+  if (upgraded) {
+    base.box(x,z-44,sill,w,88,61,frameFinish)
+    upper.box(x,z-44,head-62,w,88,62,frameFinish)
+    for (const sign of [-1,1]) {
+      const u=x+w/2-14
+      upper.box(u,z+sign*49-6,1060,28,12,190,metal,4)
+      upper.box(u+6,z+sign*74-26,1190,16,52,21,p.steel,3)
+      upper.box(u+6,z+sign*98-8,1080,16,16,126,p.steel,3)
+    }
   }
   frame(base,sill,cut)
   frame(upper,Math.max(cut,sill),head)
@@ -95,7 +115,7 @@ function windowBay({base,upper,slice,glass},o,plan,f) {
       upper.box(edge,z+106,sill+447,12,18,142,'#746f68',5)
     }
     for (const y of [sill+51,head-68]) upper.box(x+44,z+69,y,w-88,10,9,metal)
-  } else if (kind==='glass' && !passage) {
+  } else if (kind==='glass' && !passage && !upgraded) {
     // Expanded living and bedroom sashes have different inside grips.
     // The side-window adapter maps positive local Z to negative plan X.
     const mid=(x+end)/2
@@ -126,7 +146,8 @@ function windowBay({base,upper,slice,glass},o,plan,f) {
 function portals(layers,plan,f) {
   const {base,upper} = layers
   const doors = []
-  for (const o of plan.geometry.openings) {
+  for (const opening of plan.geometry.openings) {
+    const o=furnishedOpening(plan,opening)
     const {axis,start:a,end:b,depth,kind,vertical,hingeEnd,side} = o
     if (kind==='gap') continue
     const mid=(a+b)/2
@@ -151,7 +172,7 @@ function portals(layers,plan,f) {
       continue
     }
     const head=lintel
-    const door=kind==='screen'?['#d4d1c9','metal']:adj.some(r=>/팬트리|창고/.test(r))?f.pantry:
+    const door=o.pantry?f.tall:kind==='screen'?['#d4d1c9','metal']:adj.some(r=>/팬트리|창고/.test(r))?f.pantry:
       adj.some(r=>/드레스룸/.test(r))?f.cabinet:f.trim
     const entrance = usesPlanProfile(plan.key) ? o.exterior : plan.key==='84B' ? vertical && axis===1745 : axis===3080
     function toBox(t,n,w,d) {
@@ -163,6 +184,27 @@ function portals(layers,plan,f) {
       group.box(x,z,y,dx,dz,h,color)
     }
     const width = b-a
+    if (kind==='cabinet') {
+      const face=axis+depth/2
+      panel(base,a,face-19,width,19,0,65,p.dark)
+      panel(base,a+2,face-12,width-4,18,65,cut-65,f.cabinet)
+      panel(upper,a+2,face-12,width-4,18,cut,ceiling-cut-12,f.cabinet)
+      panel(base,b-28,face+6,7,5,785,248,p.wood)
+      base.block(...toBox(a,face-19,width,25))
+      continue
+    }
+    if (o.pantry) {
+      const [left,right]=o.pantry.ends
+      const face=axis+depth/2+5
+      for (const [from,to] of [[left,a],[b,right]]) {
+        const n=Math.ceil((to-from)/565),w=(to-from)/n
+        for (let i=0;i<n;i++) {
+          panel(base,from+i*w+2,face,w-4,16,65,cut-65,door)
+          panel(upper,from+i*w+2,face,w-4,16,cut,ceiling-cut-12,door)
+        }
+      }
+      panel(upper,a,face,width,16,head-40,ceiling-head+28,door)
+    }
     panel(upper,a,axis-depth/2,width,depth,head,ceiling-head,p.wall)
     panel(upper,a,axis-depth/2-12,width,depth+24,head-40,45,door)
     for (const j of [a,b-35]) {
@@ -215,12 +257,22 @@ function portals(layers,plan,f) {
         for (const sign of [-1,1]) {
           const pivot=sign>0 ? a+55 : b-55
           const edge=sign>0 ? a+38 : (a+b)/2+3
-          const t=open ? pivot-17 : edge, n=open ? axis : axis-17
+          const face=o.pantry?axis+depth/2+4:axis
+          const t=open ? pivot-17 : edge, n=open ? face : face-17
           const w=open ? 34 : span, d=open ? span : 34
           panel(group,t,n,w,d,10,h,door)
           panel(group,t-1,n-1,w+2,d+2,10+h-10,10,door)
           const pull=open ? pivot+sign*34-6 : (a+b)/2-sign*48-6
-          const offset=open ? axis+span-52 : axis+34
+          const offset=open ? face+span-52 : face+34
+          if (o.pantry) {
+            // A concealed edge pull and small hinge plates on the inside.
+            if (open) for (const y of [185,900,1720,2020]) {
+              if (y<h) panel(group,pivot+sign*18-3,face+30,6,52,y,38,p.steel)
+            }
+            else panel(group,pull,face+17,7,3,835,265,p.seam)
+            group.block(...toBox(t,n,w,d))
+            continue
+          }
           panel(group,pull,offset,12,12,823,209,p.dark)
           if (!open && sign>0) panel(group,(a+b)/2-12,axis-24,24,7,10,h,'#938779')
           for (const y of [829,1014]) {
@@ -301,9 +353,10 @@ export function structure(layers,plan,f,faces) {
   return portals(layers,plan,f)
 }
 
-// Basic fixtures from the HDC schedule. Only the showroom uses light strips.
+// Selected ceiling packages replace the corresponding standard lights.
 function roomLights(roof,plan,faces,flat) {
   for (const {room,x,y:z,width,height} of plan.rooms) {
+    if (plan.installation.ceiling.some(o=>o.room===room && !['fan','diffuser'].includes(o.kind))) continue
     function panel(w,d,dx=0) {
       const group=room==='거실'?flat:roof
       group.box(x+dx-w/2,z-d/2,2360,w,d,42,'#d6d6d4',12)
@@ -343,17 +396,22 @@ function roomLights(roof,plan,faces,flat) {
 export function lights(layer,plan,f,faces) {
   const {roof}=layer('shell')
   const flat=plan.key==='84A'?layer('flat').roof:roof
-  flat.polygon(plan.frame.points,ceiling,120,f.ceiling)
+  const recesses=plan.installation.ceiling.filter(l=>l.kind==='cove').map(recessed)
+  flat.polygon(plan.frame.points,ceiling,120,f.ceiling,null,recesses)
+  installedServices(layer('shell'),plan,faces,f)
   roomLights(roof,plan,faces,flat)
   roof.occluders.push([[-300,ceiling,-200],[plan.width+200,ceiling+120,plan.height+200]])
   if (plan.selection?.air) {
     const {roof:air}=layer('air')
-    for (const {x,z,space,model} of indoorUnits(plan)) {
-      const offset=[-650,650].find(offset=>roomAt(plan,x,z+offset)===space) ?? 0
-      const front=z+offset-152
+    for (const {x,z,model} of plan.installation.air) {
+      const front=z-152
       const width=model.includes('K2')?760:1040
       air.box(x-width/2,front,2348,width,304,54,p.trim,12)
-      air.box(x-width/2+44,front+48,2345,width-88,91,4,'#565c5c')
+      const premium=model.endsWith('UP')
+      air.box(x-width/2+44,front+48,2345,width-88,91,4,premium?'#383939':'#565c5c')
+      air.box(x-width/2+52,front+195,2344,width-104,38,6,p.frame)
+      if (premium) air.box(x-width/2+58,front+201,2342,width-116,25,5,p.steel)
+      if (Number(plan.selection.air[0])%2) air.round(x+width/2-65,front+260,2341,9,8,'#75a89d')
       for (let i=0;i<4;i++) air.box(x-width/2+52,front+55+i*20,2343,width-104,6,6,p.frame)
     }
   }

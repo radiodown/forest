@@ -116,9 +116,10 @@ export function batch() {
     shape.closePath()
     return shape
   }
-  function polygon(points,y,h,paint,hole) {
+  function polygon(points,y,h,paint,hole,holes=[]) {
     const shape=outline(points)
     if (hole) shape.holes.push(outline(hole))
+    for (const ring of holes) shape.holes.push(outline(ring))
     const geo = h ? new ExtrudeGeometry(shape,{depth:h,bevelEnabled:false}) : new ShapeGeometry(shape)
     add(geo.rotateX(-Math.PI/2).translate(0,y,0),paint,false)
   }

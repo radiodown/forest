@@ -1,5 +1,7 @@
-import { fittingOption, optionOutlets } from './paidOptions.js'
+import { fittingOption, kitchenDisplay, optionOutlets } from './paidOptions.js'
 import { drawingDatum } from './drawingDatum.js'
+import { fridgeOpening } from './optionLayout.js'
+import { insideRing } from './pointInRoom.js'
 import { areaBasis } from './exclusiveArea.js'
 
 // Use the actual face coordinates as grid edges, not a fixed resolution raster.
@@ -311,7 +313,7 @@ function fitPlumbing(blocks,item) {
 
 // Intersect a cabinet envelope with the same wall and window faces used
 // for flooring. Keep virtual room boundaries open under continuous worktops.
-function fitFixture({X,Y,nx,owner,parts,blocks},item) {
+function fitFixture({X,Y,nx,owner,parts,blocks},item,plan) {
   const [kind,l,t,w,h]=item
   if (kind!=='storage' && kind!=='counter' && kind!=='fridge') return {item:fitPlumbing(blocks,item)}
   function range(axis,min,max) {
@@ -348,7 +350,7 @@ function fitFixture({X,Y,nx,owner,parts,blocks},item) {
   if (kind==='fridge') {
     // The right jamb of 84B sits against a step in the pantry wall.
     // Measure the usable depth of each run separately from its front face.
-    const [,,,,,from,to,front]=item
+    const [,,,,,a,b,front]=item
     const vertical=h>w
     const reverse=front==='right' || front==='up'
     const ring=rings[0]
@@ -365,6 +367,7 @@ function fitFixture({X,Y,nx,owner,parts,blocks},item) {
       const depth=Math.min(...depths)
       return vertical ? [reverse?l+w-depth:l,a,depth,b-a] : [a,reverse?t:t+h-depth,b-a,depth]
     }
+    const [from,to]=fridgeOpening(plan,start,end,a,b)
     const sides=[rect(start,from),rect(to,end)]
     const opening=rect(from,to)
     return {item,rings,path:floorPath(rings),bay:{vertical,sides,opening,reverse}}
@@ -398,8 +401,21 @@ export function alignRooms(plan,geometry) {
     return {...room,rings,path:floorPath(rings),points:rings[0],area,pyeong:area*.3025,
       width:span(0),height:span(1),tiled:tiled(room.room)}
   })
-  const fittings=plan.frame.fittings.map(item=>fitFixture(grid,item))
-  if (plan.paid) for (const fitting of fittings) fitting.option=fittingOption(plan,fitting.item)
+  const fittings=plan.frame.fittings.map(item=>fitFixture(grid,item,plan))
+  if (plan.paid) for (const fitting of fittings) {
+    fitting.option=fittingOption(plan,fitting.item)
+    if (fitting.option==='wardrobeMove') {
+      const ring=fitting.rings[0], x=ring.map(p=>p[0]), z=ring.map(p=>p[1])
+      const [l,r,t,b]=[Math.min(...x),Math.max(...x),Math.min(...z),Math.max(...z)]
+      const bedroom=rooms.find(r=>r.rings.some(poly=>insideRing(poly,(l+r)/2,(t+b)/2)))
+      const left=bedroom?.rings.some(poly=>insideRing(poly,l-165,(t+b)/2))
+      fitting.mirror=[left?l-5:r,t+25,5,b-t-50]
+    }
+    const display=kitchenDisplay(plan.key,fitting)
+    if (display) fitting.display=display
+    if (plan.paid.dress==='split' && fitting.item[5]==='powder' && fitting.item[6]==='left')
+      fitting.dressCase=true
+  }
   for (const item of plan.frame.optional??[]) fittings.push({...fitFixture(grid,item),optional:true})
   const electrical=optionOutlets(plan,grid.locate)
   return {...plan,rooms,geometry,fittings,shafts,electrical,floorAreas:measureFloor(plan,grid),voids:floorPath(unoccupied),shaftPath:floorPath(shafts)}

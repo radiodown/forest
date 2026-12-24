@@ -1,0 +1,55 @@
+.home-costs header { flex-wrap: wrap; gap: 2px; }
+.home-costs header .home-action { color: var(--blue); padding: 6px; margin-right: -6px; font-size: 12px; }
+.home-costs .cost-sub { font-weight: 650; color: var(--strong); }
+.home-costs .purchase-taxes { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+.purchase-taxes dt small { color: var(--dim); font-size: 12px; }
+.home-costs .bond-note { grid-column: 1 / -1; color: var(--dim); font-size: 11px; line-height: 1.45; text-align: left; }
+.home-costs .cost-assumptions { margin-top: 8px; font-size: 12px; }
+.home-costs dialog:has(.purchase-form) { width: min(510px, 96vw); max-height: 94dvh; font-variant-numeric: normal; }
+dialog:has(.purchase-form) .dialog-body {
+  display: flex; flex-direction: column; max-height: calc(94dvh - 2px); padding: 0;
+}
+.home-costs dialog header { flex: none; padding: 13px 20px; margin: 0; border-bottom: 1px solid var(--border); }
+.home-costs dialog h2 { font-size: 16px; color: var(--strong); }
+.purchase-form { display: flex; flex-direction: column; min-height: 0; }
+.purchase-scroll { overflow: auto; padding: 0 20px; overscroll-behavior: contain; }
+.purchase-scroll section { padding: 17px 0; border-bottom: 1px solid var(--border); }
+.purchase-scroll h3, .purchase-actions, .purchase-breakdown div {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.purchase-scroll h3 { margin: 0 0 12px; font-size: 14px; }
+.purchase-scroll h3 small { color: var(--blue); font-weight: 550; font-size: 12px; }
+.purchase-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.purchase-form label { display: block; font-size: 13px; line-height: 1.45; color: var(--text); }
+.purchase-form section > label { margin-top: 12px; }
+.purchase-number { position: relative; display: block; color: var(--dim); }
+.purchase-number input { padding: 8px 30px 8px 9px; }
+.purchase-number::after { position: absolute; right: 10px; top: 8px; pointer-events: none; content: attr(data-unit); }
+.purchase-number input, .purchase-form select {
+  width: 100%; height: 35px; border: 1px solid var(--border); border-radius: 6px; font: inherit;
+  color: var(--strong); background: var(--editor); font-variant-numeric: tabular-nums; min-width: 0;
+}
+.purchase-number, .purchase-form select { margin-top: 5px; }
+.purchase-form select { padding: 0 7px; }
+.purchase-form .purchase-check { display: flex; gap: 7px; align-items: center; cursor: pointer; }
+.purchase-check input { accent-color: var(--blue); margin: 0; width: 16px; height: 16px; flex: none; }
+.purchase-check:has(:disabled) { color: var(--dim); cursor: default; }
+.purchase-form .purchase-scroll p { margin-top: 7px; }
+.purchase-form a { color: var(--blue); text-decoration: none; }
+.purchase-form a:hover { text-decoration: underline; }
+.purchase-breakdown { background: var(--tag); margin-top: 9px; padding: 6px 10px; border-radius: 6px; }
+.purchase-breakdown div { padding: 3px 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.purchase-breakdown div:last-child b { color: var(--blue); }
+.purchase-sources { font-size: 12px; padding: 6px 0 18px; }
+.purchase-sources p { margin-bottom: 8px; }
+.purchase-sources a { display: inline-block; margin: 3px 14px 3px 0; }
+.purchase-actions { flex: none; padding: 12px 20px; border-top: 1px solid var(--border); }
+.purchase-actions div { margin-right: auto; font-size: 12px; color: var(--text); }
+.purchase-actions strong { display: block; color: var(--blue); font-size: 17px; margin-top: 4px; }
+@media (max-width: 480px) {
+  .purchase-scroll { padding-inline: 14px; }
+  .purchase-actions, .home-costs dialog header { padding: 10px 14px; }
+  .purchase-actions button { padding-inline: 6px; min-width: 51px; font-size: 12px; }
+  .purchase-actions strong { font-size: 15px; }
+  .purchase-form select { font-size: 12px; padding-inline: 3px; }
+}

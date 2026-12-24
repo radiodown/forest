@@ -1,8 +1,26 @@
+import { insideRing } from '../plan/pointInRoom.js'
+export { insideRing, roomAt } from '../plan/pointInRoom.js'
 import { usesPlanProfile } from './types.js'
 
 // x,z are local plan coordinates even for a mirrored home. Eye height,
 // viewing angles and the walking clearance are viewer settings in mm.
 export const radius = 155
+
+// A display replaces a pantry in some layouts. Give it a camera target
+// without introducing a fictitious room into the floor area calculation.
+export function kitchenView(plan) {
+  if (plan.key==='99' && plan.paid.kitchen)
+    return {name:'팬트리 2',pose:[6560,4160,4910,3690,1310]}
+  const display=plan.fittings.find(f=>f.display)?.display
+  if (!display) return
+  const {vertical,start,length,front,left,right}=display
+  const mid=start+(length+left-right)/2
+  const [x,z]=({
+    '74':[8875,4390],'84A':[6640,4650],'84C':[9000,5850],'113':[9510,4720],
+    '152':[2850,4410],'171':[2900,5000],
+  })[plan.key] ?? [33850,4240]
+  return {name:'주방 장식장',pose:[x,z,vertical?front:mid,vertical?mid:front,1380]}
+}
 
 function towerViewpoints(expanded) {
   const rooms={
@@ -95,10 +113,37 @@ export function roomViews(plan,boxes) {
   return views
 }
 
+// Face into the shelves from just inside the opening. In particular,
+// looking along the long axis in 84C would face the back of the hall unit.
+const pantryViews={
+  '74':['팬트리 2',[5435,4640,5250,3520,1300]],
+  '84C':['팬트리 1',[5040,5460,6010,5140,1290]],
+  '113':['주방팬트리',[6930,1580,5380,1430,1310]],
+  '171':['팬트리 2',[1150,3030,1480,1620,1300]],
+  '192':['팬트리 2',[27700,5070,27700,2230,1300]],
+  '197':['팬트리 2',[27700,5070,27700,2230,1300]],
+}
+
 // Retain the authored views of unaffected spaces, including pantry
 // entrances. A converted room needs a camera inside its new footprint.
 export function planViews(plan,boxes) {
-  if (usesPlanProfile(plan.key)) return roomViews(plan,boxes)
+  if (usesPlanProfile(plan.key)) {
+    const views=roomViews(plan,boxes)
+    if (plan.paid.kitchen) {
+      const kitchen={
+        '84C':[7960,2220,11530,2880,1470],
+        '74':[8360,4050,7550,970,1460],
+        '99':[8390,4660,8110,930,1490],
+      }[plan.key]
+      if (kitchen && clearAt(kitchen[0],kitchen[1],boxes)) views['주방']=kitchen
+    }
+    const target=plan.selection?.kitchen && pantryViews[plan.key]
+    if (target) {
+      const [name,pose]=target
+      if (views[name] && clearAt(pose[0],pose[1],boxes)) views[name]=pose
+    }
+    return views
+  }
   const fixed=viewpoints(plan.expanded,plan.key)
   if (!Object.keys(plan.paid).length) return fixed
   const views=roomViews(plan,boxes)
@@ -110,19 +155,6 @@ export function planViews(plan,boxes) {
     if (clearAt(x,z,boxes)) views[name]=fixed[name]
   }
   return views
-}
-
-export function insideRing(points,x,z) {
-  let hit=false
-  for (let i=0,j=points.length-1;i<points.length;j=i++) {
-    const [a,b]=points[i], [c,d]=points[j]
-    if ((b>z)!==(d>z) && x<(c-a)*(z-b)/(d-b)+a) hit=!hit
-  }
-  return hit
-}
-
-export function roomAt(plan,x,z) {
-  return plan.rooms.find(room=>room.rings.some(ring=>insideRing(ring,x,z)))?.room
 }
 
 export function nearbyDoor(doors,eye,room) {

@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { FloorPatterns, Basin, Toilet } from './Architecture.jsx'
 import { panelDepth } from './floorRegions.js'
+import { furnishedOpening } from './paidOptions.js'
 
 function Opening({ opening:o, layers, mirrored }) {
   const {axis,start,end,kind,vertical,side,hingeEnd}=o
@@ -17,6 +18,11 @@ function Opening({ opening:o, layers, mirrored }) {
   const position=vertical?'translate('+axis+' '+start+') matrix(0 1 1 0 0 0)':'translate('+start+' '+axis+')'
   const upright=vertical?'matrix(0 1 1 0 0 0) ':''
   const reflect=mirrored?'scale(-1 1)':''
+  if (kind==='cabinet') return <g transform={position} data-opening="cabinet">
+    <title>주방특화 · 복도 수납장</title>
+    <rect y={-o.depth/2} width={w} height={o.depth} fill="#f3ebe0"/>
+    <path d={'M0 '+o.depth/2+'h'+w} stroke="#957d63" strokeWidth="28"/>
+  </g>
   if (kind==='screen') return <g transform={position} data-opening="screen">
     <title>{o.panels===1?'원슬라이딩 도어':'유리 슬라이딩 도어'}</title>
     <rect y="-62" width={w} height="124" fill="#e5f6ff" stroke="#175b82" strokeWidth="20"/>
@@ -78,7 +84,19 @@ function Cabinet({points}) {
   return <path d={lines.join('')} stroke="#aba399" strokeWidth="16"/>
 }
 
-function Fitting({ item:[kind,x,y,a,b,side],rings,path,bay,option }) {
+function DisplayCabinet({ layout:{vertical,start,length,front,depth,style,left,right} }) {
+  const transform=vertical?'matrix(0 1 -1 0 '+front+' '+start+')':'matrix(1 0 0 -1 '+start+' '+front+')'
+  const width=length-left-right
+  return <g transform={transform} data-cabinet={style} strokeWidth="15">
+    <title>주방특화 · 조명형 장식장</title>
+    <rect x={left} y="6" width={width} height={depth-12} fill="#f7f1e5"/>
+    <path d={'M'+left+' '+(depth-52)+'h'+width} stroke="#b88547" strokeWidth="24"/>
+    <path d={'M'+left+' 57h'+width} strokeDasharray="50 24"/>
+    {style==='glass' && [1,2].map(i=><path key={i} d={'M'+(left+i*width/3)+' 6v'+(depth-12)} strokeDasharray="30 28"/>)}
+  </g>
+}
+
+function Fitting({ item:[kind,x,y,a,b,side],rings,path,bay,option,display,dressCase }) {
   if (bay) {
     const [l,t,w,h]=bay.opening
     return <g data-fitting={kind}>
@@ -89,10 +107,14 @@ function Fitting({ item:[kind,x,y,a,b,side],rings,path,bay,option }) {
     </g>
   }
   if (path) return <g data-fitting={kind} data-option={option} stroke={option?'#3478a3':undefined}>
-    {option && <title>{{kitchen:'유상옵션 · 주방특화',dress:'유상옵션 · 드레스룸특화',
+    {option && <title>{{kitchen:'유상옵션 · 주방특화',dress:'유상옵션 · 드레스룸특화',dress4:'유상옵션 · 침실 4 드레스룸특화',
       bedroom:'유상옵션 · 침실특화',wardrobeMove:'무상옵션 · 붙박이장 위치 변경'}[option]}</title>}
     <path d={path} fill={option?'#cfe6f3':kind==='storage'?'#e6e0d6':'#fff'} strokeLinejoin="round"/>
-    {kind==='storage' && rings.map((points,i)=><Cabinet key={i} points={points}/>)}
+    {dressCase && <path d={path} fill="#dbebea" stroke="#957d63" strokeWidth="34">
+      <title>드레스룸특화 · 유리 장식장</title>
+    </path>}
+    {display ? <DisplayCabinet layout={display}/> :
+      kind==='storage' && rings.map((points,i)=><Cabinet key={i} points={points}/>)}
   </g>
   if (kind==='basin') return <Basin x={x} y={y} angle={a}/>
   if (kind==='wc') return <Toilet x={x} y={y} angle={a}/>
@@ -125,6 +147,15 @@ export const TracedPlan=memo(function TracedPlan({plan,layers}) {
   return <g data-plan-layer="schematic" textAnchor="middle" dominantBaseline="central">
     <FloorPatterns/>
     <polygon points={frame.points.join(' ')} fill="url(#boards)"/>
+    {plan.selection.floor && <g data-installation="floor">
+      <title>광폭 강마루 · {plan.selection.floor==='misty'?'미스티 그레이':'켄챠 그레이'}</title>
+      <defs><pattern id="wide-floor" width="483" height="1215" patternUnits="userSpaceOnUse">
+        <rect width="483" height="1215" fill={plan.selection.floor==='misty'?'#f0e8df':'#e6dfd7'}/>
+        <path d="M0 0v1215M161 0v1215M322 0v1215M0 0h161M161 405h161M322 810h161"
+          fill="none" stroke="#c5b8a8" strokeOpacity=".36" strokeWidth="7"/>
+      </pattern></defs>
+      {plan.rooms.filter(r=>!r.tiled).map(r=><path key={r.room} d={r.path} fillRule="evenodd" fill="url(#wide-floor)"/>)}
+    </g>}
     <clipPath id="home-floor"><polygon points={frame.points.join(' ')}/></clipPath>
     <g clipPath="url(#home-floor)">
       <g data-plan-layer="finishes" fillRule="evenodd">
@@ -157,7 +188,7 @@ export const TracedPlan=memo(function TracedPlan({plan,layers}) {
             : depth>=150?'#35444f':depth<100?'#74838d':'#52616c'}>{id && <title>구조벽 · 84B-{id}</title>}</rect>)}
     </g>
     <g className="measurement" data-plan-layer="openings">
-      {openings.map((opening,i)=><Opening key={i} {...{opening,layers,mirrored}}/>)}
+      {openings.map((o,i)=><Opening key={i} opening={furnishedOpening(plan,o)} {...{layers,mirrored}}/>)}
     </g>
   </g>
 })
