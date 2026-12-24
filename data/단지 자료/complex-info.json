@@ -1,0 +1,87 @@
+{
+  "id": "forest",
+  "name": "운정 아이파크 포레스트",
+  "formerName": "운정 아이파크 시티",
+  "collectedOn": "2026-12-24",
+  "site": {
+    "address": "경기도 파주시 서패동 432번지 일원",
+    "developmentDistrict": "파주메디컬클러스터 도시개발구역",
+    "block": "A2BL",
+    "siteAreaM2": 156460,
+    "buildingCoveragePercent": 15.01,
+    "floorAreaRatioPercent": 239.87
+  },
+  "scale": {
+    "buildingCount": 25,
+    "buildingNumberFrom": 201,
+    "buildingNumberTo": 225,
+    "basementFloors": 2,
+    "maxAboveGroundFloors": 29,
+    "households": 3250,
+    "undergroundParkingSpaces": 4878
+  },
+  "parties": {
+    "builder": "IPARK현대산업개발",
+    "trustor": "파주메디컬클러스터㈜",
+    "trustee": "㈜하나자산신탁"
+  },
+  "expectedMoveInMonth": "2028-12",
+  "initialRecruitmentDate": "2025-10-24",
+  "unitTypes": [
+    { "id": "63", "exclusiveAreaM2": 63.8043, "supplyAreaM2": 84.0414, "contractAreaM2": 134.8521, "households": 243 },
+    { "id": "74", "exclusiveAreaM2": 74.9086, "supplyAreaM2": 98.4338, "contractAreaM2": 158.0875, "households": 294 },
+    { "id": "84A", "exclusiveAreaM2": 84.5227, "supplyAreaM2": 109.7726, "contractAreaM2": 177.0825, "households": 1300 },
+    { "id": "84B", "exclusiveAreaM2": 84.8855, "supplyAreaM2": 111.1943, "contractAreaM2": 178.7931, "households": 311 },
+    { "id": "84C", "exclusiveAreaM2": 84.9890, "supplyAreaM2": 112.3254, "contractAreaM2": 180.0066, "households": 286 },
+    { "id": "99", "exclusiveAreaM2": 99.3062, "supplyAreaM2": 128.3033, "contractAreaM2": 207.3861, "households": 415 },
+    { "id": "113", "exclusiveAreaM2": 113.6508, "supplyAreaM2": 147.8026, "contractAreaM2": 238.3089, "households": 394 },
+    { "id": "152-P", "exclusiveAreaM2": 152.5880, "supplyAreaM2": 200.6666, "contractAreaM2": 322.1806, "households": 1 },
+    { "id": "171-P", "exclusiveAreaM2": 171.7503, "supplyAreaM2": 224.4802, "contractAreaM2": 361.2543, "households": 3 },
+    { "id": "192-P", "exclusiveAreaM2": 192.7418, "supplyAreaM2": 257.1742, "contractAreaM2": 410.6649, "households": 1 },
+    { "id": "197-P", "exclusiveAreaM2": 197.1512, "supplyAreaM2": 262.4435, "contractAreaM2": 419.4458, "households": 2 }
+  ],
+  "fieldSources": {
+    "nameAndFormerName": "nameChangeNotice",
+    "siteLocationAndParties": "projectOverview",
+    "siteAreaAndRatios": "additionalOverview",
+    "buildingNumbers": "buildingUnitLayout",
+    "buildingCountFloorsAndHouseholds": "recruitmentCorrection",
+    "parking": "hdcPressRelease",
+    "expectedMoveInMonth": "recruitmentCorrection",
+    "initialRecruitmentDate": "recruitmentCorrection",
+    "unitTypes": "recruitmentCorrection"
+  },
+  "sources": {
+    "projectOverview": "https://unjeong-iparkcity.com/contents/sub01_01.php",
+    "additionalOverview": "https://www.ipark-unjeong.co.kr/사업개요/",
+    "hdcPressRelease": "https://www.hdc-holdings.com/ko/pr/news/view?newsroomIdx=1159",
+    "sitePlan": "https://unjeong-iparkcity.com/contents/sub03_01.php",
+    "buildingUnitLayout": "https://unjeong-iparkcity.com/contents/sub03_02.php",
+    "location": "https://unjeong-iparkcity.com/contents/sub02_01.php",
+    "community": "https://unjeong-iparkcity.com/contents/sub02_03.php",
+    "siteDesign": "https://unjeong-iparkcity.com/contents/sub03_03.php",
+    "landscaping": "https://unjeong-iparkcity.com/contents/sub03_04.php",
+    "recruitmentCorrection": "https://unjeong-iparkcity.com/images/recruitment_full.pdf?ver=1",
+    "nameChangeNotice": "https://unjeong-iparkcity.com/images/file_260403.pdf"
+  },
+  "images": [
+    { "file": "images/birdseye.jpg", "label": "단지 조감도", "width": 960, "height": 600, "source": "hdcPressRelease", "url": "https://www.hdc-holdings.com/files/imageView.do?key=ek5OeFFZQ3o3T2FhSldpd3Zwb2N3UT09" },
+    { "file": "images/perspective.jpg", "label": "단지 투시도", "width": 960, "height": 216, "source": "hdcPressRelease", "url": "https://www.hdc-holdings.com/files/imageView.do?key=L2UyOG1YRDVlaG5OVVJpQThqeFhCdz09" },
+    { "file": "images/site-plan.jpg", "label": "단지 배치도 확대본", "width": 2200, "height": 1167, "source": "sitePlan", "url": "https://unjeong-iparkcity.com/images/complexplan_zoom.jpg" },
+    { "file": "images/building-unit-layout.jpg", "label": "동·호 배치도", "width": 1600, "height": 4600, "source": "buildingUnitLayout", "url": "https://unjeong-iparkcity.com/images/sub32-img1.jpg?ver=2" },
+    { "file": "images/location-map.jpg", "label": "입지 안내도", "width": 1400, "height": 990, "source": "location", "url": "https://unjeong-iparkcity.com/images/sub-location-img.jpg?ver=5" },
+    { "file": "images/community-b1.jpg", "label": "지하 1층 커뮤니티 배치", "width": 1400, "height": 1070, "source": "community", "url": "https://unjeong-iparkcity.com/images/sub23-img01.jpg?v=4" },
+    { "file": "images/community-b2.jpg", "label": "지하 2층 커뮤니티 배치", "width": 1400, "height": 740, "source": "community", "url": "https://unjeong-iparkcity.com/images/sub23-img02.jpg?v=5" },
+    { "file": "images/signature-field.jpg", "label": "시그니처필드 조경 CG", "width": 1400, "height": 657, "source": "landscaping", "url": "https://unjeong-iparkcity.com/images/sub34-img1.jpg?ver=1" },
+    { "file": "images/main-entrance-1.jpg", "label": "주출입구 1 CG", "width": 1400, "height": 657, "source": "siteDesign", "url": "https://unjeong-iparkcity.com/images/sub33-img1.jpg?ver=1" },
+    { "file": "images/main-entrance-3.jpg", "label": "주출입구 3 CG", "width": 960, "height": 569, "source": "siteDesign", "url": "https://unjeong-iparkcity.com/images/sub33-img2.jpg?ver=1" },
+    { "file": "images/sunken-plaza.jpg", "label": "선큰 광장 CG", "width": 960, "height": 569, "source": "siteDesign", "url": "https://unjeong-iparkcity.com/images/sub33-img3.jpg?ver=1" },
+    { "file": "images/pedestrian-entry-plaza.jpg", "label": "보행 진입광장 CG", "width": 1401, "height": 657, "source": "siteDesign", "url": "https://unjeong-iparkcity.com/images/sub33-img4.jpg?ver=1" },
+    { "file": "images/building-entrance.jpg", "label": "동 출입구 CG", "width": 960, "height": 569, "source": "siteDesign", "url": "https://unjeong-iparkcity.com/images/sub33-img5.jpg?ver=1" },
+    { "file": "images/daycare.jpg", "label": "어린이집 CG", "width": 960, "height": 569, "source": "siteDesign", "url": "https://unjeong-iparkcity.com/images/sub33-img6.jpg?ver=1" }
+  ],
+  "documents": [
+    { "file": "documents/recruitment-correction-2025-10-29.pdf", "date": "2025-10-29", "pages": 74, "source": "recruitmentCorrection" },
+    { "file": "documents/recruitment-2026-04-03.pdf", "date": "2026-04-03", "pages": 9, "source": "nameChangeNotice" }
+  ]
+}

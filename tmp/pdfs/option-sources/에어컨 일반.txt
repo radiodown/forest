@@ -1,0 +1,170 @@
+--- page 1 ---
+                               일반
+
+                전체                                  기본
+
+  TYPE     실 명       실내기        실외기           TYPE     실 명       실내기        실외기
+
+         거실,주방/식당   RNQ0520C2WP                         거실,주방/식당   RNQ0520C2WP
+
+           침실1      RNQ0200C2WP                           침실1      RNQ0200C2WP
+  63㎡                                    RPUQ0405B2R      63㎡                                   RPUQ0255A2R
+           침실2      RNQ0160K2WP
+
+           침실3      RNQ0160K2WP
+
+         거실,주방/식당   RNQ0720C2WP                         거실,주방/식당   RNQ0720C2WP
+
+           침실1      RNQ0200C2WP                           침실1      RNQ0200C2WP
+  74㎡                                    RPUQ0506S2R      74㎡                                   RPUQ0305A2R
+           침실2      RNQ0160K2WP
+
+           침실3      RNQ0160K2WP
+
+          거실       RNQ0520C2WP                        거실       RNQ0520C2WP
+
+          주방/식당     RNQ0230C2WP                          주방/식당     RNQ0230C2WP
+
+  84㎡A      침실1      RNQ0200C2WP     RPUQ0506S2R      84㎡A      침실1      RNQ0200C2WP     RPUQ0305A2R
+
+           침실2      RNQ0160K2WP
+
+           침실3      RNQ0160K2WP
+
+          거실       RNQ0520C2WP                        거실       RNQ0520C2WP
+
+          주방/식당     RNQ0230C2WP                          주방/식당     RNQ0230C2WP
+
+  84㎡B      침실1      RNQ0200C2WP     RPUQ0506S2R      84㎡B      침실1      RNQ0200C2WP     RPUQ0305A2R
+
+           침실2      RNQ0160K2WP
+
+           침실3      RNQ0200K2WP
+
+          거실       RNQ0520C2WP                        거실       RNQ0520C2WP
+
+          주방/식당     RNQ0230C2WP                          주방/식당     RNQ0230C2WP
+
+ 84㎡C      침실1      RNQ0200C2WP     RPUQ0506S2R     84㎡C      침실1      RNQ0200C2WP     RPUQ0305A2R
+
+           침실2      RNQ0160K2WP
+
+           침실3      RNQ0160K2WP
+
+          거실       RNQ0600C2WP                        거실       RNQ0600C2WP
+
+          주방/식당     RNQ0230C2WP                          주방/식당     RNQ0230C2WP
+
+  99㎡      침실1      RNQ0230C2WP                           침실1      RNQ0230C2WP
+                                          RPUQ0506S2R      99㎡                                    RPUQ0405B2R
+(전실-6대)     침실2      RNQ0160K2WP
+
+           침실3      RNQ0160K2WP
+         알파룸      RNQ0120K2WP
+
+          거실       RNQ0600C2WP
+
+          주방/식당     RNQ0230C2WP
+  99㎡
+           침실1      RNQ0230C2WP     RPUQ0506S2R
+(전실-5대)
+           침실2      RNQ0160K2WP
+
+           침실3      RNQ0160K2WP
+--- page 2 ---
+                               일반
+
+                전체                                  기본
+
+  TYPE     실 명       실내기        실외기           TYPE     실 명       실내기        실외기
+
+          거실       RNQ0600C2WP                        거실       RNQ0600C2WP
+
+          주방/식당     RNQ0320C2WP                          주방/식당     RNQ0320C2WP
+
+  113㎡      침실1      RNQ0320C2WP                           침실1      RNQ0320C2WP
+                                          RPUQ0606S2R      113㎡                                    RPUQ0506S2R
+(전실-6대)     침실2      RNQ0120K2WP
+
+           침실3      RNQ0160K2WP
+          침실4      RNQ0160K2WP
+
+          거실       RNQ0600C2WP
+
+          주방/식당     RNQ0320C2WP
+  113㎡
+           침실1      RNQ0320C2WP     RPUQ0606S2R
+(전실-5대)
+           침실2      RNQ0120K2WP
+
+           침실3      RNQ0160K2WP
+
+          거실       RNQ0720C2WP                        거실       RNQ0720C2WP
+                                          RPUQ0405B2R
+          주방/식당     RNQ0320C2WP                          주방/식당     RNQ0320C2WP     RPUQ0506S2R
+
+           침실1      RNQ0400C2WP                           침실1      RNQ0400C2WP
+154㎡ PH                                              154㎡ PH
+           침실2      RNQ0160K2WP
+                                          RPUQ0405B2R
+           침실3      RNQ0160K2WP
+
+           침실4      RNQ0320C2WP
+
+          거실       RNQ0720C2WP                        거실       RNQ0720C2WP
+
+          주방       RNQ0320C2WP     RPUQ0405B2R             주방       RNQ0320C2WP     RPUQ0506S2R
+
+          식당       RNQ0160K2WP                           침실1      RNQ0400C2WP
+
+171㎡ PH     침실1      RNQ0400C2WP
+                                                     171㎡ PH
+(전실-8대)     침실2      RNQ0200K2WP
+
+           침실3      RNQ0160K2WP     RPUQ0405B2R
+
+           침실4      RNQ0200K2WP
+
+         알파룸      RNQ0160K2WP
+
+          거실       RNQ0720C2WP
+                                          RPUQ0405B2R
+          주방/식당     RNQ0320C2WP
+
+           침실1      RNQ0400C2WP
+171㎡ PH
+           침실2      RNQ0200K2WP
+(전실-7대)
+           침실3      RNQ0160K2WP     RPUQ0405B2R
+
+           침실4      RNQ0200K2WP
+
+         알파룸      RNQ0160K2WP
+
+          거실       RNQ0720C2WP                        거실       RNQ0720C2WP
+
+          주방/식당     RNQ0320C2WP     RPUQ0506S2R             주방/식당     RNQ0320C2WP     RPUQ0506S2R
+
+           침실4      RNQ0400C2WP                           침실1      RNQ0400C2WP
+
+193㎡ PH     침실1      RNQ0400C2WP                    193㎡ PH
+
+           침실2      RNQ0200K2WP
+                                         RPUQ0305A2R
+           침실3      RNQ0200K2WP
+
+         알파룸      RNQ0160K2WP
+
+          거실       RNQ0720C2WP                        거실       RNQ0720C2WP
+
+          주방/식당     RNQ0320C2WP     RPUQ0506S2R             주방/식당     RNQ0320C2WP     RPUQ0506S2R
+
+           침실4      RNQ0400C2WP                           침실1      RNQ0400C2WP
+
+198㎡ PH     침실1      RNQ0400C2WP                    198㎡ PH
+
+           침실2      RNQ0200K2WP
+                                         RPUQ0305A2R
+           침실3      RNQ0200K2WP
+
+         알파룸      RNQ0160K2WP

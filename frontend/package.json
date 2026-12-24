@@ -1,0 +1,21 @@
+{
+  "name": "@forest/frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fontsource/geist-mono": "^5.3.1",
+    "lucide-react": "^1.60.0",
+    "pretendard": "^1.3.9",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.1",
+    "vite": "^8.1.3"
+  }
+}

@@ -1,0 +1,17 @@
+print(page.locator('canvas').evaluate_all('(els)=>els.map(e=>e.getAttribute("aria-label"))'),flush=True)
+shot('b-plan')
+assert button('가구·옵션').count()==0
+click('벽 세우기')
+shot('b-wall')
+click('실내 탐색')
+shot('b-living')
+click('주방')
+shot('b-kitchen')
+def choose(name):
+    page.get_by_label('공간 선택',exact=True).select_option(name)
+choose('욕실 2')
+shot('b-bath')
+choose('침실 2')
+shot('b-bedroom')
+page.get_by_label('발코니 확장 여부').select_option('basic')
+shot('b-nonexp')

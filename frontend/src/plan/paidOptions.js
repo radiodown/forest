@@ -1,0 +1,320 @@
+import { counter, doubleDoor, gap, h, slide, storage, v } from './wallGeometry.js'
+
+// Only the seven expanded layouts in data/타입별 유상옵션 평면도 have
+// option drawings. The blue callouts on 99 and 113 are free alternatives.
+const kitchen = {
+  74:'조리대와 상부장 변경',
+  '84A':'아일랜드 연장과 상부장 변경',
+  '84B':'조리대 연장과 쿡탑 이동',
+  '84C':'아일랜드와 상부장 변경',
+  99:'알파룸을 주방과 통합',
+  113:'아일랜드 확장과 주방 가구 변경',
+}
+const dress113 = [
+  ['multi','드레스룸특화 1','멀티룸과 드레스룸'],
+  ['wrap','드레스룸특화 2','파우더룸을 둘러싼 드레스룸'],
+  ['split','드레스룸특화 3','파우더룸 양쪽에 드레스룸'],
+]
+const penthouseEntries={
+  152:{horizontal:[[5500,10770]]},
+  171:{vertical:[[11100,2900,4200,110,2980,4115]]},
+  192:{horizontal:[[5360,20230],[5360,39560]]},
+  197:{horizontal:[[5360,20230],[5360,41160]]},
+}
+
+export function paidOptions(typeId) {
+  const key=typeId.split('-')[0]
+  if (Object.hasOwn(penthouseEntries,key)) return [{id:'entry',name:'현관중문',note:'원슬라이딩'}]
+  if (key!=='63' && !Object.hasOwn(kitchen,key)) return []
+  const groups=[{id:'entry',name:'현관중문',note:'유리 슬라이딩 도어'}]
+  if (kitchen[key]) groups.push({id:'kitchen',name:'주방특화',note:kitchen[key]})
+  if (key!=='113' && key!=='99') {
+    const extra=key==='63'||key==='74'?'스터디룸':'멀티룸'
+    groups.push({id:'bedroom',name:'침실특화',choices:[
+      ['closet','붙박이장형','침실 3 붙박이장'],
+      ['storage','수납강화형','침실 2 · 드레스룸 · '+extra],
+    ]})
+  }
+  groups.push(key==='113' ? {id:'dress',name:'드레스룸특화',choices:dress113}
+    : {id:'dress',name:'드레스룸특화',note:key==='84B'?'드레스룸 1 선반과 출입문 변경':'파우더룸과 통합하고 선반 연장'})
+  return groups
+}
+
+// Work on the fresh frame before wall matching and room partitioning.
+// All measurements are estimates in the same unmirrored mm axes as the
+// architectural plans (74 and 113 are reversed on the option sheets).
+const screen=(a,b,panels)=>[a,b,'screen',undefined,undefined,undefined,undefined,panels]
+const room=(name,x,y,font=255,label=name)=>({room:name,label,x,y,font})
+function replaceRooms(plan,names,...rooms) {
+  plan.rooms=[...plan.rooms.filter(r=>!names.includes(r.room)),...rooms]
+}
+function removeStorage(frame,...ids) {
+  const keep=([kind,,,,,id])=>kind!=='storage' || !ids.includes(id)
+  frame.fittings=frame.fittings.filter(keep)
+  if (frame.optional) frame.optional=frame.optional.filter(keep)
+}
+function horizontal(frame,axis) {
+  return frame.runs.find(r=>!r.vertical && r.axis===axis && r.slots.length)
+}
+
+function entryDoor({key,frame}) {
+  if (key==='84B') {
+    frame.runs.push(v(3910,5210,6520,110,screen(5280,6450,1)))
+    return
+  }
+  const penthouse=penthouseEntries[key]
+  if (penthouse) {
+    for (const [axis,start] of penthouse.horizontal??[]) {
+      const matches=([a,,kind])=>a===start && kind==='gap'
+      const run=frame.runs.find(r=>!r.vertical && r.axis===axis && r.slots.some(matches))
+      const i=run.slots.findIndex(matches)
+      const [a,b]=run.slots[i]
+      run.slots[i]=screen(a,b,1)
+    }
+    for (const [axis,start,end,depth,a,b] of penthouse.vertical??[])
+      frame.runs.push(v(axis,start,end,depth,screen(a,b,1)))
+    return
+  }
+  const axis={63:4040,74:4920,'84A':5250,'84C':6540,99:5250,113:5660}[key]
+  const run=horizontal(frame,axis)
+  const i=run.slots.findIndex(slot=>slot[2]==='gap')
+  const [a,b]=run.slots[i]
+  run.slots[i]=screen(a,b,key==='63'||key==='74'?3:1)
+}
+
+const wardrobes={
+  63:storage('closet3',30,5250,1700,5900),
+  74:storage('closet3',30,6100,1690,6760),
+  '84A':storage('closet3',30,6450,1870,7110),
+  '84B':storage('closet3',3675,0,4520,1900,'right'),
+  '84C':storage('closet3',60,7750,1870,8410),
+}
+
+function bedroom(plan,mode) {
+  const {key,frame}=plan
+  if (mode==='closet') {
+    removeStorage(frame,'closet3')
+    frame.fittings.push(wardrobes[key])
+    return
+  }
+  removeStorage(frame,'closet','closet2','closet3')
+  const add=(...args)=>frame.fittings.push(storage('dressExtra',...args))
+  const split=(x,y,dx,dy)=>replaceRooms(plan,['침실 2','침실 3'],
+    room('침실 2',x,y,306),room('침실 2 드레스룸',dx,dy,195,'드레스룸'))
+  if (key==='84B') {
+    frame.runs=frame.runs.filter(r=>!(r.vertical ? r.axis===5080 && r.start===3185 : r.axis===3185))
+    frame.runs.push(
+      v(5080,0,2220,100,slide(650,1530)),h(2220,3820,5080,100),
+      h(3490,5080,8230,100),v(5080,3490,7655,100,screen(3830,6010),doubleDoor(6600,7390,-1)))
+    add(3675,0,4270,2220)
+    add(4270,0,5080,480)
+    add(4270,1770,5080,2220)
+    split(6530,1700,4570,1130)
+    plan.rooms.push(room('멀티룸',6510,4820,306))
+    return
+  }
+
+  const compact=key==='63'||key==='74'
+  const [left,a,b]=[key==='84C'?60:30,...plan.spec.x.slice(1,3)]
+  const top={63:5250,74:6100,'84A':6450,'84C':7750}[key]
+  const end=plan.height-125
+  const hall=horizontal(frame,top)
+  // The retained doorway leads into the new bedroom 2. The second room
+  // opens sideways through a sliding divider instead of onto the hall.
+  hall.slots=hall.slots.slice(0,1)
+  frame.runs=frame.runs.filter(r=>!(r.vertical && r.axis===a && r.start===top))
+  if (compact) {
+    const z=top+1340
+    frame.runs.push(v(a,top,z,100),h(z,a,b,100,slide(a+770,a+1660)),
+      v(a,z,end,100,screen(z+110,end-130)))
+    add(a,top,b,top+455)
+    add(a,top+455,a+435,z)
+    add(b-460,top+455,b,z)
+    split(1420,top+2080,(a+b)/2,top+805)
+    plan.rooms.push(room('스터디룸',(a+b)/2,z+1030,292))
+  } else {
+    const z=top+1060, right=2100
+    frame.runs.push(v(right,top,z,100),h(z,left,right,100,slide(left+660,left+1510)),
+      v(3530,top,end,110,screen(top+120,top+2240)))
+    add(left,top,right,top+405)
+    add(left,top+405,left+450,z)
+    add(right-435,top+405,right,z)
+    split(1710,top+2180,left+1100,top+670)
+    plan.rooms.push(room('멀티룸',4750,top+1920,302))
+  }
+}
+
+function dressing(plan,mode) {
+  const {frame,key}=plan
+  removeStorage(frame,'dress','powder')
+  if (key==='113') return dressing113(plan,mode)
+  if (key==='84B') {
+    horizontal(frame,9190).slots=[doubleDoor(520,1410,1)]
+    frame.fittings.push(storage('dress',-80,6615,1980,7090),
+      storage('dress',-80,7090,415,9190),storage('dress',1510,7090,1980,8730,'left'),
+      storage('powder',-80,9190,455,10400,'right'))
+    return
+  }
+  const [left,back,divider,end,shortEnd]={
+    63:[11300,1100,2980,4110,2600],74:[12300,1100,3540,4920,3150],
+    '84A':[12240,100,3930,5250,3410],'84C':[12420,2770,5200,6500,4740],
+    99:[13340,100,3650,5250,3220],
+  }[key]
+  const right=plan.width
+  frame.runs=frame.runs.filter(r=>r.vertical || r.axis!==divider)
+  const wall=horizontal(frame,end)
+  wall.slots=wall.slots.map(([a,b,...rest])=>a>left ? screen(a,b) : [a,b,...rest])
+  frame.fittings.push(storage('dress',left,back,left+460,shortEnd),
+    storage('dress',right-525,back,right,end,'left'))
+  replaceRooms(plan,['파우더룸','드레스룸'],room('드레스룸',(left+right)/2-40,(back+end)/2))
+}
+
+function dressing113(plan,mode) {
+  const {frame}=plan
+  const wall=horizontal(frame,5660)
+  wall.slots=wall.slots.filter(([a])=>a<14780)
+  frame.runs=frame.runs.filter(r=>!(r.vertical ? r.axis===15915 : r.axis===3900))
+  const add=(...args)=>frame.fittings.push(storage(...args))
+  const rooms=[]
+  if (mode==='split') {
+    wall.slots.push(gap(14980,15790),slide(16420,17260))
+    frame.runs.push(v(15915,5660,10740,140),h(3650,14780,17900,110,slide(16420,17260)))
+    rooms.push(room('드레스룸 1',16850,8040),room('드레스룸 2',16200,2260),
+      room('파우더룸',16600,4660))
+    add('dress2',14780,970,15250,3120)
+    add('dress2',17370,970,17900,3650,'left')
+    add('powder',14780,3650,16200,4160,'down')
+    add('powder',17370,4350,17900,5660,'left')
+    add('dress',17370,5660,17900,10740,'left')
+  } else {
+    const multi=mode==='multi'
+    const top=multi?3650:2530
+    wall.end=15915
+    wall.slots.push(gap(14980,15790))
+    frame.runs.push(v(15915,top,10740,120,screen(5780,6620)),
+      h(top,14780,multi?17900:15915,110,multi?gap(14930,15800):slide(14930,15800)))
+    rooms.push(room('드레스룸',16840,7290),room('파우더룸',15360,top+940,200))
+    if (multi) {
+      rooms.push(room('멀티룸',16380,2240,306))
+      add('dress',16100,top,17370,4110)
+    } else {
+      add('dress',14780,970,15230,top)
+      add('dress',15915,top,16350,4440)
+    }
+    add('dress',17370,multi?top:970,17900,10740,'left')
+    add('powder',15370,top+210,15915,top+(multi?1050:1640),'left')
+  }
+  add('dress',15915,mode==='split'?5660:6710,16370,10740)
+  replaceRooms(plan,['드레스룸','침실 2','파우더룸'],...rooms)
+}
+
+function specialKitchen(plan) {
+  const {key,frame}=plan
+  const tops=frame.fittings.filter(item=>item[0]==='counter')
+  const hob=frame.fittings.find(item=>item[0]==='hob')
+  if (key==='99') {
+    // The alpha room becomes part of the kitchen and pantry 2 gains depth.
+    frame.runs=frame.runs.filter(r=>!(r.vertical ? r.axis===7410 : r.axis===3020))
+    frame.runs.find(r=>r.vertical && r.axis===6200).start=2450
+    frame.runs.push(h(2450,4460,6200,115))
+    replaceRooms(plan,['알파룸'])
+    removeStorage(frame,'pantry2')
+    frame.fittings.push(storage('pantry2',4460,2450,6200,2740),
+      storage('pantry2',4670,2790,5050,5250),storage('pantry2',5050,4890,6200,5250))
+    // Keep the worktops below the sink and hob symbols in SVG paint order.
+    frame.fittings=[counter(4460,100,10680,1090),counter(4460,1090,5170,2450,'wall','right'),
+      ...frame.fittings.filter(([kind])=>kind!=='counter')]
+    hob.splice(1,3,7350,675,0)
+  } else if (key==='113') {
+    tops[1].splice(1,4,8080,2120,2600,870)
+    hob[1]=7870
+  } else if (key==='84B') {
+    tops[1].splice(1,4,6740,9850,3810,910)
+    tops[0][4]=9850-tops[0][2]
+    hob[1]=8730
+  } else if (key==='84C') {
+    tops[1].splice(1,4,8080,2980,3550,850)
+    hob[1]=10690
+    horizontal(frame,6540).end=6160
+    frame.runs=frame.runs.filter(r=>r.vertical ? ![5560,7060].includes(r.axis) : r.axis!==4660)
+    frame.runs.push(v(6160,4520,6540,110))
+    removeStorage(frame,'pantry1','pantry2')
+    frame.fittings.push(storage('pantry1',5780,4520,6160,6515,'left'),
+      storage('tall',6160,4660,6690,6520,'right'))
+    replaceRooms(plan,['팬트리 1','팬트리 2'],room('팬트리 1',5420,5850,225))
+  } else {
+    const compact=key==='74'
+    const last=tops.at(-1)
+    last[3]=(compact?8500:8760)-last[1]
+    last[6]='up'
+    hob[2]=compact?1850:1910
+    if (compact) {
+      const pantryWall=frame.runs.find(r=>r.vertical && r.axis===6410)
+      pantryWall.end=3390
+      frame.runs.push(v(6120,3390,4920,110))
+      removeStorage(frame,'pantry2')
+      frame.fittings.push(storage('pantry2',4480,3390,6120,3720),
+        storage('pantry2',4480,3720,4800,4810),storage('pantry2',5820,3720,6120,4810))
+    } else {
+      frame.runs=frame.runs.filter(r=>!(r.vertical && r.axis===5210 && r.start===3330))
+      removeStorage(frame,'pantry2')
+      frame.fittings.push(storage('tall',4260,3370,4760,5210,'right'))
+      replaceRooms(plan,['팬트리 2'])
+    }
+  }
+}
+
+export function applyPaidOptions(plan,selection) {
+  const paid={}
+  if (plan.expanded && selection) {
+    for (const {id,choices} of paidOptions(plan.key)) {
+      const value=selection[id]
+      if (choices ? choices.some(([v])=>v===value) : value===true) paid[id]=value
+    }
+  }
+  plan.paid=paid
+  if (paid.kitchen) specialKitchen(plan)
+  if (paid.bedroom) bedroom(plan,paid.bedroom)
+  if (paid.dress) dressing(plan,paid.dress)
+  if (paid.entry) entryDoor(plan)
+}
+
+// Mark just the fittings installed by each option. Both views can then
+// distinguish these from the ordinary furniture visibility switches.
+export function fittingOption(plan,[kind,,,,,id]) {
+  const {paid,key}=plan
+  if (paid.kitchen && ['counter','sink','hob'].includes(kind)) return 'kitchen'
+  if (kind!=='storage') return
+  if (plan.selection?.wardrobeMove && ['closet2','closet3','closet4'].includes(id)) return 'wardrobeMove'
+  if (paid.bedroom && ['closet3','dressExtra'].includes(id)) return 'bedroom'
+  if (paid.dress && (id==='dress' || id==='powder' || (key==='113' && id==='dress2'))) return 'dress'
+}
+
+// Retain all source coordinates and counts. Regroup marks in converted
+// rooms, including marks on a wall that no longer has its old room name.
+export function optionOutlets({key,paid,electrical},locate) {
+  if (!electrical || !paid) return electrical
+  const affected={}
+  if (paid.bedroom==='storage') {
+    affected['침실 3']='침실 2'
+    affected['침실 2']=key==='63'||key==='74'?'스터디룸':'멀티룸'
+  }
+  if (key==='99' && paid.kitchen) affected['알파룸']='주방'
+  if (key==='84A' && paid.kitchen) affected['팬트리 2']='주방'
+  if (key==='84C' && paid.kitchen) affected['팬트리 2']='팬트리 1'
+  if (paid.dress && key!=='84B') {
+    affected['파우더룸']='드레스룸'
+    if (key==='113') {
+      affected['드레스룸']=paid.dress==='split'?'드레스룸 1':'드레스룸'
+      affected['침실 2']=({multi:'멀티룸',wrap:'드레스룸',split:'드레스룸 2'})[paid.dress]
+      affected['파우더룸']='파우더룸'
+    }
+  }
+  if (!Object.keys(affected).length) return electrical
+  function reassign(mark) {
+    if (!affected[mark.room]) return mark
+    const name=locate(mark.x,mark.y)?.names[0] ?? affected[mark.room]
+    return {...mark,room:name,location:'기본 설치 예정도 기준 · 옵션 적용 후 위치 미확인'}
+  }
+  return Object.fromEntries(Object.entries(electrical).map(([group,marks])=>[group,marks.map(reassign)]))
+}

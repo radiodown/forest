@@ -1,0 +1,88 @@
+.plan-options .paid-button, .unit-options .paid-button {
+  height: 32px; padding: 0 8px; gap: 5px; border-radius: 6px;
+}
+.plan-options .paid-button {
+  height: 40px; background: var(--tool); border: 1px solid var(--border);
+  border-radius: 9px; box-shadow: 0 3px 12px #0002;
+}
+.paid-button b {
+  display: grid; place-items: center; border-radius: 10px; width: 17px; height: 17px;
+  color: var(--popup); background: var(--blue); font-size: 11px;
+}
+.paid-button[aria-expanded="true"] { color: var(--blue); }
+.paid-button[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.paid-panel {
+  position: absolute; z-index: 3; right: 16px; top: 66px; bottom: 16px;
+  display: flex; flex-direction: column; width: 370px; max-width: calc(100% - 24px);
+  background: var(--popup); border: 1px solid var(--border); border-radius: 12px;
+  overflow: hidden; box-shadow: 0 4px 18px #0002; color: var(--text); font-size: 13px;
+}
+.paid-panel header {
+  flex: none; gap: 10px; padding: 10px 14px; color: var(--strong); border-bottom: 1px solid var(--line);
+}
+.paid-panel h2 { font-size: 14px; }
+.paid-panel .paid-reset {
+  margin-left: auto; display: flex; align-items: center; gap: 5px; padding: 5px;
+  font-size: 12px; color: var(--blue); border-radius: 5px;
+}
+.paid-panel .paid-reset:disabled { color: var(--dim); }
+.paid-list, .paid-off { padding: 0 12px; overflow: auto; overscroll-behavior: contain; }
+.paid-list { flex: 1; }
+.paid-section { border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+.paid-section summary {
+  display: flex; align-items: center; gap: 8px; padding: 10px 6px 7px; cursor: pointer;
+  color: var(--strong); font-weight: 650; list-style: none; border-radius: 6px;
+}
+.paid-section summary::-webkit-details-marker { display: none; }
+.paid-section summary:hover { background: var(--hover); }
+.paid-section summary svg { margin-left: auto; flex: none; }
+.paid-section[open] summary svg { transform: rotate(180deg); }
+.paid-count { color: var(--blue); font-size: 11px; font-weight: 550; }
+.paid-panel label {
+  display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 8px 6px;
+  font-weight: 550; min-height: 33px; border-radius: 7px;
+}
+.paid-panel small { display: block; font-size: 12px; margin-top: 3px; color: var(--text); font-weight: 400; }
+.paid-panel .paid-preview { display: inline; margin-left: 7px; font-size: 10px; color: var(--blue); white-space: nowrap; }
+.paid-select { padding: 0 6px 8px; }
+.paid-select label { display: block; padding: 5px 0 0; }
+.paid-select select {
+  display: block; width: 100%; margin: 5px 0 0; padding: 5px 8px; font: inherit;
+  color: var(--strong); background: var(--tool); border: 1px solid var(--border); border-radius: 5px;
+}
+.paid-select select:disabled { opacity: .65; }
+.paid-air { margin-top: 8px; font-size: 11px; }
+.paid-air dl { margin: 0; padding: 5px 7px; background: var(--tool); border-radius: 5px; }
+.paid-air dl div { display: flex; gap: 12px; justify-content: space-between; padding: 2px 0; }
+.paid-air dd { margin: 0; text-align: right; }
+.paid-panel label:hover, .paid-reset:enabled:hover { background: var(--hover); }
+.paid-panel label:has(input:checked) {
+  background: color-mix(in srgb,var(--blue) 12%,transparent); color: var(--blue);
+}
+.paid-panel input { cursor: pointer; accent-color: var(--blue); margin: 0; }
+.paid-toggle { margin-block: 3px; }
+.paid-price { margin-left: auto; flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
+.paid-toggle input {
+  appearance: none; flex: none; width: 30px; height: 18px; padding: 2px;
+  border-radius: 12px; background: color-mix(in srgb,var(--dim) 65%,var(--popup));
+}
+.paid-toggle input::before {
+  display: block; content: ''; width: 14px; height: 14px; border-radius: 50%; background: white;
+}
+.paid-toggle input:checked { background: var(--blue); }
+.paid-toggle input:checked::before { transform: translateX(12px); }
+.paid-panel p { margin: 14px 6px; font-size: 12px; word-break: keep-all; color: var(--text); }
+.paid-sources { padding: 7px 6px 12px; }
+.paid-total {
+  flex: none; border-top: 1px solid var(--line); padding: 9px 14px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px;
+}
+.paid-total strong { color: var(--strong); font-size: 16px; font-variant-numeric: tabular-nums; }
+.paid-total small { flex-basis: 100%; }
+.paid-off button { padding: 8px 12px; border-radius: 6px; color: var(--blue); background: var(--hover); margin-bottom: 12px; }
+@container (height < 410px) {
+  .paid-panel header { padding: 3px 7px; gap: 2px; }
+  .paid-panel h2 { font-size: 12px; }
+  .paid-list, .paid-off { padding-inline: 6px; }
+  .paid-panel label { padding: 5px 7px; }
+}

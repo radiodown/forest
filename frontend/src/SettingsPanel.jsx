@@ -1,0 +1,49 @@
+import { Moon, Sun } from 'lucide-react'
+
+const themes = [
+  { id: 'dark', name: '다크', icon: Moon },
+  { id: 'light', name: '라이트', icon: Sun },
+]
+
+function ThemePreview({ theme }) {
+  return (
+    <span className="theme-preview" data-theme={theme} aria-hidden="true">
+      <span className="preview-title" />
+      <span className="preview-nav" />
+      <span className="preview-tree"><i /><i /><i /></span>
+      <span className="preview-editor"><i /><i /><i /></span>
+    </span>
+  )
+}
+
+export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact, setCompact }) {
+  return (
+    <div className="settings-panel">
+      <h1>화면 설정</h1>
+      <fieldset>
+        <legend>색상 테마</legend>
+        <div className="theme-options">
+          {themes.map(({ id, name, icon: Icon }) => (
+            <label className="theme-option" key={id}>
+              <ThemePreview theme={id} />
+              <span className="theme-label">
+                <Icon size={17} />{name}
+                <input type="radio" name="theme" value={id} checked={theme === id}
+                  onChange={() => setTheme(id)} />
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <h2>사이드바</h2>
+      <label className="setting-row">
+        <span>선택 정보 표시<small>선택한 항목의 세부 정보를 사이드바 아래에 표시합니다.</small></span>
+        <input type="checkbox" role="switch" checked={showInfo} onChange={event => setShowInfo(event.target.checked)} />
+      </label>
+      <label className="setting-row">
+        <span>목록 간격 좁게<small>탐색 목록의 줄 간격을 줄여 더 많은 항목을 표시합니다.</small></span>
+        <input type="checkbox" role="switch" checked={compact} onChange={event => setCompact(event.target.checked)} />
+      </label>
+    </div>
+  )
+}

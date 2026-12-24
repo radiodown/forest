@@ -1,0 +1,26 @@
+.site-plan-panel, .site-preview { height: 100%; }
+.site-preview {
+  min-height: 220px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 18px;
+  padding: 24px;
+  background: var(--editor);
+  color: var(--dim);
+  text-align: center;
+  word-break: keep-all;
+}
+.site-preview h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--strong); }
+.site-preview button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--blue);
+  font-size: 13px;
+}
+.site-preview button:hover { background: var(--hover); }

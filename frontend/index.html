@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#191a1b" />
+    <script>
+      try {
+        if (JSON.parse(localStorage.getItem('forest.theme')) === 'light') {
+          document.documentElement.dataset.theme = 'light'
+        }
+      } catch {}
+    </script>
+    <link rel="icon" type="image/png" href="/hdc-icon.png" />
+    <title>운정 아이파크 포레스트 | 단지 탐색</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

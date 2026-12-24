@@ -1,0 +1,55 @@
+from pathlib import Path
+import os
+out=Path(os.getenv('OUTDIR','tmp/84a-check'))
+out.mkdir(parents=True,exist_ok=True)
+prefix=os.getenv('PREFIX','before-')
+def capture(label):
+    page.wait_for_timeout(450)
+    target=page.locator('.unit-view')
+    target.screenshot(path=str(out/(prefix+label+'.png')), timeout=16000)
+    print(label,flush=True)
+def choose(name):
+    page.get_by_label('공간 선택',exact=True).select_option(name)
+def select(level): page.get_by_label('발코니 확장 여부',exact=True).select_option(level)
+def turn(degrees):
+    canvas=page.locator('.unit-canvas canvas')
+    r=canvas.bounding_box()
+    x=r['x']+r['width']/2
+    y=r['y']+r['height']/2
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+degrees*r['height']/((99-18*r['width']/r['height'])*1.45),y,steps=5)
+    page.mouse.up()
+for key in ['84B','84A']:
+    if key=='84A':
+        page.locator('aside').get_by_text(key,exact=True).first.click()
+    page.wait_for_selector('canvas[aria-label^="'+key+'"]')
+    page.wait_for_selector('.unit-mode')
+    click('공간 이름과 면적')
+    capture(key+'-plan')
+    click('주방')
+    click('미니맵')
+    capture(key+'-kitchen')
+    turn(-43 if key=='84B' else 36)
+    capture(key+'-fridge')
+    click('거실')
+    capture(key+'-living')
+    choose('욕실 1')
+    capture(key+'-bath')
+    if key=='84A':
+        click('주방')
+        click('가구·옵션')
+        click('모델하우스')
+        click('가구·옵션 닫기')
+        capture(key+'-showroom')
+        turn(36)
+        capture(key+'-showFridge')
+        click('가구·옵션')
+        click('도면 기준')
+        click('가구·옵션 닫기')
+        choose('팬트리 3')
+        capture(key+'-pantry')
+    click('주방')
+    select('basic')
+    capture(key+'-basic')
+    select('expanded')

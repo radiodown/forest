@@ -1,0 +1,30 @@
+﻿from playwright.sync_api import sync_playwright
+from pathlib import Path
+D=Path('tmp/pdfs/exclusive')
+with sync_playwright() as pw:
+ b=pw.chromium.launch()
+ p=b.new_page(viewport={'width':1320,'height':850})
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.set_default_timeout(6000)
+ p.goto('http://localhost:5173')
+ def click(label): p.get_by_role('button',name=label,exact=True).click()
+ click('74')
+ p.wait_for_selector('.area-estimate b')
+ p.locator('.area-estimate').click()
+ p.locator('.area-summary').screenshot(path=D/'ui.png')
+ p.locator('.area-official').click()
+ p.locator('.plan-info summary').first.click()
+ p.locator('.plan-info').screenshot(path=D/'info.png')
+ print('info',p.locator('.plan-info').evaluate('el=>[el.clientWidth,el.scrollWidth,el.scrollHeight]'))
+ p.keyboard.press('Escape')
+ click('사이드바 숨기기')
+ p.set_viewport_size({'width':390,'height':840})
+ p.wait_for_selector('.area-estimate b')
+ p.locator('.plan-view').screenshot(path=D/'mobile.png')
+ p.locator('.area-official').click()
+ p.locator('.plan-info summary').first.click()
+ print('mobile info',p.locator('.plan-info').evaluate('el=>[el.clientWidth,el.scrollWidth,el.scrollHeight]'))
+ p.locator('.plan-info').screenshot(path=D/'minfo.png')
+ assert not errors, errors
+ b.close()

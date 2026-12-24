@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-N45L9VJW');</script>
+<!-- End Google Tag Manager -->
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-SWWEWMNDKW"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-SWWEWMNDKW');
+</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18142168927"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'AW-18142168927');
+</script>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=Edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="naver-site-verification" content="4791e672a5b86bc988a9ab86ff31ebbf416854c8" />
+<meta name="google-site-verification" content="HQhBSb0cuSuMQqOZ_H-9TBVvQPtbSRNKy_7wHnvrmH8" />
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="운정 아이파크 포레스트">
+<meta property="og:url" content="https://unjeong-ipark.kr/">
+<meta property="og:title" content="운정 아이파크 포레스트">
+<meta property="og:description" content="숲의 도시에서 누리는 랜드마크 라이프. GTX-A 운정역 아이파크 포레스트">
+<meta property="og:image" content="https://unjeong-ipark.kr/images/og-image.jpg">
+<meta name="description" content="프리미엄과 숲세권을 동시에 누리는 GTX-A 운정역의 랜드마크 운정 아이파크 포레스트, 모델하우스 방문 예약 및 잔여 세대, 분양가, 평면도, 관심고객 등록">
+<meta name="keywords" content="운정 아이파크 포레스트, 운정역 아이파크, 파주 아이파크, 운정 아이파크, 운정역 분양, 파주 분양, 아이파크 포레스트, 운정 신축 아파트, GTX-A 운정역, 84타입 평면도">
+<meta name="author" content="운정 아이파크 포레스트">
+<link rel="icon" href="images/favicon.ico">
+<title>운정 아이파크 포레스트 | 운정역 아이파크 공식 분양 사이트</title>
+<link rel="stylesheet" href="css/default.css">
+<link rel="stylesheet" href="css/reset.css">
+<link rel="stylesheet" href="css/swiper-bundle.min.css">
+<link rel="stylesheet" href="css/fullpage.css">
+<link rel="stylesheet" href="css/layout.css">
+<script src="js/jquery-1.12.4.js"></script>
+<script src="js/jquery.rwdImageMaps.min.js"></script>
+<script src="js/swiper-bundle.min.js"></script>
+<script src="js/fullpage.min.js"></script>
+<script src="js/player.js"></script>
+<script src="js/jquery.touchSwipe.js"></script>
+<script src="js/lenis.min.js"></script>
+<script src="js/global.js"></script>
+<script src="js/common.js"></script>
+<script src="js/wrest.js"></script>
+<style>
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;}
+/* ── 팝업 배너 ── */
+.popup-wrap{position:fixed;left:0;top:50%;z-index:9999;display:flex;transform:translate(-100%,-50%);transition:transform .8s cubic-bezier(.77,0,.18,1);}
+.popup-wrap.show{transform:translate(0,-50%);}
+.popup-imgs{display:flex;}
+.popup-imgs a{display:block;line-height:0;}
+.popup-imgs img{width:min(34vw,374px);max-height:80vh;object-fit:cover;display:block;}
+.popup-wrap .pop_btn{flex-shrink:0;}
+.popup-wrap .pop_btn button{display:block;border:none;background:url(images/popup-btn.png) no-repeat center/contain;width:40px;height:120px;cursor:pointer;}
+@media(max-width:600px){
+  .popup-imgs img{width:min(42vw,200px);max-height:55vh;}
+  .popup-wrap .pop_btn button{width:28px;height:84px;}
+}
+
+/* ── 히어로 slide2 & 사업개요 preview ── */
+.vis-scroll2{height:100%;position:relative;overflow:hidden;}
+.vis-scroll2 .bg{position:absolute;inset:0;background:url(images/vis-bg-scroll2.jpg) no-repeat center/cover;}
+.sec-overview-preview{height:100%;display:flex;align-items:center;justify-content:center;background:#fbfbfb;overflow:hidden;}
+.sec-overview-preview .inner{display:flex;align-items:center;gap:4vw;padding:0 5vw;max-width:1400px;width:100%;}
+.sec-overview-preview .ov-img{flex:0 0 auto;width:min(45vw,580px);}
+.sec-overview-preview .ov-img img{width:100%;height:auto;display:block;}
+.sec-overview-preview .ov-txt{flex:1;}
+.sec-overview-preview .ov-tit{font-family:'RixHeadB';font-size:clamp(18px,2vw,32px);color:#363e41;margin-bottom:2vw;line-height:1.3;}
+.sec-overview-preview .ov-tit em{color:#c30028;}
+.sec-overview-preview .info-tbl{width:100%;border-collapse:collapse;}
+.sec-overview-preview .info-tbl tr{border-bottom:1px solid rgba(0,0,0,.08);}
+.sec-overview-preview .info-tbl tr:first-child{border-top:1px solid rgba(0,0,0,.15);}
+.sec-overview-preview .info-tbl th{padding:.8vw 1vw .8vw 0;font-family:'RixHeadM';font-size:clamp(11px,.9vw,14px);color:#363e41;white-space:nowrap;vertical-align:top;width:7em;}
+.sec-overview-preview .info-tbl td{padding:.8vw 0;font-size:clamp(11px,.85vw,13px);color:#555;line-height:1.6;}
+@media(max-aspect-ratio:1/1){
+  .sec-overview-preview .inner{flex-direction:column;gap:4vw;padding:8vw 5vw;}
+  .sec-overview-preview .ov-img{width:90vw;}
+  .sec-overview-preview .ov-tit{font-size:5vw;margin-bottom:4vw;}
+  .sec-overview-preview .info-tbl th,.sec-overview-preview .info-tbl td{font-size:3.2vw;padding:1.5vw 1vw 1.5vw 0;}
+}
+
+/* ── 푸터 여백 제거 ── */
+#sec7,#sec7 .fp-overflow{background-color:#363e41;overflow:hidden;}
+#sec7 footer{margin-bottom:0;}
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Residence",
+  "name": "운정 아이파크 포레스트",
+  "alternateName": ["운정역 아이파크", "파주 아이파크 포레스트"],
+  "description": "GTX-A 운정중앙역 역세권 대단지 3,250세대 아이파크. 63~197㎡ 다양한 평형.",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "경기도 파주시 서패동 432번지 일원",
+    "addressLocality": "파주시",
+    "addressRegion": "경기도",
+    "addressCountry": "KR"
+  },
+  "telephone": "0502-6681-4755",
+  "numberOfRooms": "3250",
+  "brand": { "@type": "Brand", "name": "IPARK 현대산업개발" }
+}
+</script>
+<!-- Danggeun Market Code -->
+<script>
+  (function (w, d) {
+    if (w.karrotPixel) return;
+    var k = { stub: true, queue: [] };
+    k.init = function () { k.queue.push(['init', arguments, Date.now()]); };
+    k.track = function () { k.queue.push(['track', arguments, Date.now()]); };
+    w.karrotPixel = k;
+    var s = d.createElement('script');
+    s.async = true;
+    s.src = 'https://karrot-pixel.business.daangn.com/karrot-pixel.js';
+    var f = d.getElementsByTagName('script')[0];
+    f && f.parentNode ? f.parentNode.insertBefore(s, f) : d.head.appendChild(s);
+  })(window, document);
+  window.karrotPixel.init('1797865938056133000');
+  window.karrotPixel.track('ViewPage');
+</script>
+<!-- End Danggeun Market Code -->
+<script>
+/* 당근 전환 이벤트 (12/22) — 랜딩마다 손대지 않아도 자동으로 잡힌다.
+   · 전화 링크(tel:) 클릭      → SubmitApplication (당근 표준 9종에 '연락'이 없어 서비스 신청으로 받음)
+   · 상담 폼 전송 성공           → Lead (잠재고객 수집)
+     leads.zipficial.com / formspree 로 보낸 POST 가 성공 응답을 받을 때만. 미완성 보존(_probe)은 제외.
+   · 같은 세션에서 이벤트별 1회만 */
+(function (w, d) {
+  if (w.zpKarrot) return;
+  function fire(ev) {
+    try { var k = 'zp_k_' + ev; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+    try { if (w.karrotPixel) w.karrotPixel.track(ev); } catch (e) {}
+  }
+  w.zpKarrot = fire;
+  var LEAD = /formspree\.io|leads\.zipficial\.com/;
+  function probe(b) {
+    try { return !!(b && ((b.get && b.get('_probe')) || (typeof b === 'string' && b.indexOf('_probe') > -1))); } catch (e) { return false; }
+  }
+  d.addEventListener('click', function (e) {
+    var t = e.target;
+    var a = t && t.closest ? t.closest('a[href^="tel:"]') : null;
+    if (a) fire('SubmitApplication');
+  }, true);
+  if (w.fetch) {
+    var of = w.fetch;
+    w.fetch = function (u, o) {
+      var p = of.apply(w, arguments);
+      try {
+        var url = typeof u === 'string' ? u : (u && u.url) || '';
+        var m = String((o && o.method) || (u && u.method) || 'GET').toUpperCase();
+        if (m === 'POST' && LEAD.test(url) && !probe(o && o.body)) p.then(function (r) { if (r && r.ok) fire('Lead'); }, function () {});
+      } catch (e) {}
+      return p;
+    };
+  }
+  var X = w.XMLHttpRequest && w.XMLHttpRequest.prototype;
+  if (X) {
+    var oo = X.open, os = X.send;
+    X.open = function (m, u) { this.__zpk = String(m).toUpperCase() === 'POST' && LEAD.test(String(u)); return oo.apply(this, arguments); };
+    X.send = function (b) {
+      var x = this;
+      if (x.__zpk && !probe(b)) x.addEventListener('load', function () { if (x.status >= 200 && x.status < 300) fire('Lead'); });
+      return os.apply(this, arguments);
+    };
+  }
+  /* 페이지 이동형 폼(자바스크립트 전송이 아닌 것) — 검증을 통과해 실제로 넘어갈 때 */
+  d.addEventListener('submit', function (e) {
+    var f = e.target, act = (f && f.getAttribute && f.getAttribute('action')) || '';
+    if (LEAD.test(act) && !e.defaultPrevented) fire('Lead');
+  });
+})(window, document);
+</script>
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N45L9VJW"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+<div class="wrap main pc open">
+
+	<header>
+		<div class="head_in">
+			<h1 aria-label="운정 아이파크 포레스트 홈">
+				<a href="index.html"></a>
+			</h1>
+			<div class="gnb">
+				<ul class="dep1">
+					<li>
+						<a href="contents/sub01_01.html"><span>분양정보</span></a>
+						<ul class="dep2">
+							<li><a href="contents/sub01_01.html"><span>사업개요</span></a></li>
+							<li><a href="contents/sub02_01.html"><span>입지환경</span></a></li>
+						</ul>
+					</li>
+				</ul>
+				<ul class="dep1">
+					<li>
+						<a href="contents/sub02_02.html"><span>상품특징</span></a>
+						<ul class="dep2">
+							<li><a href="contents/sub02_02.html"><span>프리미엄</span></a></li>
+							<li><a href="contents/sub02_03.html"><span>커뮤니티</span></a></li>
+							<li><a href="contents/sub02_04.html"><span>컨시어지</span></a></li>
+							<li><a href="contents/sub02_05.html"><span>시스템</span></a></li>
+						</ul>
+					</li>
+				</ul>
+				<ul class="dep1">
+					<li>
+						<a href="contents/sub03_01.html"><span>단지정보</span></a>
+						<ul class="dep2">
+							<li><a href="contents/sub03_01.html"><span>단지배치</span></a></li>
+							<li><a href="contents/sub03_02.html"><span>동호배치</span></a></li>
+							<li><a href="contents/sub03_03.html"><span>단지설계</span></a></li>
+							<li><a href="contents/sub03_04.html"><span>조경설계</span></a></li>
+						</ul>
+					</li>
+				</ul>
+				<ul class="dep1">
+					<li>
+						<a href="contents/sub04_01.html"><span>세대정보</span></a>
+						<ul class="dep2">
+							<li><a href="contents/sub04_01.html"><span>평면정보</span></a></li>
+							<li><a href="contents/sub04_03.html"><span>인테리어</span></a></li>
+						</ul>
+					</li>
+				</ul>
+				<ul class="dep1">
+					<li>
+						<a href="bbs/board.html"><span>홍보센터</span></a>
+						<ul class="dep2">
+							<li><a href="bbs/board.html"><span>보도자료</span></a></li>
+							<li><a href="contents/customer.html"><span>관심고객등록</span></a></li>
+						</ul>
+					</li>
+				</ul>
+			</div>
+			<div class="info">
+				<div class="tel"><a href="tel:0502-6681-4755"><i></i><p>0502-6681-4755</p></a></div>
+				<div class="open">견본주택 개관중</div>
+				<div class="nav_btn">
+					<span></span>
+					<span></span>
+					<span></span>
+				</div>
+			</div>
+		</div>
+	</header>
+
+	<nav>
+		<div class="box">
+			<ul class="depth">
+				<li>
+					<a href="javascript:;">
+						<dl><dt>분양정보</dt></dl>
+					</a>
+					<div class="dep">
+						<ul>
+							<li><a href="contents/sub01_01.html">사업개요</a></li>
+							<li><a href="contents/sub02_01.html">입지환경</a></li>
+						</ul>
+					</div>
+				</li>
+				<li>
+					<a href="javascript:;">
+						<dl><dt>상품특징</dt></dl>
+					</a>
+					<div class="dep">
+						<ul>
+							<li><a href="contents/sub02_02.html">프리미엄</a></li>
+							<li><a href="contents/sub02_03.html">커뮤니티</a></li>
+							<li><a href="contents/sub02_04.html">컨시어지</a></li>
+							<li><a href="contents/sub02_05.html">시스템</a></li>
+						</ul>
+					</div>
+				</li>
+				<li>
+					<a href="javascript:;">
+						<dl><dt>단지정보</dt></dl>
+					</a>
+					<div class="dep">
+						<ul>
+							<li><a href="contents/sub03_01.html">단지배치</a></li>
+							<li><a href="contents/sub03_02.html">동호배치</a></li>
+							<li><a href="contents/sub03_03.html">단지설계</a></li>
+							<li><a href="contents/sub03_04.html">조경설계</a></li>
+						</ul>
+					</div>
+				</li>
+				<li>
+					<a href="javascript:;">
+						<dl><dt>세대정보</dt></dl>
+					</a>
+					<div class="dep">
+						<ul>
+							<li><a href="contents/sub04_01.html">평면정보</a></li>
+							<li><a href="contents/sub04_03.html">인테리어</a></li>
+						</ul>
+					</div>
+				</li>
+				<li>
+					<a href="javascript:;">
+						<dl><dt>홍보센터</dt></dl>
+					</a>
+					<div class="dep">
+						<ul>
+							<li><a href="bbs/board.html">보도자료</a></li>
+							<li><a href="contents/customer.html">관심고객등록</a></li>
+						</ul>
+					</div>
+				</li>
+			</ul>
+			<div class="link">
+				<a href="contents/customer.html">관심고객등록</a>
+			</div>
+		</div>
+	</nav>
+	<div class="nav_dim"></div>
+
+	<div class="intro on">
+		<div class="area">
+			<div class="logo">
+				<span>
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 231.9 36.85">
+						<clipPath id="text">
+							<path d="M86.73,3.09C84.27,1.16,80.68,0,75.87,0H61.25V36.85h9.28V25.05h5.34c4.81,0,8.39-1.15,10.85-3.09a12.39,12.39,0,0,0,0-18.88M75.61,17.58H70.53V7.48h5.08c4,0,6.76,1.8,6.76,5.05s-2.77,5.05-6.76,5.05"></path>
+							<path d="M25,4.3h.3a6.6,6.6,0,0,1,6.6,6.6V26a6.6,6.6,0,0,1-6.6,6.6H25v4.3H48.09v-4.3h-.3a6.6,6.6,0,0,1-6.6-6.6V10.9a6.6,6.6,0,0,1,6.6-6.6h.3V0H25Z"></path>
+							<path d="M161.51,22a12.39,12.39,0,0,0,0-18.88c-2.46-1.93-6-3.09-10.85-3.09H136.19V36.85h9.28V25.06h5l8.28,11.79h10.06L159,23.45A12.33,12.33,0,0,0,161.51,22m-16-14.49h4.59c4,0,6.76,1.8,6.76,5.05s-2.77,5.05-6.76,5.05h-4.59Z"></path>
+							<path d="M105.5,0,91.41,36.85h9.14l2.66-7.53h15.36l2.66,7.53h9.14L116.27,0Zm.37,21.78,5-14.2,5,14.2Z"></path>
+							<polygon points="190.92 17.31 206.37 0 195.57 0 182.52 14.62 182.52 0 173.24 0 173.24 36.85 182.52 36.85 182.52 26.73 185.36 23.55 196.47 36.85 207.32 36.85 190.92 17.31"></polygon>
+						</clipPath>
+						<g clip-path="url(#text)">
+							<rect fill="transparent" width="231.9" height="36.85"></rect>
+							<line class="t t1" x1="36.55" y1="6.99" x2="36.55" y2="43.84" transform="translate(0 -6.99)"></line>
+							<line class="t t2" x1="65.55" y1="6.94" x2="65.55" y2="43.82" transform="translate(0 -6.99)"></line>
+							<path class="t t3" d="M70.5,3.46h7s9.16,1,9.16,8.29-5.87,9-6.71,9-9.58.21-9.58.21"></path>
+							<polyline class="t t4" points="95.37 45.7 110.08 6.94 111.83 6.94 126.95 45.85" transform="translate(0 -6.99)"></polyline>
+							<line class="t t5" x1="103.83" y1="32.2" x2="117.92" y2="32.2" transform="translate(0 -6.99)"></line>
+							<line class="t t6" x1="140.48" y1="7.02" x2="140.48" y2="43.92" transform="translate(0 -6.99)"></line>
+							<path class="t t7" d="M145.33,3.67h6.54s9.34,1.82,9.34,8.32-5,7.3-8.56,8.08h-7.25"></path>
+							<line class="t t8" x1="153.34" y1="29.12" x2="165.64" y2="46.54" transform="translate(0 -6.99)"></line>
+							<line class="t t9" x1="177.55" y1="6.94" x2="177.55" y2="43.92" transform="translate(0 -6.99)"></line>
+							<line class="t t10" x1="203" y1="3.33" x2="178.45" y2="30.85" transform="translate(0 -6.99)"></line>
+							<line class="t t11" x1="204.47" y1="46.64" x2="187.88" y2="26.2" transform="translate(0 -6.99)"></line>
+						</g>
+					</svg>
+				</span>
+				<p>
+					<em><img src="images/intro-txt.svg" alt=""></em>
+				</p>
+			</div>
+			<div class="box">
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 507" class="pc">
+					<g class="line">
+						<rect class="co l1" x="23.8578" width="2.221" height="507"></rect>
+						<rect class="co l2" x="50.8578" width="2.221" height="507"></rect>
+						<rect class="co l3" x="77.8578" width="2.221" height="507"></rect>
+						<rect class="co l4" x="104.8578" width="2.221" height="507"></rect>
+						<rect class="co l5" x="131.8578" width="2.221" height="507"></rect>
+						<rect class="co l6" x="158.8578" width="2.221" height="507"></rect>
+						<rect class="co l7" x="185.8578" width="2.221" height="507"></rect>
+						<rect class="co l8" x="212.8578" width="2.221" height="507"></rect>
+						<rect class="co l9" x="239.8578" width="2.221" height="507"></rect>
+						<rect class="co l10" x="266.8578" width="2.221" height="507"></rect>
+						<rect class="co l11" x="293.8578" width="2.221" height="507"></rect>
+						<rect class="co l12" x="320.8578" width="2.221" height="507"></rect>
+						<rect class="co l13" x="347.8578" width="2.221" height="507"></rect>
+						<rect class="co l14" x="374.8578" width="2.221" height="507"></rect>
+						<rect class="co l15" x="401.8578" width="2.221" height="507"></rect>
+						<rect class="co l16" x="428.8578" width="2.221" height="507"></rect>
+						<rect class="co l17" x="455.8578" width="2.221" height="507"></rect>
+						<rect class="co l18" x="482.8578" width="2.221" height="507"></rect>
+						<rect class="co l19" x="509.8578" width="2.221" height="507"></rect>
+						<rect class="co l20" x="536.8578" width="2.221" height="507"></rect>
+						<rect class="co l20" x="563.8578" width="2.221" height="507"></rect>
+						<rect class="co l21" x="590.8578" width="2.221" height="507"></rect>
+						<rect class="co l22" x="617.8578" width="2.221" height="507"></rect>
+						<rect class="co l23" x="644.8578" width="2.221" height="507"></rect>
+						<rect class="co l24" x="671.8578" width="2.221" height="507"></rect>
+						<rect class="co l25" x="698.8578" width="2.221" height="507"></rect>
+						<rect class="co l26" x="725.8578" width="2.221" height="507"></rect>
+						<rect class="co l27" x="752.8578" width="2.221" height="507"></rect>
+						<rect class="co l28" x="779.8578" width="2.221" height="507"></rect>
+						<rect class="co l29" x="806.8578" width="2.221" height="507"></rect>
+						<rect class="co l30" x="833.8578" width="2.221" height="507"></rect>
+						<rect class="co l31" x="860.8578" width="2.221" height="507"></rect>
+						<rect class="co l32" x="887.8578" width="2.221" height="507"></rect>
+						<rect class="co l33" x="914.8578" width="2.221" height="507"></rect>
+						<rect class="co l34" x="941.8578" width="2.221" height="507"></rect>
+						<rect class="co l35" x="968.8578" width="2.221" height="507"></rect>
+						<rect class="co l36" x="995.8578" width="2.221" height="507"></rect>
+						<rect class="co l37" x="1022.8578" width="2.2209" height="507"></rect>
+						<rect class="co l38" x="1049.8578" width="2.2209" height="507"></rect>
+						<rect class="co l39" x="1076.8578" width="2.2209" height="507"></rect>
+						<rect class="co l40" x="1103.8578" width="2.2209" height="507"></rect>
+						<rect class="co l41" x="1130.8578" width="2.2209" height="507"></rect>
+						<rect class="co l42" x="1157.8578" width="2.2209" height="507"></rect>
+						<rect class="co l43" x="1184.8578" width="2.2209" height="507"></rect>
+						<rect class="co l44" x="1211.8578" width="2.2209" height="507"></rect>
+						<rect class="co l45" x="1238.8578" width="2.2209" height="507"></rect>
+						<rect class="co l46" x="1265.8578" width="2.2209" height="507"></rect>
+						<rect class="co l47" x="1292.8578" width="2.2209" height="507"></rect>
+						<rect class="co l48" x="1319.8578" width="2.2209" height="507"></rect>
+						<rect class="co l49" x="1346.8578" width="2.2209" height="507"></rect>
+						<rect class="co l50" x="1373.8578" width="2.2209" height="507"></rect>
+						<rect class="co l51" x="1400.8578" width="2.2209" height="507"></rect>
+						<rect class="co l52" x="1427.8578" width="2.2209" height="507"></rect>
+						<rect class="co l53" x="1454.8578" width="2.2209" height="507"></rect>
+						<rect class="co l54" x="1481.8578" width="2.2209" height="507"></rect>
+						<rect class="co l55" x="1508.8578" width="2.2209" height="507"></rect>
+						<rect class="co l56" x="1535.8578" width="2.2209" height="507"></rect>
+						<rect class="co l57" x="1562.8578" width="2.2209" height="507"></rect>
+						<rect class="co l58" x="1589.8578" width="2.2209" height="507"></rect>
+						<rect class="co l59" x="1616.8578" width="2.2209" height="507"></rect>
+						<rect class="co l60" x="1643.8578" width="2.2209" height="507"></rect>
+						<rect class="co l61" x="1670.8578" width="2.2209" height="507"></rect>
+						<rect class="co l62" x="1697.8578" width="2.2209" height="507"></rect>
+						<rect class="co l63" x="1724.8578" width="2.2209" height="507"></rect>
+						<rect class="co l64" x="1751.8578" width="2.2209" height="507"></rect>
+						<rect class="co l65" x="1778.8578" width="2.2209" height="507"></rect>
+						<rect class="co l66" x="1805.8578" width="2.2209" height="507"></rect>
+						<rect class="co l67" x="1832.8578" width="2.2209" height="507"></rect>
+						<rect class="co l68" x="1859.8578" width="2.2209" height="507"></rect>
+						<rect class="co l69" x="1886.8578" width="2.2209" height="507"></rect>
+						<rect class="co l70" x="1913.8578" width="2.2209" height="507"></rect>
+					</g>
+					<g class="f f1">
+						<path class="co" d="M1809.7467,48.18l.7538-1.1751a12.6118,12.6118,0,0,0,2.0068-6.8327V0h-6.9852V213.6667h2.2179V55.021A12.6493,12.6493,0,0,1,1809.7467,48.18Z"></path>
+						<path class="co" d="M1782.76,95.9983l.7555-1.1719a12.6423,12.6423,0,0,0,2.0051-6.8359V0h-6.9852V213.6667h2.2211V102.8389A12.6454,12.6454,0,0,1,1782.76,95.9983Z"></path>
+						<path class="co" d="M1755.7783,128.0516l.7539-1.172a12.6621,12.6621,0,0,0,2.0066-6.84V0h-6.9851V213.6667h2.2179V134.8874A12.6225,12.6225,0,0,1,1755.7783,128.0516Z"></path>
+						<path class="co" d="M1728.7917,151.87l.7539-1.1767a12.6338,12.6338,0,0,0,2.0067-6.8358V0h-6.9852V213.6667h2.2211v-54.96A12.6591,12.6591,0,0,1,1728.7917,151.87Z"></path>
+						<path class="co" d="M1701.81,170.0016l.7539-1.1751a12.6358,12.6358,0,0,0,2.0068-6.8374V0h-6.9852V213.6667h2.2209V176.8422A12.6817,12.6817,0,0,1,1701.81,170.0016Z"></path>
+						<path class="co" d="M1674.8279,183.7294l.7539-1.175a12.62,12.62,0,0,0,2.0066-6.8374V0h-6.9851V213.6667h2.2178V190.57A12.64,12.64,0,0,1,1674.8279,183.7294Z"></path>
+						<path class="co" d="M1647.8413,193.7678l.7539-1.1767a12.635,12.635,0,0,0,2.0066-6.8358V0h-6.9851V213.6667h2.2209V200.6036A12.6255,12.6255,0,0,1,1647.8413,193.7678Z"></path>
+						<path class="co" d="M1620.8577,200.5566l.7571-1.1751a12.6628,12.6628,0,0,0,2.0066-6.839V0h-6.9866V213.6667h2.2209v-6.2743A12.6518,12.6518,0,0,1,1620.8577,200.5566Z"></path>
+						<path class="co" d="M1593.8727,204.3581l.7539-1.18a12.6229,12.6229,0,0,0,2.0067-6.8359V0h-6.9851V213.6667h2.2209v-2.4728A12.65,12.65,0,0,1,1593.8727,204.3581Z"></path>
+						<path class="co" d="M1566.8892,205.3841l.757-1.1813a12.6359,12.6359,0,0,0,2.0051-6.8328V0h-6.9852V213.6667h2.2211v-1.4483A12.6442,12.6442,0,0,1,1566.8892,205.3841Z"></path>
+						<rect class="co" x="1535.679" width="6.6571" height="378.4515"></rect>
+						<rect class="co" x="1508.697" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1481.7111" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1454.728" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1427.746" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1400.76" width="6.656" height="378.4515"></rect>
+						<rect class="co" x="1373.778" width="6.656" height="378.4515"></rect>
+						<rect class="co" x="1346.791" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1319.809" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1292.826" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1265.84" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1238.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1211.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1184.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1157.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1130.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1103.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1076.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1049.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="1022.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="995.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="968.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="941.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="914.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="887.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="860.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="833.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="806.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="779.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="752.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="725.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="698.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="671.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="644.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="617.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="590.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="563.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="536.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="509.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="482.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="455.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="428.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="401.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="374.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="347.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="320.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="293.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="266.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="239.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="212.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="185.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="158.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="131.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="104.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="77.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="50.858" width="6.657" height="378.4515"></rect>
+						<rect class="co" x="23.858" width="6.657" height="378.4515"></rect>
+					</g>
+					<g class="f f2">
+						<polygon class="co" points="1832.504 378.453 1832.504 507 1839.161 507 1839.161 378.453 1834.722 378.453 1834.722 378.452 1832.504 378.452 1832.504 378.453"></polygon>
+						<polygon class="co" points="1859.488 378.453 1859.491 378.453 1859.491 507 1866.148 507 1866.148 378.453 1861.709 378.453 1861.709 378.452 1859.488 378.452 1859.488 378.453"></polygon>
+						<polygon class="co" points="1886.473 378.453 1886.473 507 1893.13 507 1893.13 378.453 1888.691 378.453 1888.691 378.452 1886.473 378.452 1886.473 378.453"></polygon>
+						<polygon class="co" points="1915.677 378.452 1913.456 378.452 1913.456 378.453 1913.456 507 1920 507 1920 378.453 1915.677 378.453 1915.677 378.452"></polygon>
+						<polygon class="co" points="1805.522 507 1812.179 507 1812.179 378.453 1807.74 378.453 1807.74 378.452 1805.522 378.452 1805.522 507"></polygon>
+						<polygon class="co" points="1778.536 507 1785.196 507 1785.196 378.453 1780.757 378.453 1780.757 378.452 1778.536 378.452 1778.536 507"></polygon>
+						<polygon class="co" points="1751.554 507 1758.21 507 1758.21 378.453 1753.772 378.453 1753.772 378.452 1751.554 378.452 1751.554 507"></polygon>
+						<polygon class="co" points="1724.567 507 1731.227 507 1731.227 378.453 1726.788 378.453 1726.788 378.452 1724.567 378.452 1724.567 507"></polygon>
+						<polygon class="co" points="1697.585 507 1704.245 507 1704.245 378.453 1699.806 378.453 1699.806 378.452 1697.585 378.452 1697.585 507"></polygon>
+						<polygon class="co" points="1670.603 507 1677.26 507 1677.26 378.453 1672.821 378.453 1672.821 378.452 1670.603 378.452 1670.603 507"></polygon>
+						<polygon class="co" points="1643.617 507 1650.273 507 1650.273 378.453 1645.838 378.453 1645.838 378.452 1643.617 378.452 1643.617 507"></polygon>
+						<polygon class="co" points="1616.635 507 1623.295 507 1623.295 378.453 1618.856 378.453 1618.856 378.452 1616.635 378.452 1616.635 507"></polygon>
+						<polygon class="co" points="1589.648 507 1596.308 507 1596.308 378.453 1591.869 378.453 1591.869 378.452 1589.648 378.452 1589.648 507"></polygon>
+						<polygon class="co" points="1562.666 507 1569.323 507 1569.323 378.453 1564.887 378.453 1564.887 378.452 1562.666 378.452 1562.666 507"></polygon>
+					</g>
+				</svg>
+			</div>
+		</div>
+	</div>
+
+	<div class="quick">
+		<div class="fix_tag tag1">
+			<a href="contents/customer.html">
+				<span></span>
+				<em></em>
+			</a>
+		</div>
+		<ul>
+			<li class="q1">
+				<a href="#">
+					<p><span>견본주택 개관중</span></p>
+				</a>
+			</li>
+		</ul>
+	</div>
+
+	<div class="scroll">
+		<span><em></em></span>
+	</div>
+
+	<div id="fullpage">
+
+		<!-- SEC1: VIS -->
+		<div class="section fp-section" id="sec1">
+			<div class="vis">
+				<div class="sd">
+					<div class="swiper-wrapper">
+
+						<!-- SD1: 메인 히어로 -->
+						<div class="swiper-slide sd1">
+							<div class="bg">
+								<ul>
+									<li class="bg1"></li>
+								</ul>
+							</div>
+							<div class="m_bg m_bg1">
+								<span></span>
+							</div>
+							<div class="txt">
+								<div class="t2">
+									<span class="d1"><em>숲</em></span>
+									<span class="d3"><em>의</em></span>
+									<span><em>&nbsp;</em></span>
+									<span class="d2"><em>도</em></span>
+									<span class="d1"><em>시</em></span>
+									<span class="d3"><em>에</em></span>
+									<span class="d1"><em>서</em></span>
+									<span><em>&nbsp;</em></span>
+									<span class="d2"><em>누</em></span>
+									<span class="d1"><em>리</em></span>
+									<span class="d3"><em>는</em></span>
+								</div>
+								<div class="t2">
+									<span class="d3"><em>랜</em></span>
+									<span class="d1"><em>드</em></span>
+									<span class="d2"><em>마</em></span>
+									<span class="d1"><em>크</em></span>
+									<span><em>&nbsp;</em></span>
+									<span class="d3"><em>라</em></span>
+									<span class="d2"><em>이</em></span>
+									<span class="d1"><em>프</em></span>
+								</div>
+								<div class="t3"><span>GRAND FOREST LIFE</span></div>
+								<div class="t4"><span>운정 아이파크 포레스트</span></div>
+							</div>
+							<div class="typo">
+								<ul>
+									<li><img src="images/vis-typo1.png" alt="운정 아이파크 포레스트 운정역 아이파크 타이포"></li>
+									<li><img src="images/vis-typo2.png" alt="운정 아이파크 포레스트 운정역 아이파크 브랜드"></li>
+								</ul>
+							</div>
+							<div class="ori">
+								※ 본 일러스트 이미지는 소비자의 이해를 돕기 위한 것으로 실제와 차이가 있습니다.<br>
+								※ 본 일러스트 이미지에 표현된 혁신의료연구단지·바이오융복합단지·의료시설·초등학교·공동주택 부지는 예정 부지이며 사업추진 과정 중 변경, 지연, 취소될 수 있으며, 이는 시행사 및 시공사와는 무관합니다.
+							</div>
+						</div>
+
+						<!-- SD2: 스크롤2 배경 전환 -->
+						<div class="swiper-slide sd2">
+							<div class="vis-scroll2">
+								<div class="bg"></div>
+							</div>
+						</div>
+
+						<!-- SD3: 사업개요 미리보기 -->
+						<div class="swiper-slide sd3">
+							<div class="sec-overview-preview">
+								<div class="inner">
+									<div class="ov-img">
+										<img src="images/sub-overview.jpg" alt="운정 아이파크 포레스트 사업개요 조감도">
+									</div>
+									<div class="ov-txt">
+										<p class="ov-tit">운정 아이파크 포레스트<br><em>사업개요</em></p>
+										<table class="info-tbl">
+											<tr><th>대지위치</th><td>파주메디컬클러스터 도시개발구역 A2BL<br><em>(경기도 파주시 서패동 432번지 일원)</em></td></tr>
+											<tr><th>건축규모</th><td>지하 2층~지상 29층, 25개동</td></tr>
+											<tr><th>세대수</th><td>총 3,250세대</td></tr>
+											<tr><th>전용면적</th><td>63㎡·74㎡·84㎡A·84㎡B·84㎡C·99㎡·113㎡<br>152-P㎡·171-P㎡·192-P㎡·197-P㎡</td></tr>
+											<tr><th>위탁사</th><td>파주메디컬클러스터㈜</td></tr>
+											<tr><th>시공사</th><td>IPARK현대산업개발</td></tr>
+											<tr><th>수탁사</th><td>㈜하나자산신탁</td></tr>
+										</table>
+									</div>
+								</div>
+							</div>
+						</div>
+
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- SEC2: OVERVIEW -->
+		<div class="section fp-section" id="sec2">
+			<div class="overview">
+				<div class="bg"></div>
+				<div class="img_area">
+					<div class="img"><span><em></em></span></div>
+				</div>
+				<div class="txt_area">
+					<dl>
+						<dt>
+							<div class="t_wrap tw1">
+								<p>GRAND</p>
+								<p>FOREST LIFE</p>
+							</div>
+						</dt>
+						<dd>
+							<div class="t_wrap tw2"><p>운정 아이파크 포레스트</p></div>
+						</dd>
+					</dl>
+				</div>
+				<div class="info_box">
+					<div class="blur"><span></span></div>
+					<div class="tit"><p><span>OVERVIEW</span></p></div>
+					<ul>
+						<li>
+							<div class="line line_hor"><span></span></div>
+							<dl>
+								<dt><p><span>대지위치</span></p></dt>
+								<dd>
+									<div class="t"><p><span>파주메디컬클러스터 도시개발구역 A2BL</span></p></div>
+									<div class="t small"><p><span>(경기도 파주시 서패동 432번지 일원)</span></p></div>
+								</dd>
+							</dl>
+						</li>
+						<li>
+							<div class="line line_hor"><span></span></div>
+							<div class="line line_ver"><span></span></div>
+							<dl>
+								<dt><p><span>건축규모</span></p></dt>
+								<dd>
+									<div class="t"><p><span>지하 <strong>2</strong>층~지상 <strong>29</strong>층, 25개동</span></p></div>
+								</dd>
+							</dl>
+						</li>
+						<li>
+							<div class="line line_hor"><span></span></div>
+							<div class="line line_ver"><span></span></div>
+							<dl>
+								<dt><p><span>세대수</span></p></dt>
+								<dd>
+									<div class="t"><p><span>총 <strong>3,250</strong>세대</span></p></div>
+								</dd>
+							</dl>
+						</li>
+						<li>
+							<div class="line line_hor"><span></span></div>
+							<div class="line line_ver"><span></span></div>
+							<dl>
+								<dt><p><span>전용면적</span></p></dt>
+								<dd>
+									<div class="t">
+										<p><span><strong>63</strong>㎡·<strong>74</strong>㎡·<strong>84</strong>㎡<strong>A</strong>·<strong>84</strong>㎡<strong>B</strong>·<strong>84</strong>㎡<strong>C</strong>·<strong>99</strong>㎡·<strong>113</strong>㎡</span></p>
+									</div>
+									<div class="t">
+										<p><span><strong>152-P</strong>㎡·<strong>171-P</strong>㎡·<strong>192-P</strong>㎡·<strong>197-P</strong>㎡</span></p>
+									</div>
+								</dd>
+							</dl>
+						</li>
+						<li class="pc">
+							<div class="line line_hor"><span></span></div>
+							<div class="line line_ver"><span></span></div>
+							<dl>
+								<dt><p><span>위탁사/시공사/수탁사</span></p></dt>
+								<dd>
+									<div class="t"><p><span>파주메디컬클러스터㈜</span></p></div>
+									<div class="t"><p><span>IPARK현대산업개발</span></p></div>
+									<div class="t"><p><span>㈜하나자산신탁</span></p></div>
+								</dd>
+							</dl>
+						</li>
+						<li class="m">
+							<dl>
+								<dd>
+									<div class="t"><em>위탁사&nbsp;&nbsp;</em><p><span>파주메디컬클러스터㈜</span></p></div>
+									<div class="t"><em>시공사&nbsp;&nbsp;</em><p><span>IPARK현대산업개발</span></p></div>
+									<div class="t"><em>수탁사&nbsp;&nbsp;</em><p><span>㈜하나자산신탁</span></p></div>
+								</dd>
+							</dl>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+
+		<!-- SEC3: LOCATION -->
+		<div class="section fp-section" id="sec3">
+			<div class="location">
+				<div class="map_box">
+					<div class="map">
+						<div class="blur"><span></span></div>
+						<div class="img">
+							<div class="bg"></div>
+							<div class="name">
+								<span class="n1"><img src="images/location-txt1.svg" alt=""></span>
+								<span class="n2"><img src="images/location-txt2.svg" alt=""></span>
+							</div>
+							<div class="shadow">
+								<div class="zoom">
+									<span></span>
+									<div class="t">
+										<em class="t1"><img src="images/location-txt3.svg" alt=""></em>
+										<em class="t2"><img src="images/location-txt4.svg" alt=""></em>
+									</div>
+								</div>
+							</div>
+						</div>
+						<div class="ori"><span>※&nbsp;</span><p>상기 지역위치도는 소비자의 이해를 돕기 위한 것으로 실제와 다를 수 있으며 개발계획 등은 <br>관련기관의 사업추진 과정 중 변경, 지연, 취소될 수 있으며, 이는 시행사 및 시공사와는 무관합니다.</p></div>
+					</div>
+				</div>
+				<div class="tit">
+					<div class="t1">
+						<p><span>LOCATION</span></p>
+					</div>
+					<dl>
+						<dt><p>숲의 도시에서 펼쳐지는</p></dt>
+						<dd><p>압도적인 포레스트 라이프</p></dd>
+					</dl>
+					<div class="logo"><img src="images/logo-co2.svg" alt="운정 아이파크 포레스트 로고"></div>
+				</div>
+			</div>
+		</div>
+
+		<!-- SEC4: LOCATION PREVIEW -->
+		<div class="section fp-section" id="sec4">
+			<div class="loc_pre">
+				<div class="sd loc-pre-swiper">
+					<div class="swiper-wrapper">
+						<div class="swiper-slide sd1">
+							<div class="box">
+								<div class="txt">
+									<div class="t1 m"><p><span>LOCATION</span></p></div>
+									<strong><span>THE NATURE IN<br>IPARK FOREST</span></strong>
+									<dl>
+										<dt><p><span>일상을 가득 채우는 자연환경</span></p></dt>
+										<dd>
+											<p><span>단지 밖 4.8만㎡ 공원·녹지와 단지 안 6.4만㎡ 조경을 더한</span></p>
+											<p><span>총 11만㎡의 숲은 물론, 눈앞에 펼쳐진 한강(일부세대)과</span></p>
+											<p><span>심학산으로 모든 일상이 자연 속에서 특별해집니다.</span></p>
+										</dd>
+									</dl>
+								</div>
+								<div class="img">
+									<div class="bg"><span></span></div>
+								</div>
+							</div>
+						</div>
+						<div class="swiper-slide sd2">
+							<div class="box">
+								<div class="txt">
+									<div class="t1 m"><p><span>LOCATION</span></p></div>
+									<strong><span>THE TRAFFIC IN<br>IPARK FOREST</span></strong>
+									<dl>
+										<dt><p><span>서울을 쾌속으로 잇는 교통망</span></p></dt>
+										<dd>
+											<p><span>서울을 잇는 GTX-A, 운정중앙역, 자유로,</span></p>
+											<p><span>제2순환고속도로 등 쾌속교통망이 이동의 속도를 높여</span></p>
+											<p><span>생활권을 폭넓게 만들어줍니다.</span></p>
+										</dd>
+									</dl>
+								</div>
+								<div class="img">
+									<div class="bg"><span></span></div>
+								</div>
+							</div>
+						</div>
+						<div class="swiper-slide sd3">
+							<div class="box">
+								<div class="txt">
+									<div class="t1 m"><p><span>LOCATION</span></p></div>
+									<strong><span>THE INFRA IN<br>IPARK FOREST</span></strong>
+									<dl>
+										<dt><p><span>문화와 교육이 우수한 인프라</span></p></dt>
+										<dd>
+											<p><span>헤이리마을, 스타필드빌리지(예정), 롯데프리미엄 아울렛 등의</span></p>
+											<p><span>도심 인프라부터 단지 앞 초교·숲노을초교(예정), 중·고교,</span></p>
+											<p><span>학원가, 단지 내 교육시설까지 인접합니다.</span></p>
+										</dd>
+									</dl>
+								</div>
+								<div class="img">
+									<div class="bg"><span></span></div>
+								</div>
+							</div>
+						</div>
+						<div class="swiper-slide sd4">
+							<div class="box">
+								<div class="txt">
+									<div class="t1 m"><p><span>LOCATION</span></p></div>
+									<strong><span>THE VISION IN<br>IPARK FOREST</span></strong>
+									<dl>
+										<dt><p><span>파주의 내일을 대표하는 비전</span></p></dt>
+										<dd>
+											<p><span>숲이 선사하는 여유로운 일상이 더 완벽해지도록,</span></p>
+											<p><span>파주 메디컬 클러스터, 종합병원·의료·바이오 복합단지(예정)의</span></p>
+											<p><span>비전이 운정의 미래와 함께 찾아옵니다.</span></p>
+										</dd>
+									</dl>
+								</div>
+								<div class="img">
+									<div class="bg"><span></span></div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- SEC5: PREMIUM -->
+		<div class="section fp-section" id="sec5">
+			<div class="premium">
+				<div class="co"></div>
+				<div class="area">
+					<div class="tit">
+						<p><span>PREMIUM</span></p>
+					</div>
+					<div class="img_sd premium-img-swiper">
+						<div class="swiper-wrapper">
+							<div class="swiper-slide sd7">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line7.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#eadffd" d="M507.58,278.59c-8.91-57.83-41.14-106.82-78.34-144.68C367.78,71.33,289.83,33,206.19,23.27c-68.35-8-134.52,33.66-167.11,106.83a220.66,220.66,0,0,0-19,79.87C15.91,306.25,77.48,400.4,155.86,417.54,199.3,427,244.08,415.23,288,420c55.66,6.06,114.3,37.91,164.7,8.67C496.57,403.26,516.5,336.42,507.58,278.59Z"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img7.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon7.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+							<div class="swiper-slide sd1">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line1.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#a2f5f9" d="M514,242.67c-12.73-66.1-36.45-95.8-98.67-124.67S289.76,2.73,221.33,15.33C169.43,24.9,104.75,94.76,80.67,140.67S8.53,211.09,8,262.67c-.6,58,83.08,96.39,135.33,124,49.07,25.93,83.91,84.5,138.67,74,60.17-11.54,88.73-44.16,140.67-76C481,348.9,526.73,308.76,514,242.67Z"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img1.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon1.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+							<div class="swiper-slide sd3">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line3.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#ecf8fe" d="M427.88,62.56C347.48,41,309.05,76.42,228,58.61c-37.84-8.32-96.83-44.12-132.2-26.43-26.29,13.15-42,44.39-53.57,74.8A627.33,627.33,0,0,0,5.12,263.9C.49,308.19,1.74,357.42,26.6,391.45c20.22,27.66,52.18,39.62,83.06,45.27,133,24.33,271.82-26.53,361.12-143.43C502,252.43,509.35,84.35,427.88,62.56"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img3.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon3.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+							<div class="swiper-slide sd4">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line4.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#ffffb3" d="M469.42,95.4c49.72,54.41,24.5,155-17.74,216.51s-109.37,97.92-178,114.63c-42.22,10.28-86.71,13.81-128.5,1.58s-80.63-41.84-99.1-84.65C26.75,298.64,32,244,53.59,200.39s57.86-76.85,97.9-100,84-37.06,127.87-49.28C319.1,40,407.52,27.66,469.42,95.4"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img4.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon4.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+							<div class="swiper-slide sd5">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line5.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#ffe9f8" d="M166.62,442C94.77,442,33.14,389.28,21.43,317.26c-6.28-38.62-6.19-78,2.21-116.21C39.81,127.66,89.65,60.22,159,33.94,213,13.48,276.21,8,329.45,30.82c54.69,23.42,118.53,34.37,153.61,83,36.83,51.09,36.86,123.88,8.4,180.22s-81.73,96.95-140,119.44S230,441.86,167.65,442h-1"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img5.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon5.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+							<div class="swiper-slide sd6">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line6.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#f3fbd4" d="M182.08,25.08S108.33,17.33,51,102.67,18.67,294.33,76,357.33s155,109,291.33,77.67,146.33-113,133-164.33c0,0-2.33-49.67-107.67-136.67C392.67,134,287.5,26.5,182.08,25.08Z"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img6.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon6.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+							<div class="swiper-slide sd2">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line2.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#eadffd" d="M509.5,254c-8.91-57.83-29-126.8-66.17-164.67-61.46-62.57-134.36-36.9-218-46.67C157,34.68,71.67,56.93,39.08,130.1a220.66,220.66,0,0,0-19,79.87c-4.21,96.28,9.5,209.57,87.88,226.7,43.44,9.5,142.7-3,186.67,1.82C350.33,444.55,399.6,429.24,450,400,493.82,374.58,518.41,311.83,509.5,254Z"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img2.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon2.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+							<div class="swiper-slide sd8">
+								<div class="sd_box">
+									<div class="box">
+										<div class="line"><img src="images/premium-line8.png" alt=""></div>
+										<div class="bg">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 531 495">
+												<path fill="#e1e9f4" d="M501.33,240.48C498.12,193.22,503,137.9,466,108c-38.41-31-58.55-53.64-104-73.18S247.07,51,208,66.67C132.45,97.05,73.92,117.2,52.67,195.33c-11,40.56-45.28,106.35-23.38,142.3,19.28,31.66,29.17,88.93,62.71,105C155.3,473,227.65,434.89,295.33,416c47.34-13.21,137.06,26.36,172-8C503,372.89,504.72,290.27,501.33,240.48Z"></path>
+											</svg>
+										</div>
+										<div class="img"><img src="images/premium-img8.png" alt=""></div>
+										<div class="icon"><img src="images/premium-icon8.png" alt=""></div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+					<div class="txt_sd premium-txt-swiper">
+						<button class="arr prev"><img src="images/premium-arr.svg" alt=""></button>
+						<button class="arr next"><img src="images/premium-arr.svg" alt=""></button>
+						<div class="swiper-wrapper">
+							<div class="swiper-slide sd7">
+								<dl>
+									<dt><p><span>숲의 여유로 채워진 포레스트 라이프</span></p></dt>
+									<dd>
+										<p><span>단지 내 조경 6.8만㎡과 단지 밖 공원 4.6만㎡를 더한</span></p>
+										<p><span>총 11만㎡의 그리너리 힐링 라이프</span></p>
+									</dd>
+								</dl>
+							</div>
+							<div class="swiper-slide sd1">
+								<dl>
+									<dt><p><span>스케일이 다른 대단지 라이프</span></p></dt>
+									<dd>
+										<p><span>운정 최대 규모 3,250세대 단일 브랜드</span></p>
+										<p><span>대단지에서 누리는 특별한 라이프의 시작</span></p>
+									</dd>
+								</dl>
+							</div>
+							<div class="swiper-slide sd3">
+								<dl>
+									<dt><p><span>메디컬 클러스터 비전 라이프</span></p></dt>
+									<dd>
+										<p><span>운정이 바라던 종합병원·의료·바이오</span></p>
+										<p><span>복합단지(예정)로 시작되는 새로운 내일</span></p>
+									</dd>
+								</dl>
+							</div>
+							<div class="swiper-slide sd4">
+								<dl>
+									<dt><p><span>서울을 한걸음에 쾌속 라이프</span></p></dt>
+									<dd>
+										<p><span>삼성역 20분대(예정) GTX-A 운정중앙역,</span></p>
+										<p><span>자유로, 평택파주고속도로(예정) 등 광역교통망</span></p>
+									</dd>
+								</dl>
+							</div>
+							<div class="swiper-slide sd5">
+								<dl>
+									<dt><p><span>안전한 우리 아이 에듀 라이프</span></p></dt>
+									<dd>
+										<p><span>단지 앞 초교·숲노을초교(예정), 중·고교,</span></p>
+										<p><span>학원가, 단지 내 교육시설을 갖춘 안심교육</span></p>
+									</dd>
+								</dl>
+							</div>
+							<div class="swiper-slide sd6">
+								<dl>
+									<dt><p><span>생활이 풍성해지는 중심 라이프</span></p></dt>
+									<dd>
+										<p><span>가까운 헤이리마을, 롯데프리미엄아울렛,</span></p>
+										<p><span>파주출판도시, 신도시 내 스타필드빌리지(예정), 이마트 등</span></p>
+									</dd>
+								</dl>
+							</div>
+							<div class="swiper-slide sd2">
+								<dl>
+									<dt><p><span>차별화된 품격의 커뮤니티 라이프</span></p></dt>
+									<dd>
+										<p><span>수영장, 사우나, 실내체육관 등 몸과 마음의</span></p>
+										<p><span>균형을 설계하는 고품격 커뮤니티</span></p>
+									</dd>
+								</dl>
+							</div>
+							<div class="swiper-slide sd8">
+								<dl>
+									<dt><p><span>특별한 컨시어지 케어 라이프</span></p></dt>
+									<dd>
+										<p><span>입주민을 위한 차별화된 주거 서비스(컨시어지,</span></p>
+										<p><span>비대면 진료 등) 제공(예정)으로 높아지는 주거만족</span></p>
+									</dd>
+								</dl>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- SEC6: CONTACT -->
+		<div class="section fp-section" id="sec6">
+			<div class="contact">
+				<div class="area">
+					<div class="txt">
+						<div class="t1"><p><span>CONTACT</span></p></div>
+						<div class="t2">
+							<dl>
+								<dt><span>숲의 도시에서 누리는</span></dt>
+								<dd><span>랜드마크 라이프</span></dd>
+							</dl>
+						</div>
+						<div class="t3">
+							<dl>
+								<dt><span>총 3,250세대</span></dt>
+								<dd>
+									<p><span><em><strong>63</strong>㎡·<strong>74</strong>㎡·<strong>84</strong>㎡<strong>A</strong>·<strong>84</strong>㎡<strong>B</strong>·<strong>84</strong>㎡<strong>C</strong>·<strong>99</strong>㎡·<strong>113</strong>㎡</em></span></p>
+									<p><span><em><strong>152-P</strong>㎡·<strong>171-P</strong>㎡·<strong>192-P</strong>㎡·<strong>197-P</strong>㎡</em></span></p>
+								</dd>
+							</dl>
+						</div>
+						<div class="t4">
+							<dl>
+								<dt><span>대표번호</span></dt>
+								<dd><span>0502-6681-4755</span></dd>
+							</dl>
+						</div>
+					</div>
+					<div class="img">
+						<ul>
+							<li>
+								<div class="map"><img src="images/contact-map1.jpg" alt="운정 아이파크 포레스트 운정역 아이파크 위치 지도"></div>
+								<div class="t">
+									<p>
+										<strong>현장</strong>
+										<span>파주메디컬클러스터 도시개발구역 A2BL<br>(경기도 파주시 서패동 432번지 일원)</span>
+									</p>
+									<div class="link">
+										<a href="https://naver.me/GbAy64W1" target="_blank"><img src="images/contact-icon1.png" alt=""></a>
+										<a href="https://kko.kakao.com/uqH-Ot_JV9" target="_blank"><img src="images/contact-icon2.png" alt=""></a>
+										<a href="https://tmap.life/ae61c2d5" target="_blank"><img src="images/contact-icon3.png" alt=""></a>
+									</div>
+								</div>
+							</li>
+							<li>
+								<div class="map"><img src="images/contact-map2.jpg" alt="운정 아이파크 포레스트 운정역 아이파크 모델하우스 오시는 길"></div>
+								<div class="t">
+									<p>
+										<strong>견본주택</strong>
+										<span>경기도 파주시 와동동 1390번지</span>
+									</p>
+									<div class="link">
+										<a href="https://naver.me/5IifP6FK" target="_blank"><img src="images/contact-icon1.png" alt=""></a>
+										<a href="https://kko.kakao.com/MU183aje5j" target="_blank"><img src="images/contact-icon2.png" alt=""></a>
+										<a href="https://tmap.life/dffdec1b" target="_blank"><img src="images/contact-icon3.png" alt=""></a>
+									</div>
+								</div>
+							</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- SEC7: FOOTER -->
+		<div class="section fp-auto-height fp-section" id="sec7">
+			<footer>
+				<div class="foot_in">
+					<div class="r">
+						<button class="top"><img src="images/foot-top.png" alt="위로 이동"></button>
+						<span><img src="images/foot-logo2.png" alt="운정 아이파크 포레스트 푸터 로고"></span>
+					</div>
+					<div class="terms_link">
+						<a href="https://www.i-park.com/util/clause" target="_blank">서비스이용약관</a>
+						<em></em>
+						<a href="https://www.i-park.com/util/privacy_infographic" target="_blank">개인정보처리방침</a>
+					</div>
+					<div class="foot_info">
+						<p>위탁사 : 파주메디컬클러스터 주식회사 ┃ 사업자번호 : 770-87-01832 <span class="_pc">&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;</span><br class="_m">수탁사 : (주)하나자산신탁 ┃ 사업자번호 : 214-86-34082<br>온라인대행 : (주)리얼투데이 ┃ 사업자번호 : 214-88-75980</p>
+					</div>
+					<div class="ori">
+						<p>· 본 사이트에 사용된 CG, 이미지컷은 소비자의 이해를 돕기 위한 것으로 실제와 다를 수 있습니다.</p>
+						<p>· 본 사이트의 개발계획은 사업장의 사정에 따라 사업 진행 과정에서 추후 변경될 수 있습니다.</p>
+						<p>· 하자 등에 따른 소비자 피해보상은 「공동주택관리법」 및 「공동주택관리법 시행령」 제 36조 및 제 37조에 따라 적용됩니다.</p>
+					</div>
+					<address>IPARK현대산업개발.  04377 서울특별시 용산구 한강대로 23길 55</address>
+					<div class="copy">© IPARK HYUNDAI DEVELOPMENT COMPANY. <br class="_m">ALL RIGHT RESERVED.</div>
+				</div>
+			</footer>
+		</div>
+
+	</div><!-- /fullpage -->
+</div><!-- /wrap -->
+
+<!-- 팝업 배너 -->
+<div class="popup-wrap" id="popupWrap">
+	<div class="popup-imgs">
+		<a href="contents/customer.html"><img src="images/popup1.jpg" alt="운정 아이파크 포레스트 관심고객등록"></a>
+		<a href="contents/customer.html"><img src="images/popup2.jpg" alt="운정 아이파크 포레스트 관심고객등록"></a>
+	</div>
+	<div class="pop_btn">
+		<button id="popupToggle" aria-label="팝업 열기/닫기"></button>
+	</div>
+</div>
+
+<script>
+$(function() {
+	// 팝업: 1초 후 왼쪽에서 슬라이드인, 버튼으로 토글
+	setTimeout(function() { $('#popupWrap').addClass('show'); }, 1000);
+	$('#popupToggle').on('click', function() { $('#popupWrap').toggleClass('show'); });
+});
+</script>
+</body>
+</html>

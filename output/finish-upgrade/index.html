@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>84A 마감 비교 · 운정 아이파크 포레스트</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#151719;color:#eef1f4;font:15px/1.55 Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all}
+main{width:min(94%,1270px,calc(138vh - 220px));min-width:min(94%,680px);margin:clamp(14px,3vh,34px) auto}
+header,nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+small,footer{font-size:13px;color:#abb3bc}
+h1{font-size:clamp(21px,3vw,29px);letter-spacing:-.04em;margin:1px 0 5px}
+button{color:#c9d1dc;background:#272a2f;border:1px solid #393e44;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:#a6d6ff;background:#173550;border-color:#4aa6f8}
+button:hover{border-color:#9bbdd9}
+section{position:relative;isolation:isolate;margin:16px 0 8px;border-radius:10px;overflow:hidden;aspect-ratio:1430/875;background:#25282b;--split:45%}
+img,input{width:100%;height:100%;position:absolute;inset:0}
+#base{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+input{margin:0;cursor:ew-resize;opacity:0;z-index:2}
+section:focus-within{outline:2px solid #8ec9ff;outline-offset:3px}
+#handle{position:absolute;left:var(--split);inset-block:0;border-left:2px solid white;box-shadow:0 0 4px #0008}
+#handle::after{content:'‹ ›';white-space:nowrap;position:absolute;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:50%;color:#213247;font:bold 20px/38px sans-serif;width:38px;text-align:center;box-shadow:0 1px 6px #0004}
+.single #handle,.single #base{display:none}
+p{font-size:15px;margin:7px 0}
+a{color:#84c3ff;text-decoration:none}
+footer div{display:flex;gap:14px}
+@media(max-width:620px){button{padding:6px 11px}p{font-size:14px}}
+</style>
+<main>
+  <header>
+    <div><small>운정 아이파크 포레스트　/　216동 · 3층</small><h1>84A 확장형 마감 비교</h1></div>
+    <nav aria-label="공간 선택">
+      <button>거실</button><button>주방</button><button>욕실 1</button><button>욕실 2</button>
+    </nav>
+  </header>
+  <section>
+    <img id="sample" alt="">
+    <img id="base" alt="">
+    <div id="handle"></div>
+    <input type="range" min="0" max="100" value="45" aria-label="기본 마감이 보이는 비율">
+  </section>
+  <p aria-live="polite"></p>
+  <footer><span></span><div><a id="original">기본 마감 원본</a><a id="selected"></a></div></footer>
+  <small>3D 화면을 캡처했습니다. 마루 폭, 줄눈 방향과 설비 위치는 추정값이며 유상 품목의 계약 조건은 별도로 확인해 주세요.</small>
+</main>
+<script>
+const views=[
+  ['living-standard','living-wide','기본 강마루와 IR ESTONA BIANCO 아트월을 광폭 강마루와 MAXFINE LAVICA PEARL로 바꿨습니다.'],
+  ['standard-kitchen','custom-kitchen','주방 벽과 상판을 LAMINAM CALCE BIANCO로, 상부장을 PN54001PUK로 바꿨습니다.'],
+  [null,'bath-list','욕실 1　·　IR SPO WHITE 바닥과 EL 36LG 벽 타일, 욕조와 핸드샤워'],
+  [null,'bath-list2','욕실 2　·　IR SPO WHITE 바닥과 EL 7036 벽 타일, 레인샤워와 코너 선반']
+]
+const node=s=>document.querySelector(s)
+const buttons=[...document.querySelectorAll('button')]
+const slider=node('input')
+function move(){
+  node('section').style.setProperty('--split',slider.value+'%')
+  slider.setAttribute('aria-valuetext','기본 마감 '+slider.value+'%')
+}
+function show(index){
+  const [base,sample,note]=views[index]
+  const room=buttons[index].textContent
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
+  node('section').classList.toggle('single',!base)
+  slider.hidden=node('#original').hidden=!base
+  if(base){
+    node('#base').src=node('#original').href=base+'.png'
+    node('#base').alt=room+' 기본 마감'
+    slider.value=45
+    move()
+  }
+  node('#sample').src=node('#selected').href=sample+'.png'
+  node('#sample').alt=room+(base?' 선택 마감':' 기본시공')
+  node('#selected').textContent=base?'선택 마감 원본':room+' 원본'
+  node('p').textContent=note
+  node('footer span').textContent=base?'경계선을 끌어 왼쪽 기본 마감과 오른쪽 선택 마감을 비교하세요.':'기본시공 마감'
+}
+buttons.forEach((button,i)=>button.onclick=()=>show(i))
+slider.oninput=move
+show(0)
+</script>
+</html>

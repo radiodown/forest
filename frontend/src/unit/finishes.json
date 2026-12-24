@@ -1,0 +1,274 @@
+{
+  "columns": 4,
+  "rows": 17,
+  "cells": {
+    "KWH203EMT": {
+      "index": 0,
+      "color": "#efece8"
+    },
+    "IR BOLD WHITE": {
+      "index": 1,
+      "color": "#eee7de"
+    },
+    "ST-012": {
+      "index": 2,
+      "color": "#f1ede4"
+    },
+    "IR PALCO WHITE": {
+      "index": 3,
+      "color": "#d8d7d5"
+    },
+    "R82187-2": {
+      "index": 4,
+      "color": "#edebe7"
+    },
+    "BC6322-2": {
+      "index": 5,
+      "color": "#ede8e1"
+    },
+    "88263-6": {
+      "index": 6,
+      "color": "#c6bfb8"
+    },
+    "4250-1": {
+      "index": 7,
+      "color": "#e0ddd3"
+    },
+    "10362-3": {
+      "index": 8,
+      "color": "#e0dfd2"
+    },
+    "강마루 63": {
+      "index": 9,
+      "color": "#dedfd4"
+    },
+    "YQ2906-G3": {
+      "index": 10,
+      "color": "#e9e4de"
+    },
+    "YA541": {
+      "index": 11,
+      "color": "#fbf8f1"
+    },
+    "HB0180": {
+      "index": 12,
+      "color": "#aeaaa9"
+    },
+    "강마루 74": {
+      "index": 13,
+      "color": "#dedfd4"
+    },
+    "KAEL8-SR": {
+      "index": 14,
+      "color": "#f0ebe8"
+    },
+    "IR VILLY WHITE": {
+      "index": 15,
+      "color": "#dfdfdf"
+    },
+    "지정 천연석": {
+      "index": 16,
+      "color": "#e0d7c6"
+    },
+    "IR ESTONA BIANCO": {
+      "index": 17,
+      "color": "#f2edea"
+    },
+    "LV562": {
+      "index": 18,
+      "color": "#bbb1a3"
+    },
+    "IR SAND IVORY": {
+      "index": 19,
+      "color": "#e3dcd6"
+    },
+    "IR SPO WHITE": {
+      "index": 20,
+      "color": "#bcbfc3"
+    },
+    "EL 36LG": {
+      "index": 21,
+      "color": "#efede6"
+    },
+    "EL 7036": {
+      "index": 22,
+      "color": "#e7e7e7"
+    },
+    "NDD8454": {
+      "index": 23,
+      "color": "#aeafa8"
+    },
+    "360-2": {
+      "index": 24,
+      "color": "#f2edde"
+    },
+    "88244-6": {
+      "index": 25,
+      "color": "#aba9a2"
+    },
+    "C5200-1": {
+      "index": 26,
+      "color": "#edecea"
+    },
+    "10348-7": {
+      "index": 27,
+      "color": "#d6d4c9"
+    },
+    "강마루 84": {
+      "index": 28,
+      "color": "#dedfd4"
+    },
+    "P1MK5T": {
+      "index": 29,
+      "color": "#dddfd3"
+    },
+    "NCAC1-SR": {
+      "index": 30,
+      "color": "#e9e2dc"
+    },
+    "KAEA2-SR": {
+      "index": 31,
+      "color": "#c8c2b7"
+    },
+    "IR CROBA WHITE": {
+      "index": 32,
+      "color": "#f2e9e0"
+    },
+    "IR FAMIA WH": {
+      "index": 33,
+      "color": "#edecea"
+    },
+    "IR BAMBOO IV": {
+      "index": 34,
+      "color": "#eae5dd"
+    },
+    "4240-3": {
+      "index": 35,
+      "color": "#e5e5dc"
+    },
+    "7085-18": {
+      "index": 36,
+      "color": "#bfb6ad"
+    },
+    "10450-5": {
+      "index": 37,
+      "color": "#c4c2b6"
+    },
+    "BC6327-2": {
+      "index": 38,
+      "color": "#e2dcd0"
+    },
+    "강마루 99": {
+      "index": 39,
+      "color": "#c3b9ac"
+    },
+    "YQ4801-L8": {
+      "index": 40,
+      "color": "#d2d4c6"
+    },
+    "멜라민 상부장": {
+      "index": 41,
+      "color": "#a27f66"
+    },
+    "멜라민 하부장": {
+      "index": 42,
+      "color": "#c5b9ab"
+    },
+    "A9YA3T": {
+      "index": 43,
+      "color": "#a99d8c"
+    },
+    "2470SCL": {
+      "index": 44,
+      "color": "#dadada"
+    },
+    "지정 프로스트 유리": {
+      "index": 45,
+      "color": "#f0f0f0"
+    },
+    "BIANCO LASA": {
+      "index": 46,
+      "color": "#f7f7f4"
+    },
+    "LV563": {
+      "index": 47,
+      "color": "#d4d0c3"
+    },
+    "광폭 강마루 63": {
+      "index": 48,
+      "color": "#b5afa5"
+    },
+    "A35-328": {
+      "index": 49,
+      "color": "#cfcec9"
+    },
+    "PN54001PUK": {
+      "index": 50,
+      "color": "#3f352d"
+    },
+    "MAXFINE LAVICA PEARL": {
+      "index": 51,
+      "color": "#f0eede"
+    },
+    "LAMINAM CALCE BIANCO": {
+      "index": 52,
+      "color": "#ededeb"
+    },
+    "광폭 강마루 84": {
+      "index": 53,
+      "color": "#b4afa5"
+    },
+    "YQ1807-J3": {
+      "index": 54,
+      "color": "#2f2b21"
+    },
+    "SM1-TNG405": {
+      "index": 55,
+      "color": "#938e8b"
+    },
+    "지정 브론즈 유리": {
+      "index": 56,
+      "color": "#a0988a"
+    },
+    "PN2003PUK": {
+      "index": 57,
+      "color": "#554435"
+    },
+    "UNIQUE TRAVERTINE MINIMAL WHITE": {
+      "index": 58,
+      "color": "#edeade"
+    },
+    "ALASKA WHITE": {
+      "index": 59,
+      "color": "#bbae9d"
+    },
+    "광폭 강마루 99": {
+      "index": 60,
+      "color": "#a7a096"
+    },
+    "CLEAR REFLECTIVE GLASS": {
+      "index": 61,
+      "color": "#f6f5f6"
+    },
+    "SLATE ALASKA": {
+      "index": 62,
+      "color": "#e8e5e0"
+    },
+    "IHN-1300D": {
+      "index": 63,
+      "color": "#4d4742"
+    },
+    "IEM-501D": {
+      "index": 64,
+      "color": "#141415"
+    },
+    "ISS-501": {
+      "index": 65,
+      "color": "#1c2228"
+    },
+    "muPAD 10H": {
+      "index": 66,
+      "color": "#8c8d90"
+    }
+  }
+}
