@@ -109,7 +109,7 @@ function FloorSummary({ floor, detail, visible }) {
 export default function SiteViewer({ complex, building, site, onSite, onSelect, onLine, cad, error, retry, layers, active }) {
   const {floor, detail, place} = site
   const {visible, setVisible} = layers
-  const [open, setOpen] = useState(null)
+  const [open, setOpen] = useState(false)
   const level = floors[floor]
   const analysis = useSiteAnalysis(building,site,cad,onSite)
   const point = useMemo(()=>place
@@ -141,7 +141,7 @@ export default function SiteViewer({ complex, building, site, onSite, onSelect, 
   const total = ground ? complex.buildings.length+'개 동 · '+homes.toLocaleString('ko-KR')+'세대'
     : '공동주택 주차 '+parkingCount(floor).toLocaleString('ko-KR')+'대'
   return <div className="site-viewer" onPointerDown={e=>{
-    if (open && !e.target.closest('.plan-layers') && !e.currentTarget.querySelector('.plan-layers[data-docked=true]')) setOpen(false)
+    if (open && !e.target.closest('.plan-layers')) setOpen(false)
   }}>
     <div className="site-tools">
       <div className="site-levels" role="group" aria-label="도면 층 선택">

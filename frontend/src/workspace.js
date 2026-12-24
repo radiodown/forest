@@ -2,7 +2,9 @@
 export const overview = { id: 'overview', name: '단지 2D', pinned: true, hash: '#site' }
 export const site3D = { id: 'site-3d', name: '단지 3D', pinned: true, hash: '#site-3d' }
 export const siteTabs = [overview, site3D]
+export const myHomeTab = { id: 'my-home', name: '내집', kind: 'home', hash: '#my-home' }
 export const settingsTab = { id: 'settings', name: '화면 설정', kind: 'settings' }
+const isPanel = tab => tab.kind === 'settings' || tab.kind === 'home'
 
 export function unitTab(type) {
   return { id: 'unit-' + type.id, kind: 'unit', typeId: type.id, name: type.name }
@@ -25,19 +27,19 @@ export function initialWorkspace(complex, saved) {
   const reference = complex.buildings.find(item => item.id === '216' && item.typeIds?.includes('84B'))
   const building = reference ?? complex.buildings[0]
   if (Array.isArray(saved?.tabIds) && saved.tabIds.includes(overview.id)) {
-    const available = [settingsTab, ...(complex.unitTypes ?? []).flatMap(type => [unitTab(type), planTab(type)])]
+    const available = [settingsTab, myHomeTab, ...(complex.unitTypes ?? []).flatMap(type => [unitTab(type), planTab(type)])]
     const byId = new Map(available.map(tab => [tab.id, tab]))
     const tabs = [...siteTabs]
     for (const id of new Set(saved.tabIds)) {
       if (byId.has(id)) tabs.push(byId.get(id))
     }
     const active = tabs.find(tab => tab.id === saved.activeId) ?? overview
-    const previous = tabs.find(tab => tab.id === saved.returnTabId && tab !== settingsTab)
+    const previous = tabs.find(tab => tab.id === saved.returnTabId && !isPanel(tab))
     return {
       building: complex.buildings.find(item => item.id === saved.buildingId) ?? building,
       tabs,
       active,
-      returnTab: active === settingsTab ? previous ?? overview : null,
+      returnTab: isPanel(active) ? previous ?? overview : null,
     }
   }
   const type = reference && complex.unitTypes.find(item => item.id === '84B')
@@ -68,7 +70,7 @@ export function remainingTabs(tabs, id, scope = 'single') {
 export function workspaceReducer(state, action) {
   switch (action.type) {
     case 'building':
-      return { ...state, building: action.building, active: overview, returnTab: null }
+      return { ...state, building: action.building, active: action.keep3D ? site3D : overview, returnTab: null }
     case 'open': {
       const { tab } = action
       const exists = state.tabs.some(item => item.id === tab.id)
@@ -76,7 +78,7 @@ export function workspaceReducer(state, action) {
         ...state,
         tabs: exists ? state.tabs : [...state.tabs, tab],
         active: tab,
-        returnTab: tab.kind === 'settings' ? state.returnTab ?? state.active : null,
+        returnTab: isPanel(tab) ? state.returnTab ?? state.active : null,
       }
     }
     case 'close': {
@@ -88,12 +90,12 @@ export function workspaceReducer(state, action) {
         return { ...state, tabs, returnTab }
       }
       const index = state.tabs.findIndex(tab => tab.id === action.id)
-      // Closing the last document should return to the usable plan, not the 3D placeholder.
+      // Closing the last document returns to the site plan.
       const previous = tabs[index - 1]
       const active = action.scope === 'all' ? overview
         : tabs.find(tab => tab.id === action.id) ?? state.returnTab ?? tabs[index]
           ?? (previous?.pinned ? overview : previous)
-      return { ...state, tabs, active, returnTab: active.kind === 'settings' ? overview : null }
+      return { ...state, tabs, active, returnTab: isPanel(active) ? overview : null }
     }
     default:
       return state

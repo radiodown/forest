@@ -43,7 +43,7 @@ export function AreaSummary({ basis, floorAreas, showInfo, layers, setLayers }) 
       {percent != null && <b>{signedPercent(percent)}</b>}
     </button>
     <button className="area-floors" aria-pressed={layers.service} onClick={() => toggle('service')}
-      aria-label="서비스 면적 구역 표시" title="벽 안쪽 추정 면적 · 파란색 편입분은 총 면적에도 포함됩니다.">
+      aria-label="서비스 면적 구역 표시" title="확장으로 바닥이 된 벽·창틀 자리도 파란색 실내 편입분에 포함합니다. 초록색은 미확장 바닥입니다.">
       <span>총 면적 <strong>약 {floorAreas.indoor.toFixed(2)} ㎡</strong></span>
       <span>서비스 면적 <strong>약 {floorAreas.service.toFixed(2)} ㎡</strong></span>
       <span className="area-part">실내 편입 <b>{floorAreas.added.toFixed(2)} ㎡</b></span>
@@ -95,6 +95,8 @@ export function AreaInfo({ basis, floorAreas, plan }) {
       <dt>미확장</dt><dd>{floorAreas.remaining.toFixed(2)} ㎡</dd>
       <dt>전체 바닥</dt><dd>{floorAreas.total.toFixed(2)} ㎡</dd>
     </dl>
-    <p>총 면적은 현재 벽과 창틀 안쪽에서 붙박이장 자리를 포함해 계산합니다. 서비스 면적은 확장 전 발코니 등으로 추정한 구역입니다. 파란색 편입분은 두 면적에 모두 포함됩니다. 전체 바닥은 총 면적에 초록색 미확장 구역의 면적만 더해 계산합니다.</p>
+    <p>서비스 면적은 실내 편입분(파란색)과 미확장 바닥(초록색)의 합입니다. 발코니를 확장한 곳은 기본형 외벽의 실내 쪽 면부터 계산해 철거된 벽과 창틀 자리에 생긴 바닥도 포함합니다. 현재 벽과 창틀, 설비 통로는 제외합니다.</p>
+    {plan.expanded && plan.key === '84C' && <p>84C는 기본형 주방의 일부가 확장형 다용도실과 겹칩니다. 두 경계를 함께 켜면 색이 겹쳐 보이며, 서비스 면적에는 미확장 바닥으로 한 번만 들어갑니다.</p>}
+    <p>총 면적에는 붙박이장 자리와 실내 편입분이 이미 들어 있습니다. 전체 바닥은 총 면적에 미확장 바닥만 더해 계산합니다.</p>
   </>
 }

@@ -40,8 +40,7 @@
 .site-picker + .site-picker select { width: 154px; }
 .site-legend .icon-button { width: 29px; height: 28px; }
 .site-stage { position: relative; overflow: hidden; container: viewer / size; }
-.site-stage .plan-layers[data-docked=true] ~ .site-map { width: calc(100% - 233px); }
-.site-stage .plan-layers[data-open=true] { width: 214px; max-width: calc(100% - 24px); }
+.site-stage .layer-dropdown { width: 214px; }
 .site-stage .layer-list button[aria-pressed] { width: 100%; gap: 6px; }
 .site-stage .layer-list button svg { flex-shrink: 0; }
 .site-stage .layer-section { color: var(--dim); font-weight: 650; padding-top: 10px; }
@@ -49,11 +48,11 @@
 .site-stage .site-color-icon { color: white; background: var(--mark); padding: 2px; border-radius: 4px; }
 .site-stage .site-approx { color: var(--blue); font-size: 10px; }
 .site-stage .layer-list > div + div { border-top: 1px solid var(--line); margin-top: 5px; }
-.site-stage .plan-layers { box-shadow: 0 6px 16px #11243418; }
+.site-stage .plan-layers { --layer-shadow: 0 6px 16px #11243418; }
 .site-extra-count { color: var(--blue); }
 .site-stage .layer-list button[aria-pressed] { font-weight: 600; }
 @container viewer (max-height: 310px) {
-  .site-stage .plan-layers { top: 8px; max-height: calc(100% - 16px); }
+  .site-stage .plan-layers { --layer-top: 8px; }
   .site-stage .layer-list { padding-block: 3px; }
   .site-stage .plan-layers :is(.layer-heading, .layer-reset, .layer-list button[aria-pressed]) { height: 30px; }
 }

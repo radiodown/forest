@@ -1,4 +1,6 @@
 import { fittingOption, optionOutlets } from './paidOptions.js'
+import { drawingDatum } from './drawingDatum.js'
+import { areaBasis } from './exclusiveArea.js'
 
 // Use the actual face coordinates as grid edges, not a fixed resolution raster.
 // Wall caps, shafts and glazing occupy cells. A threshold separates two floor
@@ -199,27 +201,48 @@ export function floorPath(rings) {
 
 export const tiled=name=>/욕실|발코니|현관|다용도실|실외기실/.test(name)
 
-// Project the balcony side of the basic plan's glazing axes onto the
-// expanded floor. Clip again at the current floor's finished wall faces.
-function expansionLimits({key,spec}) {
-  const rear={
-    '63':[[6660,0,9255,1580],[11300,1100,12990,2510]],
-    '74':[[6200,0,9330,1600],[12300,1100,13990,2100]],
-    '84A':[[4130,1300,6560,2500],[6560,0,9550,2090],[12240,0,14290,1500]],
-    '84C':[[9810,1610,12420,3740],[12420,2770,14290,4160]],
-    '99':[[4460,0,10680,2150],[13340,0,15590,1500]],
-    '113':[[5140,0,11755,1500],[14780,970,17900,1930],[15915,9365,17900,10740]],
+// A removed divider becomes usable floor all the way to its old inside
+// face. Project only the balcony runs of the basic outline, splitting at
+// returns. This leaves other recesses (e.g. shafts and foyers) alone.
+function expansionLimits({key,width,height}) {
+  const [outline]=areaBasis(key).rings
+  const [dx,dy]=drawingDatum(key,true)
+  // Outermost face across a run, in the same dimension frame as the
+  // orange outline. The room grid and the blue overlay use CAD coordinates.
+  function face(axis,start,end,extreme) {
+    const positions=[]
+    for (let i=0;i<outline.length;i++) {
+      const p=outline[i],q=outline[(i+1)%outline.length]
+      if (p[axis]!==q[axis]) continue
+      const a=p[1-axis],b=q[1-axis]
+      if (Math.min(a,b)<end && Math.max(a,b)>start) positions.push(p[axis])
+    }
+    return extreme(...positions)
   }
-  if (rear[key]) return [[0,spec.y.at(-1)-1500,spec.x[3],spec.y.at(-1)],...rear[key]]
-  if (key==='84B') return [[6215,0,8230,2850],[7425,2850,8230,5460],
-    [8750,7655,10550,10655],[7330,10655,8635,14000],[3835,14000,8635,15375]]
-  if (key==='152') return [[4450,0,7210,1390],[7210,0,9435,3250],[20800,0,28580,2070],
-    [3380,8805,8890,10200],[12260,8805,19340,10200],[22050,8805,26590,10200]]
-  if (key==='171') return [[4960,0,7780,1510],[7780,0,11100,1980],[20200,0,25940,1510],
-    [25940,0,31180,2160],[2950,8985,8760,10380],[13330,8985,20710,10380],[24035,8985,29200,10380]]
-  return [[6255,0,12785,1510],[26650,0,31500,2110],[31500,0,35930,1780],
-    [6255,9365,11445,10760],[14710,9365,22990,10760],[29565,9365,35855,10760],
-    ...(key==='192'?[[48260,2040,50180,3480],[44590,9265,48330,10760]]:[[49700,4280,51210,7925]])]
+  const box=(l,t,r,b)=>[l+dx,t+dy,r+dx,b+dy]
+  const top=(l,r)=>box(l,0,r,face(1,l,r,Math.min))
+  const bottom=(l,r)=>box(l,face(1,l,r,Math.max),r,height)
+  const right=(t,b,r=width)=>box(face(0,t,b,Math.max),t,r,b)
+
+  // The living room corner below the side glazing belongs to the side once.
+  if (key==='84B') return [right(0,3040),right(3040,5650),right(7655,10460),
+    right(10460,height),bottom(3835,7140)]
+  if (key==='63') return [bottom(0,9255),top(5835,6640),top(6640,9150),top(11215,width)]
+  if (key==='74') return [bottom(0,10155),top(6200,9250),top(9250,10050),top(12300,width)]
+  if (key==='84A') return [bottom(0,10455),top(4130,6470),top(6470,9555),top(9555,12325),top(12325,width)]
+  if (key==='84C') return [bottom(0,10455),right(0,3940,12360),top(12360,width)]
+  if (key==='99') return [bottom(0,11555),top(4460,10680),top(13340,width)]
+  if (key==='113') return [bottom(0,11755),bottom(15915,width),top(5140,11655),top(11655,11755),top(14780,width)]
+  if (key==='152') return [top(4450,6975),top(6975,9695),top(20800,width),
+    bottom(3380,8890),bottom(12260,19340),bottom(22050,26590)]
+  if (key==='171') return [top(4900,7670),top(7670,11100),top(20200,25940),top(25940,width),
+    bottom(2950,8760),bottom(13330,20710),bottom(24035,29200)]
+  // 192/197 keep the divider at y=2110 behind the utility space and
+  // secondary kitchen. Stop there to avoid counting the unchanged pantry.
+  const shared=[top(6255,12785),box(26650,0,31120,2110),top(31120,35930),
+    bottom(6255,11445),bottom(14710,22990),bottom(29565,35855)]
+  if (key==='192') return [...shared,top(48205,width),bottom(44590,48330)]
+  return [...shared,right(4280,4455),right(4455,7925)]
 }
 
 const isUnexpanded=name=>/발코니|다용도실|실외기실/.test(name)

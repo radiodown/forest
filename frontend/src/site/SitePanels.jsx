@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Box, Layers } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { overview, site3D } from '../workspace.js'
 import './sitePanels.css'
 
-export function SitePanels({ active, onShowPlan, children }) {
+const Site3D = lazy(()=>import('./Site3D.jsx'))
+
+export function SitePanels({ active, children, ...props }) {
   const showingPlan = active.id === overview.id
+  const saved = useRef({})
   const [visited, setVisited] = useState(showingPlan)
   useEffect(() => {
     if (showingPlan) setVisited(true)
@@ -14,10 +16,8 @@ export function SitePanels({ active, onShowPlan, children }) {
   return <>
     {(showingPlan || visited) &&
       <div className="site-plan-panel" hidden={!showingPlan}>{children}</div>}
-    {active.id === site3D.id && <div className="site-preview">
-      <Box size={44} strokeWidth={1.3} aria-hidden="true"/>
-      <h2>단지 3D 뷰는 준비 중입니다</h2>
-      <button type="button" onClick={onShowPlan}><Layers size={16}/>단지 2D로 이동</button>
-    </div>}
+    {active.id === site3D.id && <Suspense fallback={<p role="status">단지 3D를 불러오는 중…</p>}>
+      <Site3D {...props} saved={saved.current}/>
+    </Suspense>}
   </>
 }

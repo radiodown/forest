@@ -19,7 +19,7 @@ export function createViewer(host, plan, ui, options, lastView) {
   const pane = reflection(scene,renderer,plan)
   const canvas = renderer.domElement
   canvas.tabIndex=0
-  canvas.setAttribute('aria-label',plan.key+' 3D 세대 · 드래그로 회전')
+  canvas.setAttribute('aria-label',plan.key+' 3D 세대 · WASD로 이동 · 드래그로 회전')
   host.appendChild(canvas)
   const outside = new OrthographicCamera(-1,1,1,-1,50,80000)
   const indoor = new PerspectiveCamera(63,1,28,Math.max(35000,plan.width*1.2))
@@ -45,6 +45,7 @@ export function createViewer(host, plan, ui, options, lastView) {
   const world = (x,y,z) => new Vector3(flip(x),y,z)
   const eye = {x:0,z:0,y:0,yaw:0,pitch:0}
   const keys = new Set()
+  const axis = (a,b)=>Number(keys.has(a))-Number(keys.has(b))
   const stick = {x:0,z:0}
   let inside=false, focus=initialRoom, nearby=null
   let width=1, height=1, frame=0, previous=0
@@ -195,22 +196,29 @@ export function createViewer(host, plan, ui, options, lastView) {
     }
     canvas.focus({preventScroll:true})
   }
+  function moveCamera(elapsed) {
+    const dx = axis('KeyD','KeyA')+stick.x
+    const forward = axis('KeyW','KeyS')+axis('ArrowUp','ArrowDown')+stick.z
+    const turn = axis('ArrowRight','ArrowLeft')
+    if (!dx && !forward && !turn) return
+    const step=elapsed/Math.max(1,Math.hypot(dx,forward))
+    if (inside) {
+      eye.yaw+=sign*turn*elapsed*1.9
+      walk(dx*step*2050,forward*step*2050)
+    } else {
+      // OrbitControls takes drag deltas in pixels, even after rotating or zooming.
+      const pixels=step*Math.min(width,height)*.6
+      orbit.pan(-dx*pixels,forward*pixels)
+    }
+    invalidate()
+  }
   function draw(now) {
     frame=0
-    const elapsed=Math.min(.085,(now-previous)/1000)
+    const elapsed=previous ? Math.min(.085,(now-previous)/1000) : 1/60
     previous=now
+    moveCamera(elapsed)
     if (inside) {
       scene.background=daylight
-      const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
-      const dx = axis('KeyD','KeyA')+stick.x
-      const forward = axis('KeyW','KeyS')+axis('ArrowUp','ArrowDown')+stick.z
-      const turn = axis('ArrowRight','ArrowLeft')
-      if (dx||forward||turn) {
-        eye.yaw+=sign*turn*elapsed*1.9
-        const distance=elapsed*2050/Math.max(1,Math.hypot(dx,forward))
-        walk(dx*distance,forward*distance)
-        invalidate()
-      }
       indoor.position.copy(world(eye.x,eye.y,eye.z))
       indoor.rotation.set(eye.pitch,-eye.yaw*sign,0,'YXZ')
       nearby=nearbyDoor(model.doors,eye,focus)
@@ -271,23 +279,38 @@ export function createViewer(host, plan, ui, options, lastView) {
       zoom(event.deltaY<0?1.08:1/1.08)
     }
   })
-  listen(canvas,'keydown',event=>{
-    if (event.altKey||event.ctrlKey||event.metaKey) return
-    const code=event.code
+  listen(window,'keydown',event=>{
+    if (event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey) return
+    const {code,target}=event
+    const wasd=['KeyW','KeyA','KeyS','KeyD'].includes(code)
+    // The render loop handles held keys. Ignore repeats after losing focus.
+    if (wasd && event.repeat) return
+    if (target!==canvas) {
+      if (!wasd || target.isContentEditable || target.closest?.('input,textarea,select,dialog,[role="menu"]')) return
+      canvas.focus({preventScroll:true})
+    }
     if (code==='Home') reset()
     else if (code==='Equal'||code==='NumpadAdd') zoom(1.2)
     else if (code==='Minus'||code==='NumpadSubtract') zoom(1/1.2)
     else if (inside && code==='Escape') overview()
     else if (inside && code==='KeyE' && !event.repeat) useDoor()
-    else if (inside && ['KeyW','KeyS','KeyD','KeyA','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(code)) {
+    else if (wasd || (inside && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(code))) {
+      if (!keys.size && !stick.x && !stick.z) previous=0
       keys.add(code)
       invalidate()
     } else return
     event.preventDefault()
   })
-  listen(canvas,'keyup',event=>keys.delete(event.code))
+  listen(window,'keyup',event=>{
+    if (!keys.has(event.code)) return
+    // A short tap can finish before the first animation frame.
+    if (!previous) moveCamera(1/60)
+    keys.delete(event.code)
+    invalidate()
+  })
   listen(canvas,'blur',resetInput)
   listen(window,'blur',resetInput)
+  listen(document,'visibilitychange',resetInput)
   listen(canvas,'webglcontextlost',ui.failed)
   resize()
   // Retain the selected room on a change of floor, hand or expansion.

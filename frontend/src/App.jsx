@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
-  Box, Building2, ChevronRight, DraftingCompass, Keyboard, Layers, Maximize, Minimize,
+  Box, Building2, ChevronRight, DraftingCompass, House, Keyboard, Layers, Maximize, Minimize,
   MapPin, PanelLeft, Settings,
 } from 'lucide-react'
 import { Dialog, IconButton, StatusBar, TypeIcon } from './Controls.jsx'
 import { Explorer, modes } from './Explorer.jsx'
 import { migrateFavorites } from './favorites.js'
+import { contractFor, homesIn, restoreContract, sameHome, viewerSettings } from './home/contract.js'
+import { MyHome } from './home/MyHome.jsx'
 import { Search } from './Search.jsx'
 import { SettingsPanel } from './SettingsPanel.jsx'
 import { Tabs } from './Tabs.jsx'
@@ -15,7 +17,7 @@ import { floors, locate } from './site/site.js'
 import { SitePanels } from './site/SitePanels.jsx'
 import { complexUrl, useResource } from './useResource.js'
 import { hasModel, modelTypes } from './unit/types.js'
-import { initialWorkspace, overview, planTab, settingsTab, site3D, siteTabs, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
+import { initialWorkspace, myHomeTab, overview, planTab, settingsTab, site3D, siteTabs, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
 
 const UnitViewer = lazy(() => import('./unit/UnitViewer.jsx'))
 const SiteViewer = lazy(() => import('./site/SiteWorkspace.jsx'))
@@ -26,14 +28,17 @@ function readPreference(key) {
 }
 
 function writePreference(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)) }
-  catch { /* Preferences can still be used in memory. */ }
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch { return false }
 }
 
 function usePreference(key, fallback) {
   const [value, setValue] = useState(() =>
     readPreference(key) ?? (typeof fallback === 'function' ? fallback() : fallback))
-  useEffect(() => writePreference(key, value), [key, value])
+  useEffect(() => { writePreference(key, value) }, [key, value])
   return [value, setValue]
 }
 
@@ -45,6 +50,51 @@ function useFavorites(buildings) {
     has: id => saved.has(id),
     toggle: id => setIds(list => list.includes(id) ? list.filter(value => value !== id) : [...list, id]),
   }
+}
+
+function useHomeOptions(complex, building, inMyHome, viewedHome) {
+  const [saved, setSaved] = useState(() => restoreContract(complex, readPreference('forest.myHome')))
+  const [edits, setDraft] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [byType, setByType] = useState({})
+  const viewed = viewedHome ? contractFor(viewedHome, viewerSettings(viewedHome, saved, preview, byType)) : null
+  const draft = edits ?? saved ?? viewed ?? { buildingId: building.id, number: '' }
+  const currentBuilding = inMyHome ? complex.buildings.find(b => b.id === draft.buildingId) : building
+  const units = useMemo(() => inMyHome ? homesIn(currentBuilding) : [], [inMyHome, currentBuilding])
+  const home = units.find(item => item.number === draft.number)
+
+  function onSave(record) {
+    if (!writePreference('forest.myHome', record)) return false
+    setSaved(record)
+    setPreview(null)
+    setDraft(record ? null : { buildingId: draft.buildingId, number: '' })
+    return true
+  }
+
+  function previewDraft() {
+    setDraft(draft)
+    setPreview(contractFor(home, draft))
+  }
+
+  function viewerProps(address) {
+    const { typeId, buildingId, number } = address
+    const { expanded = true, selection } = viewerSettings(address, saved, preview, byType)
+    function change(values) {
+      if (sameHome(address, saved) || sameHome(address, preview)) {
+        setPreview({ buildingId, number, expanded, selection, ...values })
+      } else {
+        setByType(prev => ({ ...prev, [typeId]: { ...prev[typeId], ...values } }))
+      }
+    }
+    return {
+      home: address,
+      expansion: hasModel(typeId) ? [expanded, expanded => change({ expanded })] : undefined,
+      options: [selection, selection => change({ selection })],
+    }
+  }
+
+  const editor = { complex, home, units, draft, setDraft, saved, viewed, onSave }
+  return { editor, currentBuilding, previewDraft, viewerProps }
 }
 
 function Sidebar({ visible, onClose, children }) {
@@ -135,43 +185,38 @@ function TitleBar({ theme, visible, toggleSidebar, children }) {
   )
 }
 
-function linkedSiteTab() {
-  return siteTabs.find(tab => tab.hash === location.hash)
+function linkedTab() {
+  return [...siteTabs, myHomeTab].find(tab => tab.hash === location.hash)
 }
 
 function Workbench({ complex, theme, setTheme }) {
   const [workspace, dispatch] = useReducer(workspaceReducer, complex, data => {
     const state = initialWorkspace(data, readPreference('forest.workspace'))
-    const tab = linkedSiteTab()
+    const tab = linkedTab()
     return tab ? workspaceReducer(state, { type:'open', tab }) : state
   })
-  useEffect(() => writePreference('forest.workspace', workspaceSnapshot(workspace)), [workspace])
+  useEffect(() => { writePreference('forest.workspace', workspaceSnapshot(workspace)) }, [workspace])
   const { building, active, tabs, returnTab } = workspace
   const [site, setSite] = useState({ floor:'G', detail:false, place:null })
   useEffect(() => {
-    function openSite() {
-      const tab = linkedSiteTab()
+    function openLinkedTab() {
+      const tab = linkedTab()
       if (tab) dispatch({ type:'open', tab })
     }
-    window.addEventListener('hashchange', openSite)
-    return () => window.removeEventListener('hashchange', openSite)
+    window.addEventListener('hashchange', openLinkedTab)
+    return () => window.removeEventListener('hashchange', openLinkedTab)
   }, [])
   useEffect(() => {
-    if (linkedSiteTab() && location.hash !== active.hash) {
+    if (linkedTab() && location.hash !== active.hash) {
       history.replaceState(history.state, '', location.pathname + location.search + (active.hash ?? ''))
     }
   }, [active])
   const inSettings = active.kind === 'settings'
+  const inMyHome = active.kind === 'home'
   const showingPlan = active.kind === 'plan'
   const showingModel = active.kind === 'unit' && hasModel(active.typeId)
-  const [expansions,setExpansions] = useState({})
-  const expansionFor = id=>hasModel(id)
-    ? [expansions[id]??true,value=>setExpansions(prev=>({...prev,[id]:value}))]
-    : undefined
   const [layouts,setLayouts] = useState({})
   const furnishingFor = id=>[layouts[id],value=>setLayouts(prev=>({...prev,[id]:value}))]
-  const [paid,setPaid] = useState({})
-  const paidFor = id=>[paid[id],value=>setPaid(prev=>({...prev,[id]:value}))]
   const [homes, setHomes] = usePreference('forest.planHomes', () => Object.fromEntries(
     tabs.filter(t => t.kind === 'plan').map(t => [t.typeId, {buildingId:building.id}])))
   function selectedHome(id) {
@@ -183,8 +228,11 @@ function Workbench({ complex, theme, setTheme }) {
     setHomes(prev => ({ ...prev, [id]: { buildingId, line, floor } }))
   }
   const view = returnTab ?? active
-  const place = view.id === overview.id ? site.place : null
-  const unit = useResource(view.typeId ? complexUrl + '/unit-types/' + view.typeId : null)
+  const viewedHome = inMyHome && view.typeId && selectedHome(view.typeId)
+  const { editor, currentBuilding, previewDraft, viewerProps } = useHomeOptions(complex, building, inMyHome, viewedHome)
+  const selection = inMyHome ? { ...active, typeId: editor.home?.typeId } : view
+  const place = selection.id === overview.id ? site.place : null
+  const unit = useResource(selection.typeId ? complexUrl + '/unit-types/' + selection.typeId : null)
   const [visible, setVisible] = useState(() => !matchMedia('(max-width: 680px)').matches)
   const [buildingMode, setBuildingMode] = useState('complex')
   const mode = view.kind === 'unit' ? 'types' : view.kind === 'plan' ? 'plans' : buildingMode
@@ -196,7 +244,7 @@ function Workbench({ complex, theme, setTheme }) {
   const toggleSidebar = () => setVisible(value => !value)
   const onSelect = item => {
     setSite(current => ({ floor:current.floor, detail:false, place:null }))
-    dispatch({ type: 'building', building: item })
+    dispatch({ type: 'building', building: item, keep3D:active.id===site3D.id })
   }
   const openTab = tab => {
     dispatch({ type: 'open', tab })
@@ -204,6 +252,9 @@ function Workbench({ complex, theme, setTheme }) {
   }
   const findType = id => complex.unitTypes.find(type => type.id === id)
   const openHome = (id, buildingId, tab) => {
+    if (editor.home?.typeId === id && (!buildingId || buildingId === editor.home.buildingId)) {
+      return previewHome(tab)
+    }
     const preferred = buildingId ?? (active.typeId && homes[id] ? undefined : (home?.buildingId ?? building.id))
     chooseHome(id, resolveHome(complex, id, homes[id], preferred))
     openTab(tab(findType(id)))
@@ -211,9 +262,13 @@ function Workbench({ complex, theme, setTheme }) {
   const onOpen = (id, buildingId) => hasModel(id)
     ? openHome(id, buildingId, unitTab) : openTab(unitTab(findType(id)))
   const onPlan = (id, buildingId) => openHome(id, buildingId, planTab)
-  const onLine = ({buildingId, line, typeId, firstFloor, floor=firstFloor}) => {
+  const onLine = ({buildingId, line, typeId, firstFloor, floor=firstFloor}, tab=planTab) => {
     chooseHome(typeId, {buildingId,line,floor})
-    openTab(planTab(findType(typeId)))
+    openTab(tab(findType(typeId)))
+  }
+  function previewHome(tab) {
+    previewDraft()
+    onLine(editor.home, tab)
   }
   const onPlace = place => {
     setSite(locate(place))
@@ -221,9 +276,10 @@ function Workbench({ complex, theme, setTheme }) {
   }
 
   function switchMode(next) {
-    if (next === mode && !inSettings) return toggleSidebar()
+    if (next === mode && !returnTab) return toggleSidebar()
     setVisible(next !== 'types' || !matchMedia('(max-width: 680px)').matches)
     if (next === 'types' || next === 'plans') {
+      if (editor.home) return previewHome(next === 'types' ? unitTab : planTab)
       const type = (next === 'types' ? findType(hasModel(view.typeId)?view.typeId:modelTypes[0])
         : findType(view.typeId) ?? findType('84B')) ?? complex.unitTypes[0]
       if (type) dispatch({ type: 'open', tab: next === 'types' ? unitTab(type) : planTab(type) })
@@ -260,8 +316,10 @@ function Workbench({ complex, theme, setTheme }) {
       <div className={compact ? 'body compact' : 'body'}>
         <nav aria-label="탐색 도구">
           {Object.entries(modes).map(([id, { label, icon }]) =>
-            <IconButton key={id} label={label} icon={icon} size={23} aria-pressed={visible && id === mode}
+            <IconButton key={id} label={label} icon={icon} size={23} aria-pressed={visible && !inMyHome && id === mode}
               onClick={() => switchMode(id)} />)}
+          <IconButton label={myHomeTab.name} icon={House} size={23} aria-pressed={inMyHome}
+            onClick={() => openTab(myHomeTab)} />
           <div className="spacer" />
           <IconButton label="키보드 단축키" icon={Keyboard} size={22} onClick={() => setShowShortcuts(true)} />
           <IconButton label={settingsTab.name} icon={Settings} size={22} aria-pressed={inSettings}
@@ -269,14 +327,15 @@ function Workbench({ complex, theme, setTheme }) {
         </nav>
         <Sidebar visible={visible} onClose={toggleSidebar}>
           <Explorer key={mode === 'favorites' ? 'favorites' : 'explorer'}
-            {...{ mode, complex, building, onSelect, onOpen, onPlan, favorites, showInfo }}
+            {...{ mode, complex, onSelect, onOpen, onPlan, favorites, showInfo }}
+            building={currentBuilding}
             place={place}
-            active={view}
+            active={selection}
             unit={unit.data} />
         </Sidebar>
         <main>
           <Tabs {...{ tabs, active, dispatch }} />
-          {!inSettings && <div className="path">
+          {!inSettings && !inMyHome && <div className="path">
             <span className="complex-path"><Layers size={15} />{complex.name}<ChevronRight size={13} /></span>
             {active.typeId ? <>
               {home ? <div className="home-choice">
@@ -312,18 +371,17 @@ function Workbench({ complex, theme, setTheme }) {
             }
           </div>}
           <section id="workspace" role="tabpanel" aria-labelledby={'tab-' + active.id}>
-            <SitePanels active={active} onShowPlan={() => openTab(overview)}>
+            <SitePanels {...{active,complex,building,onSelect,onLine}}
+              onUnit={row=>onLine(row,unitTab)} onShowPlan={() => openTab(overview)}>
               <Suspense fallback={<p role="status">단지 도면을 불러오는 중…</p>}>
                 <SiteViewer {...{complex,building,site,onLine,onSelect}} onSite={setSite} active={active.id===overview.id}/>
               </Suspense>
             </SitePanels>
             {tabs.filter(tab => tab.kind === 'plan').map(tab =>
-              <PlanViewer key={tab.id} active={active.id === tab.id} home={selectedHome(tab.typeId)}
-                expansion={expansionFor(tab.typeId)} options={paidFor(tab.typeId)}
+              <PlanViewer key={tab.id} active={active.id === tab.id} {...viewerProps(selectedHome(tab.typeId))}
                 unit={unit.data?.id === tab.typeId ? unit.data : null} />)}
             {showingModel && <Suspense fallback={<p role="status">{active.typeId} 3D 뷰어를 불러오는 중…</p>}>
-              <UnitViewer key={active.typeId} home={home} expansion={expansionFor(active.typeId)}
-                options={paidFor(active.typeId)} furnishing={furnishingFor(active.typeId)}
+              <UnitViewer key={active.typeId} {...viewerProps(home)} furnishing={furnishingFor(active.typeId)}
                 onPlan={() => onPlan(active.typeId)} />
             </Suspense>}
             {active.kind === 'unit' && !showingModel && <div className="unit-alternatives">
@@ -331,16 +389,18 @@ function Workbench({ complex, theme, setTheme }) {
               {modelTypes.map(id=><button key={id} onClick={() => onOpen(id)}>{id} 3D 열기</button>)}
               <button onClick={() => onPlan(active.typeId)}>{active.name} 도면 열기</button>
             </div>}
+            {inMyHome && <MyHome {...editor} onPlan={() => previewHome(planTab)} onUnit={() => previewHome(unitTab)} />}
             {inSettings && <SettingsPanel {...{ theme, setTheme, showInfo, setShowInfo, compact, setCompact }} />}
           </section>
         </main>
       </div>
-      <StatusBar resource={unit} active={view} {...{ building, complex, home, place }}/>
+      <StatusBar resource={unit} active={inMyHome ? active : view} {...{ building, complex, home, place }}/>
       {showShortcuts &&
         <Dialog title="키보드 단축키" onClose={() => setShowShortcuts(false)}>
           <div className="option">빠른 검색<kbd>Ctrl K</kbd></div>
           <div className="option">사이드바 표시 / 숨기기<kbd>Ctrl B</kbd></div>
           <div className="option">사이드바 경계에서 너비 조절<kbd>← →</kbd></div>
+          <div className="option">세대 3D 시점 이동<kbd>W A S D</kbd></div>
           <div className="option">탭에서 이전 / 다음 탭 선택<kbd>← →</kbd></div>
           <div className="option">탭 메뉴 열기<kbd>Shift F10</kbd></div>
           <div className="option">선택한 탭 닫기<kbd>Delete</kbd></div>

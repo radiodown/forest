@@ -38,12 +38,12 @@
 .paid-section summary svg { margin-left: auto; flex: none; }
 .paid-section[open] summary svg { transform: rotate(180deg); }
 .paid-count { color: var(--blue); font-size: 11px; font-weight: 550; }
-.paid-panel label {
+.paid-fields label {
   display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 8px 6px;
   font-weight: 550; min-height: 33px; border-radius: 7px;
 }
-.paid-panel small { display: block; font-size: 12px; margin-top: 3px; color: var(--text); font-weight: 400; }
-.paid-panel .paid-preview { display: inline; margin-left: 7px; font-size: 10px; color: var(--blue); white-space: nowrap; }
+.paid-panel small, .paid-fields small { display: block; font-size: 12px; margin-top: 3px; color: var(--text); font-weight: 400; }
+.paid-fields .paid-preview { display: inline; margin-left: 7px; font-size: 10px; color: var(--blue); white-space: nowrap; }
 .paid-select { padding: 0 6px 8px; }
 .paid-select label { display: block; padding: 5px 0 0; }
 .paid-select select {
@@ -55,11 +55,11 @@
 .paid-air dl { margin: 0; padding: 5px 7px; background: var(--tool); border-radius: 5px; }
 .paid-air dl div { display: flex; gap: 12px; justify-content: space-between; padding: 2px 0; }
 .paid-air dd { margin: 0; text-align: right; }
-.paid-panel label:hover, .paid-reset:enabled:hover { background: var(--hover); }
-.paid-panel label:has(input:checked) {
+.paid-fields label:hover, .paid-reset:enabled:hover { background: var(--hover); }
+.paid-fields label:has(input:checked) {
   background: color-mix(in srgb,var(--blue) 12%,transparent); color: var(--blue);
 }
-.paid-panel input { cursor: pointer; accent-color: var(--blue); margin: 0; }
+.paid-fields input { cursor: pointer; accent-color: var(--blue); margin: 0; }
 .paid-toggle { margin-block: 3px; }
 .paid-price { margin-left: auto; flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
 .paid-toggle input {

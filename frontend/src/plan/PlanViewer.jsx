@@ -158,7 +158,7 @@ export function PlanViewer({ active, unit, home, expansion, options }) {
   const [layers, setLayers] = useState(defaultLayers)
   const [info, setInfo] = useState(false)
   const [report, setReport] = useState(false)
-  const [open, setOpen] = useState(null)
+  const [open, setOpen] = useState(false)
   const { canvasProps, scale, zoom, changeZoom, ruler, setRuler, draft, measurements, remove,
     selected, preview, deleteSelected } =
     useDrawing({ active, dimensions: layers.dimensions, plan, address })
@@ -176,6 +176,9 @@ export function PlanViewer({ active, unit, home, expansion, options }) {
   const reflection=plan.mirrored ? `translate(${plan.width} 0) scale(-1 1)` : ''
   const [cx,cy]=drawingDatum(plan.key,expanded)
   return <div className="plan-view" data-wide={!!plan.spec} data-paid={paidOpen}
+    onPointerDown={e=>{
+      if (open && !e.target.closest('.plan-layers')) setOpen(false)
+    }}
     onKeyDown={e=>{
       if (paidOpen && e.key==='Escape' && !info && !report) {
         e.stopPropagation()
@@ -193,11 +196,10 @@ export function PlanViewer({ active, unit, home, expansion, options }) {
     </div>
     {paidOpen && <PaidPanel {...{plan,change}} expand={()=>setExpanded(true)} close={closePaid}/>}
     <AreaSummary {...{basis, floorAreas, layers, setLayers}} showInfo={() => setInfo(true)} />
-    <LayerMenu open={paidOpen ? false : open} onOpenChange={next => { setPaidOpen(false); setOpen(next) }}
-      onReset={() => setLayers(defaultLayers)}>
+    <LayerMenu open={open} onOpenChange={setOpen} onReset={() => setLayers(defaultLayers)}>
       <LayerPanel {...{ layers, setLayers, plan }} showReport={() => setReport(true)} />
     </LayerMenu>
-    <div className="plan-stage" onPointerDown={() => { if (open) setOpen(null) }}>
+    <div className="plan-stage">
       <svg {...canvasProps} className="drawing" aria-label={`${address} ${home.typeId} ${expanded ? '확장형' : '비확장형 추정'} 평면도`}
         data-ruler={ruler} data-scale-basis="source">
         <g transform={origin+' '+reflection}>

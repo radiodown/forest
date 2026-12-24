@@ -36,7 +36,7 @@ export function paidOptions(typeId) {
     ]})
   }
   groups.push(key==='113' ? {id:'dress',name:'드레스룸특화',choices:dress113}
-    : {id:'dress',name:'드레스룸특화',note:key==='84B'?'드레스룸 1 선반과 출입문 변경':'파우더룸과 통합하고 선반 연장'})
+    : {id:'dress',name:'드레스룸특화',note:'파우더룸과 통합하고 선반 연장'})
   return groups
 }
 
@@ -149,10 +149,13 @@ function dressing(plan,mode) {
   removeStorage(frame,'dress','powder')
   if (key==='113') return dressing113(plan,mode)
   if (key==='84B') {
-    horizontal(frame,9190).slots=[doubleDoor(520,1410,1)]
+    frame.runs=frame.runs.filter(r=>r.vertical || r.axis!==9190)
+    const entrance=horizontal(frame,10400)
+    const [a,b]=entrance.slots[0]
+    entrance.slots=[screen(a,b,1)]
     frame.fittings.push(storage('dress',-80,6615,1980,7090),
-      storage('dress',-80,7090,415,9190),storage('dress',1510,7090,1980,8730,'left'),
-      storage('powder',-80,9190,455,10400,'right'))
+      storage('dress',-80,7090,525,10400),storage('dress',1510,7090,1980,9170,'left'))
+    replaceRooms(plan,['파우더룸','드레스룸 1'],room('드레스룸 1',1040,8480,220))
     return
   }
   const [left,back,divider,end,shortEnd]={
@@ -302,8 +305,8 @@ export function optionOutlets({key,paid,electrical},locate) {
   if (key==='99' && paid.kitchen) affected['알파룸']='주방'
   if (key==='84A' && paid.kitchen) affected['팬트리 2']='주방'
   if (key==='84C' && paid.kitchen) affected['팬트리 2']='팬트리 1'
-  if (paid.dress && key!=='84B') {
-    affected['파우더룸']='드레스룸'
+  if (paid.dress) {
+    affected['파우더룸']=key==='84B'?'드레스룸 1':'드레스룸'
     if (key==='113') {
       affected['드레스룸']=paid.dress==='split'?'드레스룸 1':'드레스룸'
       affected['침실 2']=({multi:'멀티룸',wrap:'드레스룸',split:'드레스룸 2'})[paid.dress]

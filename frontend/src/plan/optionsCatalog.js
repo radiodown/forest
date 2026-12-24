@@ -117,7 +117,8 @@ export function optionSections(typeId,selection={}) {
     choice('closet','붙박이장형',bedroom[0],'침실 3 붙박이장'),
     choice('storage','수납강화형',bedroom[1],small?'침실 2 드레스룸·스터디룸':'침실 2 드레스룸·멀티룸'),
   ],undefined,'2D·3D'))
-  const dressNote='조명형 벽판넬 시스템가구·슬라이딩 도어·조명'
+  const dressNote=typeId==='84B'?'드레스룸·파우더룸 통합 · 안방 쪽 원슬라이딩 도어'
+    :'조명형 벽판넬 시스템가구·슬라이딩 도어·조명'
   layout.push(Array.isArray(dress) ? group('dress','드레스룸특화',[
     choice('multi','멀티룸형',dress[0],'드레스룸 고급화와 멀티룸'),
     choice('wrap','수납형',dress[1],'드레스룸 통합 연장'),
@@ -207,6 +208,18 @@ export function normalizeOptions(typeId,expanded,selection) {
     }
   }
   return result
+}
+
+// Both viewers and 내집 price the same normalized selection, including layout-dependent items.
+export function optionQuote(typeId,selection={}) {
+  const sections=optionSections(typeId,selection)
+  const selected=[]
+  for (const {groups} of sections) for (const {id,title,choices} of groups) {
+    const choice=choices.find(item=>item.id===selection[id])
+    if (choice) selected.push({id,title,label:choice.label,price:choice.price})
+  }
+  const total=selected.reduce((sum,item)=>sum+(item.price??0),0)
+  return {sections,selected,total,partial:selected.some(item=>item.price==null)}
 }
 
 export function optionSource(typeId) {

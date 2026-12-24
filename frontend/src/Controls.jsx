@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Building2, CircleAlert, CircleCheck, Layers, LayoutDashboard, LoaderCircle, MapPin, Star, X } from 'lucide-react'
+import { Building2, CircleAlert, CircleCheck, House, Layers, LayoutDashboard, LoaderCircle, MapPin, Star, X } from 'lucide-react'
 import { site3D } from './workspace.js'
 
 export function IconButton({ label, icon: Icon, size = 18, ...props }) {
@@ -55,13 +55,13 @@ export function StatusBar({ resource, building, active, complex, home, place }) 
         <span className="status-complex"><Layers size={14} />{complex.name}</span>
         {active.typeId
           ? <span><LayoutDashboard size={14} />{home && home.buildingId+'동 '+home.number+'호 · '}{active.name}</span>
-          : active.id === site3D.id ? <span>{site3D.name}</span>
+          : active.kind === 'home' ? <span><House size={14} />{active.name}</span>
+          : active.id === site3D.id ? <span><Building2 size={14}/>{site3D.name} · {building.name}</span>
           : place ? <span><MapPin size={14}/>{place.name}</span>
           : <span><Building2 size={14} />{building.name}</span>}
       </>}
       <span role="status">
-        {active?.id === site3D.id ? '준비 중'
-          : loading ? <><LoaderCircle className="spin" size={14} />불러오는 중…</>
+        {loading ? <><LoaderCircle className="spin" size={14} />불러오는 중…</>
           : error ? <><CircleAlert size={14} />불러오기 실패</>
           : <><CircleCheck size={14} />데이터 로드 완료</>}
       </span>

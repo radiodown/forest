@@ -224,6 +224,12 @@ for (const {id} of complex.unitTypes.filter(t=>paidOptions(t.id).length)) {
         assert.ok(!names.has('침실 3') && names.has('침실 2 드레스룸'))
         assert.ok(names.has(id==='63'||id==='74'?'스터디룸':'멀티룸'))
       }
+      if (id==='84B' && options.dress) {
+        assert.ok(!names.has('파우더룸') && names.has('드레스룸 1') && names.has('드레스룸 2'))
+        assert.ok(!plan.frame.runs.some(r=>!r.vertical && r.axis===9190))
+        assert.ok(plan.geometry.openings.some(o=>!o.vertical && o.axis===10400 && o.kind==='screen' && o.panels===1))
+        assert.ok(plan.geometry.openings.some(o=>o.vertical && o.axis===1980 && o.kind==='door'))
+      }
       if (id==='99') assert.equal(names.has('알파룸'),!options.kitchen)
       if (id==='113') {
         assert.equal(names.has('침실 2'),!options.dress)

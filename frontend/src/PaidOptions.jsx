@@ -1,10 +1,11 @@
 import { ChevronDown, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { IconButton } from './Controls.jsx'
-import { airInstallation, normalizeOptions, optionSections, optionSource } from './plan/optionsCatalog.js'
+import { airInstallation, normalizeOptions, optionQuote, optionSource } from './plan/optionsCatalog.js'
 import './paidOptions.css'
 
 const won=new Intl.NumberFormat('ko-KR')
-const amount=value=>value===null?'가격표 미기재':value===0?'무상':won.format(value*1000)+'원'
+export const formatWon=value=>value==null?'가격표 미기재':won.format(value*1000)+'원'
+export const optionAmount=value=>value===0?'무상':formatWon(value)
 
 export function PaidButton({plan,open,onClick,buttonRef}) {
   if (!optionSource(plan.typeId)) return null
@@ -33,7 +34,7 @@ function OptionField({field,value,choose,installation}) {
   const label=<>{title}{preview && <small className="paid-preview">{preview}</small>}</>
   if (choices.length===1 && choices[0].id===true) return <label className="paid-toggle">
     <span>{label}{note && <small>{note}</small>}</span>
-    <span className="paid-price">{amount(choices[0].price)}</span>
+    <span className="paid-price">{optionAmount(choices[0].price)}</span>
     <input type="checkbox" role="switch" aria-label={title} checked={value===true}
       onChange={event=>choose(id,event.target.checked)}/>
   </label>
@@ -44,7 +45,7 @@ function OptionField({field,value,choose,installation}) {
         onChange={event=>choose(id,event.target.value)}>
         <option value="">{id==='powder'?'기본 좌식':'기본 시공'}</option>
         {choices.map(({id,label,price,disabled})=>
-          <option key={id} value={id} disabled={disabled}>{label} · {amount(price)}</option>)}
+          <option key={id} value={id} disabled={disabled}>{label} · {optionAmount(price)}</option>)}
       </select>
     </label>
     {description && <small>{description}</small>}
@@ -52,18 +53,27 @@ function OptionField({field,value,choose,installation}) {
   </div>
 }
 
+export function OptionFields({typeId,sections,selection,change}) {
+  const installation=airInstallation(typeId,selection)
+  function choose(id,value) {
+    change(normalizeOptions(typeId,true,{...selection,[id]:value}))
+  }
+  return <div className="paid-fields">
+    {sections.map(({title,groups},index)=>{
+      const count=groups.filter(({id})=>selection[id]).length
+      return <details className="paid-section" key={title} open={index===0 || undefined}>
+        <summary><span>{title}</span>{count>0 && <span className="paid-count">{count}개 선택</span>}<ChevronDown size={15}/></summary>
+        {groups.map(field=><OptionField key={field.id} {...{field,choose}} value={selection[field.id]}
+          installation={field.id==='air'?installation:null}/>)}
+      </details>
+    })}
+  </div>
+}
+
 export function PaidPanel({plan,change,close,expand}) {
   const {typeId,selection,expanded}=plan
   const source=optionSource(typeId)
-  const sections=optionSections(typeId,selection)
-  const installation=airInstallation(typeId,selection)
-  const selected=sections.flatMap(({groups})=>groups.flatMap(({id,choices})=>
-    choices.filter(choice=>choice.id===selection[id])))
-  const total=selected.reduce((sum,choice)=>sum+(choice.price??0),0)
-  const partial=selected.some(choice=>choice.price===null)
-  function choose(id,value) {
-    change(normalizeOptions(typeId,expanded,{...selection,[id]:value}))
-  }
+  const {sections,selected,total,partial}=optionQuote(typeId,selection)
   return <section id="paid-panel" className="paid-panel" aria-label="세대 옵션 설정">
     <header>
       <h2>{typeId} 세대 옵션</h2>
@@ -76,14 +86,7 @@ export function PaidPanel({plan,change,close,expand}) {
       <button type="button" onClick={expand}>확장형으로 전환</button>
     </div> : <>
       <div className="paid-list">
-        {sections.map(({title,groups},index)=>{
-          const count=groups.filter(({id})=>selection[id]).length
-          return <details className="paid-section" key={title} open={index===0 || undefined}>
-            <summary><span>{title}</span>{count>0 && <span className="paid-count">{count}개 선택</span>}<ChevronDown size={15}/></summary>
-            {groups.map(field=><OptionField key={field.id} {...{field,choose}} value={selection[field.id]}
-              installation={field.id==='air'?installation:null}/>)}
-          </details>
-        })}
+        <OptionFields {...{typeId,sections,selection,change}}/>
         <div className="paid-sources">
           <small>옵션 카달로그 PDF {source.page}쪽 · 판매가, 부가세 포함</small>
           {source.freePages.length>0 && <small>무상옵션 선택지 PDF {source.freePages.join(', ')}쪽</small>}
@@ -91,7 +94,7 @@ export function PaidPanel({plan,change,close,expand}) {
         </div>
       </div>
       <footer className="paid-total" aria-live="polite">
-        <span>{partial?'확인된 판매가 합계':'선택 옵션 합계'}</span><strong>{won.format(total*1000)}원</strong>
+        <span>{partial?'확인된 판매가 합계':'선택 옵션 합계'}</span><strong>{formatWon(total)}</strong>
         {partial && <small>현재 조합의 일부 금액은 가격표에 기재되어 있지 않습니다.</small>}
       </footer>
     </>}

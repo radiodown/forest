@@ -22,6 +22,10 @@ test('기존 단지 뷰를 2D로 복원하고 바로 옆에 3D를 한 번만 고
   const settings = reload(complex,open(model,settingsTab))
   assert.equal(close(settings,settingsTab).active,site3D)
   assert.equal(workspaceReducer(model,{type:'building', building:second}).active,overview)
+  const selected = workspaceReducer(model,{type:'building', building:second, keep3D:true})
+  assert.equal(selected.active,site3D)
+  assert.equal(selected.building,second)
+  assert.equal(selected.tabs,model.tabs)
 })
 
 test('닫기 범위와 관계없이 단지 탭 두 개는 고정되고 3D가 선택된 상태도 유지된다', () => {
