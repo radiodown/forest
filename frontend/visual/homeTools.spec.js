@@ -9,6 +9,9 @@ async function checkTools(page,viewport) {
   const zoom=page.getByRole('group',{name:'확대 및 축소'})
   const home=page.locator('.titlebar .path')
   await expect(home).toBeInViewport({ratio:1})
+  for (const name of ['동','호 라인','층']) {
+    await expect(home.getByRole('combobox',{name,exact:true})).toHaveCSS('appearance','none')
+  }
   await expect(page.getByRole('radiogroup',{name:'발코니 확장 여부'})).toHaveCount(1)
   await expect(dock).toBeInViewport({ratio:1})
   await expect(zoom).toBeInViewport({ratio:1})
@@ -36,6 +39,7 @@ test('모바일 도면의 면적, 옵션, 레이어는 도면과 하단 도구 �
   for (const viewport of phones) {
     await page.setViewportSize(viewport)
     const {a,b}=await checkTools(page,viewport)
+    await expect(button('도면 기준 및 면적')).toHaveCount(0)
     const viewBox=await drawing.getAttribute('viewBox')
     const area=page.locator('.area-summary')
     await expect(area).toBeHidden()
@@ -107,7 +111,13 @@ test('모바일 세대 3D에서 공간 선택과 옵션을 화면 하단에서 �
     await expect(page.locator('#unit-materials')).toBeInViewport({ratio:1})
     expect(await page.locator('.unit-view .view-zoom').boundingBox()).toEqual(b)
     await button('실내 탐색').tap()
-    await expect(page.getByRole('slider',{name:'시야각'})).toBeInViewport({ratio:1})
+    const slider=page.getByRole('slider',{name:'시야각'})
+    await expect(slider).toBeHidden()
+    await button('시야각').tap()
+    await expect(slider).toBeInViewport({ratio:1})
+    await slider.tap({trial:true})
+    await button('시야각').tap()
+    await expect(slider).toBeHidden()
     await expect(page.locator('.move-pad')).toBeInViewport({ratio:1})
     expect(await canvas.boundingBox()).toEqual(bounds)
     expect(await button('확대').boundingBox()).toEqual(plus)

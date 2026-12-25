@@ -6,6 +6,7 @@ test('84A 특화 유리문과 현관중문의 도면·실내 조작을 공유한
   await page.goto('/')
   await page.getByRole('button',{name:'세대 옵션',exact:true}).click()
   await page.getByRole('switch',{name:'현관중문'}).check()
+  await page.getByRole('switch',{name:'주방특화'}).check()
   await page.getByLabel('침실특화',{exact:true}).selectOption('storage')
   await page.getByRole('switch',{name:'드레스룸특화'}).check()
   await page.getByRole('button',{name:'세대 옵션 닫기'}).click()
@@ -16,12 +17,17 @@ test('84A 특화 유리문과 현관중문의 도면·실내 조작을 공유한
   await switchView.click()
   const picker=page.getByLabel('공간 선택',{exact:true})
   const toggle=page.locator('.unit-door')
-  await picker.selectOption('현관중문')
+  await expect(picker).toBeVisible()
+  const rooms=await page.locator('.unit-labels > button').evaluateAll(buttons=>
+    buttons.map(button=>button.firstChild.textContent))
+  await expect(picker.locator('option:enabled')).toHaveText(rooms)
+  await expect(page.locator('.unit-rooms > button')).toHaveText(['거실','주방','현관','침실 1','침실 2'])
+  await picker.selectOption('현관')
   await expect(toggle).toContainText('문 열기')
   await toggle.click()
   await expect(toggle).toContainText('문 닫기')
-  for (const view of ['멀티룸 유리문','침실 1 세로살 유리문']) {
-    await picker.selectOption(view)
+  for (const room of ['멀티룸','드레스룸']) {
+    await picker.selectOption(room)
     await expect(toggle).toContainText('문 닫기')
     await page.locator('.unit-canvas canvas').press('f')
     await expect(toggle).toContainText('문 열기')

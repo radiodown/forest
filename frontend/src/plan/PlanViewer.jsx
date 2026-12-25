@@ -255,7 +255,7 @@ export function PlanViewer({ active, mobile, unit, home, expansion, options, tog
         {mobile && <IconButton ref={areaButton} className="area-toggle" label="면적 요약" caption="면적"
           icon={SquareDashed} aria-expanded={areaOpen} onClick={()=>setPanel(areaOpen ? null : 'area')}/>}
         <PaidButton plan={plan} caption={mobile && '옵션'} open={paidOpen} buttonRef={paidButton} onClick={()=>setPanel(paidOpen ? null : 'paid')}/>
-        <IconButton label="도면 기준 및 면적" text="기준" caption={mobile && '기준'} icon={Info} onClick={() => setInfo(true)} />
+        {!mobile && <IconButton label="도면 기준 및 면적" text="기준" icon={Info} onClick={() => setInfo(true)} />}
       </div>
       <LayerMenu compact={mobile} open={open} onOpenChange={value=>setPanel(value ? 'layers' : null)} onReset={() => setLayers(defaultLayers)}>
         <LayerPanel {...{ layers, setLayers, plan }} showReport={() => setReport(true)} />

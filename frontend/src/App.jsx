@@ -176,7 +176,7 @@ function Sidebar({ mobile, visible, onClose, children }) {
   )
 }
 
-function TitleBar({ theme, visible, toggleSidebar, children }) {
+function TitleBar({ theme, mobile, visible, toggleSidebar, children }) {
   const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement))
   useEffect(() => {
     function sync() { setFullscreen(Boolean(document.fullscreenElement)) }
@@ -185,18 +185,18 @@ function TitleBar({ theme, visible, toggleSidebar, children }) {
   }, [])
 
   return (
-    <header className="titlebar">
+    <header className="titlebar" data-sidebar-open={visible}>
       <div className="brand">
         <img src={import.meta.env.BASE_URL + (theme === 'light' ? 'hdc.png' : 'hdc-white.png')} alt="HDC" />
       </div>
       {children}
-      <div className="actions">
+      {!mobile && <div className="actions">
         <IconButton label={visible ? '사이드바 숨기기' : '사이드바 표시'} icon={PanelLeft} text="사이드바"
           aria-expanded={visible} onClick={toggleSidebar} />
         {document.fullscreenEnabled && <IconButton label={fullscreen ? '전체 화면 종료' : '전체 화면'}
           text={fullscreen ? '화면 종료' : '전체 화면'} icon={fullscreen ? Minimize : Maximize}
           onClick={() => fullscreen ? document.exitFullscreen() : document.documentElement.requestFullscreen()} />}
-      </div>
+      </div>}
     </header>
   )
 }
@@ -383,7 +383,7 @@ function Workbench({ theme, setTheme }) {
   const tabList = <Tabs {...{ tabs, active, dispatch }} />
   return (
     <IconButtons value={iconButtons}>
-      <TitleBar theme={theme} visible={visible} toggleSidebar={toggleSidebar}>
+      <TitleBar theme={theme} mobile={mobile} visible={visible} toggleSidebar={toggleSidebar}>
         {mobile ? <>{tabList}{path}</> : <Search inputRef={searchInput} {...{ complex, onOpen, onPlan, onPlace, onSelect }}/>}
       </TitleBar>
       <div className={compact ? 'body compact' : 'body'}>

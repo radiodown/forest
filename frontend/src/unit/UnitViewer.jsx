@@ -2,7 +2,7 @@ import { windowSeat } from './types.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Armchair, Box, BrickWall, ChevronDown, DoorClosed, DoorOpen, Footprints, Hand, Info,
-  Map, MapPin, ArrowDownToLine, MoveHorizontal, Plug, SlidersHorizontal, SwatchBook, Tags,
+  Map, MapPin, ArrowDownToLine, MoveHorizontal, Plug, ScanEye, SwatchBook, Tags,
 } from 'lucide-react'
 import { ZoomControls } from '../ZoomControls.jsx'
 import { unitStep } from '../zoom.js'
@@ -11,7 +11,6 @@ import { PaidButton, PaidPanel } from '../PaidOptions.jsx'
 import { usePlan } from '../plan/usePlan.js'
 import { doorClosed, openingSides, screenLeaves } from '../plan/doors.js'
 import { openingCenter } from '../plan/wallGeometry.js'
-import { isTray } from '../plan/ceilingLayout.js'
 import { kitchenView, roomAt } from './movement.js'
 import { createViewer, minFov, maxFov } from './viewer.js'
 import { preset, fixtureGroup, shownForPlan } from './options.js'
@@ -89,7 +88,7 @@ function Help({address,plan,wall,selection,close}) {
       <ul>
         <li><MapPin/>방 이름을 누르면 방에 들어가요.</li>
         <li><Hand/>화면을 끌면 주위를 볼 수 있어요.</li>
-        <li><SlidersHorizontal/>시야각을 높이면 더 넓게 보여요. 자동을 누르면 공간에 맞춰져요.</li>
+        <li><ScanEye/>시야각을 눌러 보이는 범위를 조절하세요. 자동을 누르면 공간에 맞춰져요.</li>
         <li><Footprints/>왼쪽 아래 동그라미를 밀면 걸어요.</li>
         <li><DoorOpen/>문을 눌러 열고 닫아요.</li>
         <li><Box/>입체 평면도를 누르면 집 전체가 보여요.</li>
@@ -118,13 +117,14 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
   const [expanded,setExpanded] = expansion
   const {address,wallData,wall,plan} = usePlan(home,expanded,true,selection)
   const { rooms } = plan
-  const feature=kitchenView(plan)?.name
-  const shortcuts=['거실',windowSeat,'주방',...(feature?[feature]:[]),...primary.slice(2)]
+  const roomNames=rooms.map(r=>r.room)
+  const shortcuts=[...primary.slice(0,2),kitchenView(plan)?.name,...primary.slice(2)]
+    .filter(name=>roomNames.includes(name))
   const basic=useMemo(()=>({shown:preset('basic',plan.key)}),[plan.key])
   const [layout=basic,setLayout] = furnishing
   const [status,setStatus] = useState(()=>startRoom ? {inside:true,room:startRoom} : initial)
   const {inside,room,open,sash,socket} = status
-  const [detailViews,setDetailViews]=useState([])
+  const selectedRoom=inside && roomNames.includes(room) ? room : ''
   const [scenery,setScenery]=useState(null)
   const [cutaway,setCutaway] = useState(true)
   const [panel,setPanel] = useState(null)
@@ -150,6 +150,8 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
   const [map,setMap] = useState(true)
   const [zoomLimit,setZoomLimit] = useState(null)
   const [projection,setProjection] = useState(null)
+  const [lensOpen,setLensOpen] = useState(false)
+  const lensButton = useRef(null)
   const [info,setInfo] = useState(false)
   const infoButton=useRef(null)
   const [state,setState] = useState('loading')
@@ -169,6 +171,19 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
   }
 
   useEffect(()=>{
+    if (!lensOpen) return
+    function dismiss(event) {
+      if (!event.target.closest('.unit-lens,.unit-lens-toggle')) setLensOpen(false)
+    }
+    document.addEventListener('click',dismiss)
+    document.addEventListener('focusin',dismiss)
+    return ()=>{
+      document.removeEventListener('click',dismiss)
+      document.removeEventListener('focusin',dismiss)
+    }
+  },[lensOpen])
+
+  useEffect(()=>{
     opts.current={plan,options,home}
     viewer.current?.configure(options,plan)
   },[options,plan,home])
@@ -183,7 +198,6 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
       toggleDoor,
       zoomLimit:setZoomLimit,
       sockets:setSockets,
-      detailViews:setDetailViews,
       covered:setCovered,
       scenery:setScenery,
       projection(fov,aspect,manual) {
@@ -194,6 +208,7 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
       status(inside,room,open,socket=null,sash=false) {
         const old=lastView.current
         if (old.inside===inside && old.room===room && old.open===open && old.sash===sash && old.socket===socket) return
+        if (!inside) setLensOpen(false)
         lastView.current={inside,room,open,socket,sash}
         setStatus(lastView.current)
       },
@@ -275,8 +290,12 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
     }
   },[address,home.typeId,home.mirrored,expanded,wall,waiting,attempt])
 
-  const lens = inside && projection && <>
-      <label className="unit-fov">시야각
+  const lensToggle = inside && projection && <IconButton ref={lensButton} className="unit-lens-toggle"
+    label="시야각" caption={mobile && '시야각'} icon={ScanEye}
+    aria-expanded={lensOpen} aria-controls={lensOpen?'unit-lens':undefined} onClick={()=>setLensOpen(!lensOpen)}/>
+  const lens = inside && projection && lensOpen &&
+    <div id="unit-lens" className={mobile?'unit-bar unit-lens':'unit-lens'}>
+      <label className="unit-fov">{mobile && '시야각'}
         <input type="range" min={minFov} max={maxFov} value={projection.degrees}
           aria-label="시야각" aria-valuetext={projection.degrees+'도'}
           onChange={e=>viewer.current.setFov(e.target.valueAsNumber)}/>
@@ -284,14 +303,19 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
       </label>
       <button className="unit-auto" aria-label="시야각 자동 맞춤" aria-pressed={projection.auto}
         onClick={()=>viewer.current.setFov(null)}>자동</button>
-    </>
+    </div>
   const help = <IconButton ref={infoButton} label="집 둘러보기 도움말" text="도움말" icon={Info} onClick={()=>setInfo(true)}/>
 
   return <div className="unit-view" hidden={hidden} data-type={plan.key} data-inside={inside} data-panel={!!panel && ready}
     data-docked={ready && inspectPower}
-    data-ceiling={room.endsWith('우물천장')}
     onPointerDown={e=>{ if (more && !e.target.closest('.unit-options')) setMore(false) }}
     onKeyDownCapture={e=>{
+      if (lensOpen && e.key==='Escape') {
+        e.stopPropagation()
+        setLensOpen(false)
+        lensButton.current?.focus({preventScroll:true})
+        return
+      }
       if (more && e.key==='Escape') {
         e.stopPropagation()
         closeMore()
@@ -323,27 +347,22 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
         <div className="unit-bar unit-mode">
           <IconButton label="입체 평면도" text="평면도" icon={Box} aria-pressed={!inside} onClick={()=>viewer.current.overview()}/>
           <IconButton label="실내 탐색" text="실내" icon={Footprints} aria-pressed={inside} onClick={()=>watch(room)}/>
+          {!mobile && lensToggle}
           {!mobile && lens}
         </div>
         <div className="unit-bar unit-rooms" role="group" aria-label="실내 바로가기">
-          {shortcuts.filter(name=>name===feature || name===windowSeat || plan.rooms.some(r=>r.room===name)).map(name=>
-            <button key={name} aria-pressed={inside&&name===room} onClick={()=>watch(name)}>{name}</button>)}
+          {shortcuts.map(name=>
+            <button key={name} aria-pressed={name===selectedRoom} onClick={()=>watch(name)}>{name}</button>)}
           <label>
-            <MapPin size={15}/><span>{inside ? room : '공간 선택'}</span><ChevronDown size={15}/>
-            <select value={inside ? room : ''} aria-label="공간 선택" onChange={e=>watch(e.target.value)}>
+            <MapPin size={15}/><span>{selectedRoom || '공간 선택'}</span><ChevronDown size={15}/>
+            <select value={selectedRoom} aria-label="공간 선택" onChange={e=>watch(e.target.value)}>
               <option value="" disabled>공간 선택</option>
-              {plan.installation.ceiling.filter(isTray).map(t=><option key={t.room+' 우물천장'}>{t.room} 우물천장</option>)}
-              <option>{windowSeat}</option>
-              {plan.selection.kitchen && <option>주방 상부장</option>}
-              {feature==='주방 장식장' && <option>{feature}</option>}
-              {detailViews.map(name=><option key={name}>{name}</option>)}
-              {plan.rooms.map(({room})=><option key={room}>{room}</option>)}
+              {roomNames.map(name=><option key={name}>{name}</option>)}
             </select>
           </label>
         </div>
         {mobile && help}
       </div>
-      {mobile && lens && <div className="unit-bar unit-lens">{lens}</div>}
       <div className={mobile ? "unit-options viewer-dock" : "unit-bar unit-options"} onBlur={e=>{
         if (more && !e.currentTarget.contains(e.relatedTarget)) setMore(false)
       }}>
@@ -362,7 +381,10 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
           <IconButton ref={powerButton} label="전기·통신" caption={mobile && '전기'} text="전기" tooltip="전기·통신 · 콘센트와 분전반 위치" icon={Plug}
             aria-expanded={inspectPower} aria-controls={inspectPower?'unit-power':undefined}
             onClick={()=>{setOnly(false);setPanel(inspectPower?null:'power')}}/>
-          {inside ? <IconButton label="미니맵" caption={mobile && '미니맵'} icon={Map} aria-pressed={map} onClick={()=>setMap(!map)}/> : <>
+          {inside ? <>
+            <IconButton label="미니맵" caption={mobile && '미니맵'} icon={Map} aria-pressed={map} onClick={()=>setMap(!map)}/>
+            {mobile && lensToggle}
+          </> : <>
             <IconButton label={cutaway?'벽 세우기':'벽 낮추기'} icon={BrickWall} caption={mobile && '벽'} aria-pressed={!cutaway}
               onClick={()=>setCutaway(!cutaway)}/>
             {!inspectPower && <IconButton label="공간 이름과 면적" caption={mobile && '이름'} text="공간 이름" icon={Tags} aria-pressed={names} onClick={()=>setNames(!names)}/>}
@@ -370,6 +392,7 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
           {!mobile && help}
         </div>
       </div>
+      {mobile && lens}
       {panel==='paid' && <PaidPanel {...{plan,change}} expand={()=>setExpanded(true)} close={closePanel}/>}
       {panel==='furniture' && <FurniturePanel {...{layout,setLayout,plan}} close={closePanel}/>}
       {inspectPower && <ElectricalPanel {...{plan,sockets,locate,only,setOnly}} selected={socket} close={closePanel}/>}
