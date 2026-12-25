@@ -45,6 +45,8 @@
 .drawing text { text-rendering: geometricPrecision; }
 .drawing[tabindex="-1"]:focus { outline: none; }
 .drawing[data-ruler="true"] { cursor: crosshair; }
+.drawing[data-ruler="false"] [data-door] { cursor: pointer; }
+.drawing[data-ruler="false"] [data-door]:is(:hover,:focus-visible) { filter: drop-shadow(0 0 3px #0077ccaa); }
 .drawing [data-measurement] { cursor: move; }
 .drawing [data-measurement] [data-endpoint] { cursor: grab; }
 .drawing [data-measurement]:hover { filter: drop-shadow(0 0 2px #398ae088); }

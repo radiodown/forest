@@ -1,4 +1,5 @@
-import { counter, doubleDoor, gap, h, slide, storage, v } from './wallGeometry.js'
+import { counter, door, doubleDoor, gap, h, storageDoor, storage, v } from './wallGeometry.js'
+import { kitchenOpening84A } from './slabFrames.js'
 
 // Only the seven expanded layouts in data/타입별 유상옵션 평면도 have
 // option drawings. The blue callouts on 99 and 113 are free alternatives.
@@ -30,7 +31,7 @@ export function paidOptions(typeId) {
     ...(key==='152'?[{id:'dress4',name:'드레스룸특화',note:'침실 4'}]:[]),
   ]
   if (key!=='63' && !Object.hasOwn(kitchen,key)) return []
-  const groups=[{id:'entry',name:'현관중문',note:'유리 슬라이딩 도어'}]
+  const groups=[{id:'entry',name:'현관중문',note:key==='63'||key==='74'?'신발장 옆 가벽 철거 · 3연동':'원슬라이딩'}]
   if (kitchen[key]) groups.push({id:'kitchen',name:'주방특화',note:kitchen[key]})
   if (key!=='113' && key!=='99') {
     const extra=key==='63'||key==='74'?'스터디룸':'멀티룸'
@@ -40,14 +41,20 @@ export function paidOptions(typeId) {
     ]})
   }
   groups.push(key==='113' ? {id:'dress',name:'드레스룸특화',choices:dress113}
-    : {id:'dress',name:'드레스룸특화',note:'파우더룸과 통합하고 선반 연장'})
+    : {id:'dress',name:'드레스룸특화',note:'파우더룸 통합 · 화장대와 조명 선반'})
   return groups
 }
 
 // Work on the fresh frame before wall matching and room partitioning.
 // All measurements are estimates in the same unmirrored mm axes as the
 // architectural plans (74 and 113 are reversed on the option sheets).
-const screen=(a,b,panels)=>[a,b,'screen',undefined,undefined,undefined,undefined,panels]
+// Catalogue pp. 26, 42, 44. Direction is along the run, side is the face
+// carrying a surface-mounted track. Both signs precede the unit reflection.
+const screen=(a,b,style,panels,direction,side,returnDepth=0)=>[a,b,'screen',side,undefined,undefined,
+  {style,panels,direction,returnDepth}]
+const entry=(a,b,returnDepth=0)=>screen(a,b,'entry',1,1,1,returnDepth)
+const divider=(a,b,direction)=>screen(a,b,'divider',2,direction)
+const dressingDoor=(a,b,direction=-1,side=1)=>screen(a,b,'dress',1,direction,side)
 const room=(name,x,y,font=255,label=name)=>({room:name,label,x,y,font})
 function replaceRooms(plan,names,...rooms) {
   plan.rooms=[...plan.rooms.filter(r=>!names.includes(r.room)),...rooms]
@@ -63,7 +70,8 @@ function horizontal(frame,axis) {
 
 function entryDoor({key,frame}) {
   if (key==='84B') {
-    frame.runs.push(v(3910,5210,6520,110,screen(5280,6450,1)))
+    const run=frame.runs.find(r=>r.vertical && r.axis===3910)
+    run.slots[0]=entry(5280,6450)
     return
   }
   const penthouse=penthouseEntries[key]
@@ -73,17 +81,26 @@ function entryDoor({key,frame}) {
       const run=frame.runs.find(r=>!r.vertical && r.axis===axis && r.slots.some(matches))
       const i=run.slots.findIndex(matches)
       const [a,b]=run.slots[i]
-      run.slots[i]=screen(a,b,1)
+      // In 192/197 the casing at the common entrance projects past the
+      // corridor cabinet. Keep the parked leaf clear of that corner.
+      run.slots[i]=entry(a,b,start===20230?34:0)
     }
+    // The track in 171-P clears the projecting shoe cabinet return at X 10900.
     for (const [axis,start,end,depth,a,b] of penthouse.vertical??[])
-      frame.runs.push(v(axis,start,end,depth,screen(a,b,1)))
+      frame.runs.push(v(axis,start,end,depth,screen(a,b,'entry',1,1,-1,axis-10900)))
     return
   }
   const axis={63:4040,74:4920,'84A':5250,'84C':6540,99:5250,113:5660}[key]
   const run=horizontal(frame,axis)
   const i=run.slots.findIndex(slot=>slot[2]==='gap')
   const [a,b]=run.slots[i]
-  run.slots[i]=screen(a,b,key==='63'||key==='74'?3:1)
+  // In the two compact layouts the stack takes the place of the short
+  // wall across the end of the shoe cabinet, clearing the passage.
+  if (key==='63') run.slots[i]=screen(1820,b,'entry',3,-1)
+  else if (key==='74') {
+    frame.runs=frame.runs.filter(r=>!(r.vertical && r.axis===4050 && r.start===2850))
+    run.slots[i]=screen(a,4430,'entry',3,1)
+  } else run.slots[i]=entry(a,b)
 }
 
 const wardrobes={
@@ -108,8 +125,8 @@ function bedroom(plan,mode) {
   if (key==='84B') {
     frame.runs=frame.runs.filter(r=>!(r.vertical ? r.axis===5080 && r.start===3185 : r.axis===3185))
     frame.runs.push(
-      v(5080,0,2220,100,slide(650,1530)),h(2220,3820,5080,100),
-      h(3490,5080,8230,100),v(5080,3490,7655,100,screen(3830,6010),doubleDoor(6600,7390,-1)))
+      v(5080,0,2220,100,storageDoor(650,1530,1)),h(2220,3820,5080,100),
+      h(3490,5080,8230,100),v(5080,3490,7655,100,divider(3830,6010,-1),doubleDoor(6600,7390,-1)))
     add(3675,0,4270,2220)
     add(4270,0,5080,480)
     add(4270,1770,5080,2220)
@@ -123,14 +140,14 @@ function bedroom(plan,mode) {
   const top={63:5250,74:6100,'84A':6450,'84C':7750}[key]
   const end=plan.height-125
   const hall=horizontal(frame,top)
-  // The retained doorway leads into the new bedroom 2. The second room
-  // opens sideways through a sliding divider instead of onto the hall.
+  // 63/74 share the study with bedroom 2. The 84 layouts instead open
+  // the multi-room to the corridor, with a solid bedroom partition.
   hall.slots=hall.slots.slice(0,1)
   frame.runs=frame.runs.filter(r=>!(r.vertical && r.axis===a && r.start===top))
   if (compact) {
     const z=top+1340
-    frame.runs.push(v(a,top,z,100),h(z,a,b,100,slide(a+770,a+1660)),
-      v(a,z,end,100,screen(z+110,end-130)))
+    frame.runs.push(v(a,top,z,100),h(z,a,b,100,storageDoor(a+770,a+1660,1)),
+      v(a,z,end,100,divider(z+110,end-130,1)))
     add(a,top,b,top+455)
     add(a,top+455,a+435,z)
     add(b-460,top+455,b,z)
@@ -138,8 +155,9 @@ function bedroom(plan,mode) {
     plan.rooms.push(room('스터디룸',(a+b)/2,z+1030,292))
   } else {
     const z=top+1060, right=2100
-    frame.runs.push(v(right,top,z,100),h(z,left,right,100,slide(left+660,left+1510)),
-      v(3530,top,end,110,screen(top+120,top+2240)))
+    hall.slots=[door(2510,3410,1,true),divider(3600,b-125,-1)]
+    frame.runs.push(v(right,top,z,100),h(z,left,right,100,storageDoor(left+660,left+1510,1)),
+      v(3530,top,end,110))
     add(left,top,right,top+405)
     add(left,top+405,left+450,z)
     add(right-435,top+405,right,z)
@@ -150,15 +168,18 @@ function bedroom(plan,mode) {
 
 function dressing(plan,mode) {
   const {frame,key}=plan
-  removeStorage(frame,'dress','powder')
+  removeStorage(frame,'dress')
   if (key==='113') return dressing113(plan,mode)
+  // Catalogue p. 44 (74, 84A). The illuminated run meets the vanity
+  // on the bedroom side of the old divider. 84B has it on the left.
+  const [,x,z,w]=frame.fittings.find(item=>item[5]==='powder')
   if (key==='84B') {
     frame.runs=frame.runs.filter(r=>r.vertical || r.axis!==9190)
     const entrance=horizontal(frame,10400)
     const [a,b]=entrance.slots[0]
-    entrance.slots=[screen(a,b,1)]
+    entrance.slots=[dressingDoor(a,b,1)]
     frame.fittings.push(storage('dress',-80,6615,1980,7090),
-      storage('dress',-80,7090,525,10400),storage('dress',1510,7090,1980,9170,'left'))
+      storage('dress',x,7090,x+w,z),storage('dress',1510,7090,1980,9170,'left'))
     replaceRooms(plan,['파우더룸','드레스룸 1'],room('드레스룸 1',1040,8480,220))
     return
   }
@@ -169,47 +190,58 @@ function dressing(plan,mode) {
   }[key]
   const right=plan.width
   frame.runs=frame.runs.filter(r=>r.vertical || r.axis!==divider)
+  // With the powder room open, the 99 dressing wall reaches the bath jamb.
+  if (key==='99') frame.finishes.find(f=>f.vertical && f.axis===left).end=4430
   const wall=horizontal(frame,end)
-  wall.slots=wall.slots.map(([a,b,...rest])=>a>left ? screen(a,b) : [a,b,...rest])
+  wall.slots=wall.slots.map(([a,b,...rest])=>a>left ? dressingDoor(a,b) : [a,b,...rest])
   frame.fittings.push(storage('dress',left,back,left+460,shortEnd),
-    storage('dress',right-525,back,right,end,'left'))
+    storage('dress',x,back,right,z,'left'))
   replaceRooms(plan,['파우더룸','드레스룸'],room('드레스룸',(left+right)/2-40,(back+end)/2))
 }
 
 function dressing113(plan,mode) {
   const {frame}=plan
+  removeStorage(frame,'powder')
   const wall=horizontal(frame,5660)
   wall.slots=wall.slots.filter(([a])=>a<14780)
   frame.runs=frame.runs.filter(r=>!(r.vertical ? r.axis===15915 : r.axis===3900))
   const add=(...args)=>frame.fittings.push(storage(...args))
   const rooms=[]
   if (mode==='split') {
-    wall.slots.push(gap(14980,15790),slide(16420,17260))
-    frame.runs.push(v(15915,5660,10740,140),h(3650,14780,17900,110,slide(16420,17260)))
+    wall.slots.push(gap(14980,15790),storageDoor(16420,17260,-1))
+    frame.runs.push(v(15915,5660,10740,140),h(3650,14780,17900,110,storageDoor(16420,17260,1)))
     rooms.push(room('드레스룸 1',16850,8040),room('드레스룸 2',16200,2260),
       room('파우더룸',16600,4660))
     add('dress2',14780,970,15250,3120)
     add('dress2',17370,970,17900,3650,'left')
-    add('powder',14780,3650,16200,4160,'down')
-    add('powder',17370,4350,17900,5660,'left')
+    // Catalogue p. 10, reversed. The stone counter is on the outside
+    // wall, with the glass display along the new dressing-room partition.
+    add('powder',14780,3650,16200,4150,'down')
+    add('powder',17370,3900,17900,5660,'left')
     add('dress',17370,5660,17900,10740,'left')
   } else {
     const multi=mode==='multi'
     const top=multi?3650:2530
-    wall.end=15915
-    wall.slots.push(gap(14980,15790))
-    frame.runs.push(v(15915,top,10740,120,screen(5780,6620)),
-      h(top,14780,multi?17900:15915,110,multi?gap(14930,15800):slide(14930,15800)))
+    // The vanity sits in a recess behind the bedroom jamb. Its front
+    // lines up with the door so both ends of the passage stay clear.
+    const rear=16400
+    wall.end=rear
+    // In the 113 tour the slatted door faces the vanity. The adjacent
+    // pair opens into the long dressing aisle, perpendicular to it.
+    wall.slots.push(dressingDoor(14980,15790))
+    frame.runs.push(v(15915,5660,10740,120,storageDoor(5780,6620,1)),
+      v(rear,top,5660,120),
+      h(top,14780,multi?17900:rear,110,multi?gap(14930,15800):storageDoor(14930,15800,1)))
     rooms.push(room('드레스룸',16840,7290),room('파우더룸',15360,top+940,200))
     if (multi) {
       rooms.push(room('멀티룸',16380,2240,306))
-      add('dress',16100,top,17370,4110)
+      add('dress',rear,top,17370,4110)
     } else {
-      add('dress',14780,970,15230,top)
-      add('dress',15915,top,16350,4440)
+      // The short shelf ends before the opening to the powder room.
+      add('dress',14780,970,15230,top-600)
     }
     add('dress',17370,multi?top:970,17900,10740,'left')
-    add('powder',15370,top+210,15915,top+(multi?1050:1640),'left')
+    add('powder',15855,top,rear,multi?5660:4640,'left')
   }
   add('dress',15915,mode==='split'?5660:6710,16370,10740)
   replaceRooms(plan,['드레스룸','침실 2','파우더룸'],...rooms)
@@ -221,9 +253,9 @@ function dressing113(plan,mode) {
 function penthouseDressing(plan) {
   const {key,frame,paid}=plan
   const remove=(vertical,axis)=>{ frame.runs=frame.runs.filter(r=>r.vertical!==vertical || r.axis!==axis) }
-  function slider(axis,start) {
+  function slider(axis,start,direction) {
     const run=frame.runs.find(r=>r.axis===axis && r.slots.some(s=>s[0]===start))
-    run.slots=run.slots.map(([a,b,...rest])=>a===start?screen(a,b,1):[a,b,...rest])
+    run.slots=run.slots.map(([a,b,...rest])=>a===start?dressingDoor(a,b,direction):[a,b,...rest])
   }
   // Face the illuminated shelves towards the aisle, including short returns.
   for (const item of frame.fittings) {
@@ -237,29 +269,23 @@ function penthouseDressing(plan) {
   }
   if (paid.dress4) {
     remove(true,19770)
-    slider(20990,3730)
-    frame.fittings.push(storage('dress3',19770,5020,20990,5500,'up'))
+    slider(20990,3730,-1)
   }
   if (!paid.dress) return
-  removeStorage(frame,'powder')
   if (key==='192') {
     remove(false,4140)
-    slider(5360,48380)
-    frame.fittings.push(storage('dress2',49570,4140,50180,5360,'left'))
+    slider(5360,48380,-1)
   } else if (key==='197') {
     remove(true,44940)
-    slider(46180,3500)
-    frame.fittings.push(storage('dress2',44940,2425,46180,2970,'down'))
+    slider(46180,3500,1)
   } else {
     const type152=key==='152'
-    const axis=type152?26610:29300
     const start=type152?5500:5250, end=type152?6830:6610
-    const name=type152?'dress2':'dress'
-    const right=type152?28580:31180
     const lower=type152?26590:29200
     frame.runs=frame.runs.filter(r=>r.vertical || r.axis!==end || r.start!==lower)
-    frame.runs.push(h(end,lower,axis,110),v(axis,start,end,110,screen(start+85,end-85,1)))
-    frame.fittings.push(storage(name,right-580,type152?4800:4250,right,end,'left'))
+    // Keep the bedroom side flush with the wall the leaf slides along.
+    const depth=frame.runs.find(r=>r.vertical && r.axis===lower && r.start===end).depth
+    frame.runs.push(v(lower,start,end,depth,dressingDoor(start+85,end-85,1,-1)))
     replaceRooms(plan,['파우더룸'])
   }
 }
@@ -321,7 +347,7 @@ function specialKitchen(plan) {
     } else {
       frame.runs=frame.runs.filter(r=>!(r.vertical && r.axis===5210 && r.start===3330))
       removeStorage(frame,'pantry2')
-      frame.fittings.push(storage('tall',4260,3370,4760,5210,'right'))
+      frame.fittings.push(storage('tall',4260,3370,kitchenOpening84A,5210,'right'))
       replaceRooms(plan,['팬트리 2'])
     }
   }
@@ -355,20 +381,21 @@ export function fittingOption(plan,[kind,,,,,id]) {
       (id==='hall' && key==='84C'))) return 'kitchen'
   if (plan.selection?.wardrobeMove && ['closet2','closet3','closet4'].includes(id)) return 'wardrobeMove'
   if (paid.bedroom && ['closet3','dressExtra'].includes(id)) return 'bedroom'
+  if (paid.dress && id==='powder') return 'dress'
   if (Object.hasOwn(penthouseEntries,key)) {
-    if (id==='dress3' && paid.dress4) return 'dress4'
+    if (paid.dress4 && (id==='dress3' || id==='powder4')) return 'dress4'
     if (paid.dress && (id==='dress2'||(id==='dress' && ['152','171'].includes(key)))) return 'dress'
     return
   }
-  if (paid.dress && (id==='dress' || id==='powder' || (key==='113' && id==='dress2'))) return 'dress'
+  if (paid.dress && (id==='dress' || (key==='113' && id==='dress2'))) return 'dress'
 }
 
 // The hall and kitchen have other doors on the same wall. Identify the
 // pantry opening by its jamb as well as the axis. Panel ends are in mm.
 const kitchenPantries={
   '74': {shelf:'pantry2',axis:4920,jamb:5030,ends:[4480,6470]},
-  '84A':{shelf:'pantry3',axis:3330,jamb:5280,ends:[4760,6215]},
-  '84C':{shelf:'pantry1',axis:4780,jamb:4800,ends:[4625,6480],side:-1},
+  '84A':{shelf:'pantry3',axis:3330,jamb:5280,ends:[kitchenOpening84A,6215]},
+  '84C':{shelf:'pantry1',axis:4780,jamb:4800,ends:[4625,6480]},
   '99': {shelf:'pantry2',axis:6200,jamb:3730,ends:[2450,5250]},
   '113':{shelf:'kitchenPantry',axis:7190,jamb:1160,ends:[1070,2710]},
   '171':{shelf:'pantry2',axis:3310,jamb:780,ends:[130,2180]},
@@ -376,20 +403,16 @@ const kitchenPantries={
   '197':{shelf:'pantry2',axis:5360,jamb:27290,ends:[26650,28680]},
 }
 
-// Use the existing opening and threshold for the floor calculation. The
-// cabinet leaves are fittings on that opening, shared by the two renderers.
+// 84A includes the fitted kitchen front as standard. Its 16 mm panels
+// sit 5 mm off the wall, including under any electrical plates.
+export const pantryProjection=21
 export function furnishedOpening(plan,o) {
-  if (o.kind!=='slide') return o
-  if (plan.selection?.fridge && o.vertical && ((plan.key==='152' && o.axis===7560) ||
-      (plan.key==='171' && o.axis===6880))) return {...o,kind:'gap'}
-  if (!plan.selection?.kitchen) return o
-  // The short return in 84C opens onto the corridor cupboard, not into
-  // the enlarged pantry. Keep the existing floor boundary behind the front.
-  if (plan.key==='84C' && !o.vertical && o.axis===6540 && o.start===4950)
-    return {...o,kind:'cabinet'}
   const front=kitchenPantries[plan.key]
-  if (!front || front.axis!==o.axis || front.jamb!==o.start) return o
-  return {...o,kind:'door',paired:true,side:front.side??1,pantry:front}
+  if (o.paired && front?.axis===o.axis && front.jamb===o.start &&
+      (plan.key==='84A' || plan.selection?.kitchen)) return {...o,pantry:front}
+  if (o.kind==='slide' && plan.selection?.fridge && o.vertical && ((plan.key==='152' && o.axis===7560) ||
+      (plan.key==='171' && o.axis===6880))) return {...o,kind:'gap'}
+  return o
 }
 
 // Kitchen catalogue pp. 28–29. Distances along the cabinet run are taken
@@ -412,7 +435,15 @@ export function kitchenDisplay(key,{item,rings,option}) {
     '113':['flap',470,470],
     '152':['glass',320,320],
   })[key] ?? ['flap',510,510]
-  return {vertical,start,length,front,depth,style,left,right}
+  const display={vertical,start,length,front,depth,style,left,right}
+  if (key==='84A') {
+    // The cabinet fills the former pantry. Keep the lit recess shallow
+    // and allow for the projecting fronts inside the corridor wall line.
+    display.bodyDepth=depth
+    display.depth=445
+    display.frontInset=25
+  }
+  return display
 }
 
 // Retain all source coordinates and counts. Regroup marks in converted

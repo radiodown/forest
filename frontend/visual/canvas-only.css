@@ -1,0 +1,4 @@
+/* Compare the rendered scene without the controls laid over it. */
+.unit-view > :not(.unit-canvas) { visibility: hidden !important; }
+.unit-view > :not(.unit-canvas) * { visibility: hidden !important; }
+.unit-canvas canvas { outline: none !important; box-shadow: none !important; }

@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test'
+
+test('84A 특화 유리문과 현관중문의 도면·실내 조작을 공유한다',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('forest.workspace',
+    JSON.stringify({tabIds:['overview','plan-84A'],activeId:'plan-84A'})))
+  await page.goto('/')
+  await page.getByRole('button',{name:'세대 옵션',exact:true}).click()
+  await page.getByRole('switch',{name:'현관중문'}).check()
+  await page.getByLabel('침실특화',{exact:true}).selectOption('storage')
+  await page.getByRole('switch',{name:'드레스룸특화'}).check()
+  await page.getByRole('button',{name:'세대 옵션 닫기'}).click()
+  const panels=page.locator('[data-opening="screen"]')
+  await expect(panels).toHaveCount(3)
+  await page.getByRole('button',{name:'원슬라이딩 현관중문 닫기'}).press('Enter')
+  const switchView=page.locator('.switch-unit-view')
+  await switchView.click()
+  const picker=page.getByLabel('공간 선택',{exact:true})
+  const toggle=page.locator('.unit-door')
+  await picker.selectOption('현관중문')
+  await expect(toggle).toContainText('문 열기')
+  await toggle.click()
+  await expect(toggle).toContainText('문 닫기')
+  for (const view of ['멀티룸 유리문','침실 1 세로살 유리문']) {
+    await picker.selectOption(view)
+    await expect(toggle).toContainText('문 닫기')
+    await page.locator('.unit-canvas canvas').press('f')
+    await expect(toggle).toContainText('문 열기')
+  }
+  await switchView.click()
+  await expect(page.locator('[data-closed="false"] > [data-screen="entry"]')).toHaveCount(1)
+  await expect(page.locator('[data-closed="true"] > [data-opening="screen"]')).toHaveCount(2)
+})
+
+test('84B 드레스룸 2 양개문을 닫고 실내에서 열면 도면에도 반영된다',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('forest.workspace',
+    JSON.stringify({tabIds:['overview','plan-84B'],activeId:'plan-84B'})))
+  await page.goto('/')
+  const door=page.locator('[data-door="7030,6210"]')
+  await expect(door.locator('[data-opening="door"]')).toHaveCount(2)
+  await expect(door).toHaveAttribute('data-closed','false')
+  await door.press('Enter')
+  await expect(door).toHaveAttribute('data-closed','true')
+  const switchView=page.locator('.switch-unit-view')
+  await switchView.click()
+  await page.getByLabel('공간 선택',{exact:true}).selectOption('드레스룸 2')
+  const toggle=page.locator('.unit-door')
+  await expect(toggle).toContainText('문 열기')
+  await page.locator('.unit-canvas canvas').press('f')
+  await expect(toggle).toContainText('문 닫기')
+  await switchView.click()
+  await expect(door).toHaveAttribute('data-closed','false')
+})

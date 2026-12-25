@@ -17,7 +17,11 @@ export function cafe(m,x,z,y) {
   }
 }
 
-export function elevator(m,x,z,low,side=1) {
+export function elevator(m,number,low,side=1) {
+  m.facility('외부 엘리베이터 '+number,()=>lift(m,...fixtures.lift[number-1],low,side))
+}
+
+function lift(m,x,z,low,side) {
   m.box(x-1.85,z-1.82,x+1.85,z+1.82,low,3.93,trim,'#a4a49d','tile')
   m.box(x-1.94,z-1.94,x+1.94,z+1.94,3.93,4.1,stone,trim)
   m.box(x-1.59,z-1.59,x+1.59,z+1.59,4.1,4.14,'#999c99')
@@ -54,7 +58,7 @@ function sunken(m) {
   }
   // Three flights reach grade. The side terraces narrow with the ellipse.
   const end = plaza[0][1], start = 391.8, left = 474.6, right = 480.35
-  m.stairs([(left+right)/2,start],[(left+right)/2,end],right-left,y,0,33,3)
+  m.facility('외부 계단 11',()=>m.stairs([(left+right)/2,start],[(left+right)/2,end],right-left,y,0,33,3))
   for (const side of [-1,1]) {
     const inside = side<0?left:right
     const count = side>0?10:6
@@ -77,7 +81,7 @@ function sunken(m) {
       }
     }
   }
-  elevator(m,...fixtures.lift[5],y,-1)
+  elevator(m,6,y,-1)
   for (const [x,z] of [[466.2,391.1],[470.9,381.4],[483.2,391.2]]) {
     m.solid(arc(x,z,.84,.84,0,330,11),y,y+.69,stone,'#46382d')
     m.shrub([x,z],y+.69,.97,'#639045',1.57)
@@ -96,7 +100,7 @@ function secondCourt(m) {
     m.rail(a,b,.24)
   })
   m.wall([419,353],[419,372],y,2.55,trim,'glass',4)
-  m.stairs([421.3,357],[421.3,375.94],4.45,y,0,39,3,true)
+  m.facility('외부 계단 4',()=>m.stairs([421.3,357],[421.3,375.94],4.45,y,0,39,3,true))
   m.box(418.8,352.6,419.2,375.8,2.52,2.88,trim)
   m.box(423.7,356.8,424.1,375.8,2.52,2.88,trim)
   m.box(418.8,375.4,424.1,375.86,2.52,2.88,trim)
@@ -105,7 +109,7 @@ function secondCourt(m) {
   for (const z of [357,365,372]) m.box(423.6,z-.12,424,z+.12,0,2.57,metal)
 }
 
-function pedestrian(m) {
+function westRetail(m) {
   const y = level.west, points = courts.west
   // Retail 4 wraps around the corner beneath 213.
   for (let i=3;i<points.length-1;i++) {
@@ -124,7 +128,12 @@ function pedestrian(m) {
   m.sign([182.4,456.74],[187.6,456.74],-1.9,-1.23,'PARK STORE')
   for (const x of [180.5,189.05]) m.box(x-.32,456,x+.32,457,y,.38,trim,trim,'tile')
   m.rail([171.8,456.3],[218,456.3],.21)
-  elevator(m,...fixtures.lift[4],y)
+}
+
+function pedestrian(m) {
+  const y = level.west
+  m.facility('근린생활시설 4',()=>westRetail(m))
+  elevator(m,5,y)
   m.wall([218,456.3],[218,489],y,0,trim,'tile')
   m.rail([218,456.3],[218,489])
   m.wall([171,489],[218,489],y,0,stone,'tile')
@@ -135,7 +144,7 @@ function pedestrian(m) {
   // The broad stair is interleaved with tapered beds in the plan.
   for (let i=0;i<3;i++) {
     const x = 182+i*12
-    m.stairs([x+5.9,463],[x+5.9,489],12,y,0,33,3)
+    m.facility('외부 계단 12',()=>m.stairs([x+5.9,463],[x+5.9,489],12,y,0,33,3))
     for (let j=0;j<3;j++) {
       const a = 463+j*8.66, h = y+1.8*(j+1)
       const d = j%2===0 ? 1:-1, v = d===1?x+2:x+10
@@ -151,7 +160,7 @@ function pedestrian(m) {
 }
 
 export function plazas(m) {
-  sunken(m)
-  secondCourt(m)
-  pedestrian(m)
+  m.facility('선큰 광장',()=>sunken(m))
+  m.facility('선큰 2',()=>secondCourt(m))
+  m.facility('보행 진입광장',()=>pedestrian(m))
 }

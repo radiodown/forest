@@ -11,9 +11,10 @@ const club = [[462.9,347.2],[531.3,347.2],[531.3,382.4],
   [527.2,382.4],[527.2,406.9],[466,406.9],[466,391.6],[462.9,391.6]]
 export function zones(level) {
   return level==='B1' ? [
-    {ring:pool,y:-6.6},{ring:court,y:-9.8},
-    {ring:rectangle(427.9,328.3,459.6,349.1),y:-5.8},
-  ] : [{ring:club,y:-9.8},{ring:rectangle(433.4,328.3,459.8,349.1),y:-9.8}]
+    {ring:pool,y:-6.6,name:'수영장'},{ring:court,y:-9.8,name:'실내체육관'},
+    {ring:rectangle(427.9,328.3,459.6,349.1),y:-5.8,name:'피트니스'},
+  ] : [{ring:club,y:-9.8,name:'파크라운지'},
+    {ring:rectangle(433.4,328.3,459.8,349.1),y:-9.8,name:'미디어실'}]
 }
 
 function swimming(m,y) {
@@ -92,7 +93,7 @@ function courtLines(m,y) {
   }
 }
 
-function sports(m,y) {
+function tableTennis(m,y) {
   m.floor(rectangle(466.3,392,487.7,406.6),y+.035,'#bb9e7b')
   for (let i=0;i<6;i++) {
     const x = 469.5+i%3*5.54, z = 395.2+Math.floor(i/3)*7.1
@@ -104,6 +105,9 @@ function sports(m,y) {
     m.beam([x,z-1.6],[x,z+1.6],y+.8,y+.81,.025,trim)
     m.box(x-1.03,z-.02,x+1.03,z+.02,y+.8,y+.98,metal,trim)
   }
+}
+
+function golf(m,y) {
   m.floor([[473.3,347.6],[530.8,347.6],[530.8,376.8],[483,376.8],[483,369],[473.3,369]],y+.025,'#7f9e5e')
   for (let i=0;i<11;i++) {
     const x = 477.4+4.04*i
@@ -119,7 +123,9 @@ function sports(m,y) {
     m.box(492.6,z-2.77,493.1,z+2.77,y,y+2.5,trim)
     m.box(497.1,z-1.45,500.1,z+1.45,y+.035,y+.125,'#4a6847')
   }
-  for (const [x,z] of [[468,365],[469,362],[477,379],[481,379]]) cafe(m,x,z,y)
+}
+
+function media(m,y) {
   for (const [x,z] of [[439.5,341],[454.3,334],[454.3,344]]) {
     m.beam([x-4,z-3],[x+4,z-3],y+.28,y+2.48,.14,metal)
     for (const d of [-2,0,2]) m.box(x+d-.76,z+.9,x+d+.76,z+2.2,y,y+.72,'#807186')
@@ -148,25 +154,38 @@ function gym(m,y) {
 }
 
 export function clubhouse(m,level,deck) {
-  for (const {ring,y} of zones(level)) {
+  for (const {ring,y,name} of zones(level)) m.facility(name,()=>{
     ring.forEach((a,i)=>m.wall(a,ring[(i+1)%ring.length],y,deck,stone,'tile'))
     if (ring!==pool) m.floor(ring,y,trim,'tile')
-  }
-  courtLines(m,-9.8)
+  })
+  m.facility('실내체육관',()=>courtLines(m,-9.8))
   if (level==='B2') {
-    sports(m,-9.8)
+    m.facility('탁구장',()=>tableTennis(m,-9.8))
+    m.facility('골프연습장',()=>golf(m,-9.8))
+    m.facility('미디어실',()=>media(m,-9.8))
+    for (const [x,z] of [[468,365],[469,362],[477,379],[481,379]])
+      m.facility(z<370?'골프라운지':'파크라운지',()=>cafe(m,x,z,-9.8))
     return
   }
-  swimming(m,-6.6)
-  gym(m,-5.8)
-  for (const box of [[397,332.6,427.6,343],[465,316,504.8,327.7],[463,353,488,391],[496,356,536,381]])
-    m.floor(rectangle(...box),-5.3,stone,'paver')
-  for (const x of [468,475,482,489,496,502]) for (const z of [318.4,324]) cafe(m,x,z,-5.3)
-  for (const x of [467,473,479,484]) for (const z of [358,365,386]) cafe(m,x,z,-5.3)
-  for (const x of [417,420,423,426]) for (const z of [335.2,340.1])
-    m.box(x-.61,z-1.59,x+.61,z+1.59,-5.3,-5.17,'#a68f74')
-  for (const x of [499,504,509,514,519,524]) {
-    m.box(x-1.94,373,x+1.94,378,-5.3,-5.23,'#65865a')
-    m.beam([x-2,373],[x-2,377.9],-5.25,-4.41,.12,stone)
-  }
+  m.facility('수영장',()=>swimming(m,-6.6))
+  m.facility('피트니스',()=>gym(m,-5.8))
+  for (const [name,...box] of [['G.X',397,332.6,415,343],['필라테스',415,332.6,427.6,343],
+    ['카페테리아',465,316,504.8,327.7],['파크라운지',463,353,488,391],['골프',496,356,536,381]])
+    m.facility(name,()=>m.floor(rectangle(...box),-5.3,stone,'paver'))
+  m.facility('카페테리아',()=>{
+    for (const x of [468,475,482,489,496,502]) for (const z of [318.4,324]) cafe(m,x,z,-5.3)
+  })
+  m.facility('파크라운지',()=>{
+    for (const x of [467,473,479,484]) for (const z of [358,365,386]) cafe(m,x,z,-5.3)
+  })
+  m.facility('필라테스',()=>{
+    for (const x of [417,420,423,426]) for (const z of [335.2,340.1])
+      m.box(x-.61,z-1.59,x+.61,z+1.59,-5.3,-5.17,'#a68f74')
+  })
+  m.facility('골프',()=>{
+    for (const x of [499,504,509,514,519,524]) {
+      m.box(x-1.94,373,x+1.94,378,-5.3,-5.23,'#65865a')
+      m.beam([x-2,373],[x-2,377.9],-5.25,-4.41,.12,stone)
+    }
+  })
 }

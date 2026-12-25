@@ -1,6 +1,6 @@
 {
   "columns": 4,
-  "rows": 17,
+  "rows": 16,
   "cells": {
     "KWH203EMT": {
       "index": 0,
@@ -253,22 +253,6 @@
     "SLATE ALASKA": {
       "index": 62,
       "color": "#e8e5e0"
-    },
-    "IHN-1300D": {
-      "index": 63,
-      "color": "#4d4742"
-    },
-    "IEM-501D": {
-      "index": 64,
-      "color": "#141415"
-    },
-    "ISS-501": {
-      "index": 65,
-      "color": "#1c2228"
-    },
-    "muPAD 10H": {
-      "index": 66,
-      "color": "#8c8d90"
     }
   }
 }

@@ -1,107 +1,156 @@
+import { bathroomProducts } from '../plan/bathroomLayout.js'
 import { sample } from './finishes.js'
 import { roomAt } from './movement.js'
 import { paint as p } from './geometry.js'
 
-// Mirror coordinates also define the live reflection plane. The open cubbies
-// at the toilet end and the trim should never be covered by that plane.
-export function mirrorBounds([,x,z,angle],flat=false) {
-  const side=angle===180 || angle===-90?-1:1
-  const transposed=Math.abs(angle)===90
-  const axis=transposed?z:x, u=transposed?x:z
-  const plane={front:axis-side*62,side,transposed}
-  if (flat) return {...plane,start:u-350,width:700,bottom:1160,height:960}
-  return {...plane,start:u-405,width:1132,bottom:1192,height:938}
+const ceramic='#fffefa'
+const ledge=['#e2d6c8','stone']
+const {nickel}=p
+
+// Local X points into the room. The length along the wall is unchanged
+// when reflecting or transposing the batch, including the reversed 113 WC.
+function mirrorCabinet({box},cabinet) {
+  const {start,width,bottom,height,front,side}=cabinet
+  const face=front*side,wall=cabinet.wall*side
+  box(wall+2,start+4,bottom,face-wall-18,width-8,height,p.frame)
+  for (const u of [start,start+width/2])
+    box(face-16,u+1,bottom,16,width/2-2,height,p.mirror,2)
+  box(face-2,start+width/2-2,bottom,6,4,height,p.steel)
+  box(face-4,start,bottom-1,6,width,6,nickel)
+  box(wall+2,start,1024,201,width,32,ledge,4)
 }
 
-function mirrorCabinet({box},decor,item) {
-  const [,x,z]=item
-  const wall=x-220, left=z-420, length=1470
-  const {front,start,width,bottom,height}=mirrorBounds(item)
-  const end=start+width
-  const finish=['#bca38b','walnut']
-  box(wall+2,left,1176,16,length,970,p.frame)
-  box(wall+12,left,1176,124,width+24,970,'#797771')
-  for (const y of [1176,2130]) box(wall+10,left,y,145,length,16,p.frame)
-  for (const t of [left,end+6,left+length-17]) box(wall+10,t,1192,141,16,height,p.frame)
-  box(front-12,start,bottom,12,width,height,p.mirror,4)
-  box(front,start+width/2-2,bottom,4,4,height,p.steel)
-  for (const t of [start+width/2-60,start+width/2+51])
-    box(front,t,bottom+19,10,9,122,p.steel,3)
-  // Open niches, a stone ledge clear of the mixer and a recessed light rail.
-  for (const y of [1500,1810]) box(wall+14,end+20,y,138,285,17,finish)
-  decor.box(wall+65,left+24,1168,50,length-48,9,p.glow)
-  box(wall+1,left,1090,176,length,28,p.stone,6)
-  box(wall+6,left+10,1078,129,length-20,12,p.steel)
-  decor.round(x-129,z+476,1118,33,118,p.wood)
-  decor.round(x-129,z+476,1236,14,29,p.black)
-  for (const y of [1192,1517]) for (let i=0;i<2;i++) {
-    const t=end+94+i*111
-    decor.round(wall+88,t,y,39,146+i*43,i?p.trim:p.dark)
-    decor.round(wall+88,t,y+146+i*43,28,18,p.steel)
-  }
+function floorDrain({box},x,z,y=3) {
+  box(x-27,z-79,y,54,158,3,nickel)
+  box(x-23,z-75,y+3,46,150,2,'#302e2b')
+  for (let i=-1;i<=1;i++) box(x+i*11,z-70,y+5,2,140,2,nickel)
 }
 
-function bathShelves({box,rod},decor,x,z,w) {
-  const left=x+w*.54, width=w*.41
-  for (const y of [1060,1470]) {
-    box(left,z+4,y,width,142,23,p.stone,6)
-    for (const u of [left+31,left+width-31]) {
-      box(u-9,z+3,y-38,18,95,38,p.steel,4)
-      rod(u,z+124,y+18,u,z+124,y+80,5,p.steel)
-    }
-    rod(left+31,z+124,y+80,left+width-31,z+124,y+80,5,p.steel)
+function towelBar(upper,{axis,center,span}) {
+  for (const sign of [-1,1]) {
+    const u=center+sign*(span/2-13)
+    upper.box(axis-75,u-10,1325,74,20,25,p.steel,2)
   }
-  for (let i=0;i<3;i++) {
-    const u=left+91+i*92
-    decor.round(u,z+64,1083,32,143+i*20,[p.wood,p.trim,p.seam][i])
-    decor.round(u,z+64,1226+i*20,19,21,p.steel)
-  }
+  upper.box(axis-83,center-span/2,1324,19,span,28,p.steel,3)
 }
 
-function basin({box,bowl,round,rod,block},x,z,furnished) {
-  if (furnished) {
-    box(x-219,z-283,417,418,566,289,p.trim,29)
-    box(x+194,z-264,619,7,528,6,p.frame)
+function paperHolder(base,{axis,side,center},speaker) {
+  const panel=(w,y,h,offset,d,paint)=>
+    base.box(center-w/2,axis+side*offset-(side<0?d:0),y,w,d,h,paint,2)
+  panel(192,608,speaker?330:249,2,9,p.black)
+  panel(187,612,speaker?322:241,10,7,nickel)
+  panel(132,638,109,16,5,p.black)
+  panel(128,779,21,16,7,p.steel)
+  panel(118,783,12,23,3,p.dark)
+  if (speaker) {
+    panel(132,852,43,17,4,p.seam)
+    for (let i=-2;i<=2;i++)
+      base.box(center+i*25-6,axis+side*23-3,867,12,6,10,p.black)
+  }
+  const z=axis+side*31
+  base.rod(center-53,z,697,center+53,z,697,44,ceramic)
+  panel(99,625,73,73,3,ceramic)
+  base.box(center-63,axis+side*50-41,733,126,82,6,p.steel,2,[side*.31,0,0])
+}
+
+function basin(base,x,z,cabinet,tile) {
+  const {box,bowl,round,block}=base
+  const {start,width,under,toilet}=cabinet
+  if (under) {
+    // DL-631GN under a continuous counter with a rounded cutout.
+    const hole=Array.from({length:32},(_,i)=>{
+      const a=i*Math.PI/16
+      return [x+143*Math.cos(a),z+238*Math.sin(a)]
+    })
+    base.polygon([[x-220,start],[x+220,start],[x+220,start+width],[x-220,start+width]],817,47,p.stone,hole)
+    bowl(x,z,[[690,250,405,110],[819,320,538,119],[819,296,515,127],
+      [711,203,392,94],[703,150,302,72]],ceramic)
+    for (const u of [start+58,start+width-77]) box(x-220,u,717,355,19,100,p.steel)
+    round(x,z,531,26,168,p.steel)
+    base.rod(x-220,z,550,x,z,550,21,p.steel)
+    round(x,z,703,26,5,p.steel)
+    block(x-220,start,440,width)
   } else {
-    round(x,z,526,32,215,p.steel)
-    rod(x-220,z,552,x,z,552,27,p.steel)
+    // DL-522GN is a single tapered ceramic shell. Close off its underside
+    // and carry the stepped tile backing right up to the stone shelf.
+    const mid=toilet===undefined?start+width:(toilet+z)/2
+    const l=toilet<z?mid:start, r=toilet<z?start+width:mid
+    box(x-219,l,2,65,r-l,1022,tile)
+    box(x-177,z-236,425,354,472,16,ceramic,8)
+    bowl(x,z,[
+      [431,354,473,27],[443,366,484,31],[816,439,599,27],[848,440,600,24],
+      [855,432,592,21],[855,314,521,59],[844,308,514,60],[753,241,375,94],
+      [715,162,231,76],[708,101,119,46],
+    ],ceramic)
+    base.occluders.push([[x-180,430,z-242],[x+194,837,z+242]])
+    round(x,z,708,30,8,p.steel)
+    box(x-154,z-268,798,67,536,58,ceramic,5)
+    box(x-93,z-32,814,9,64,17,p.steel,4)
+    box(x-86,z-25,818,5,50,9,p.black,2)
+    block(x-220,z-300,440,600)
   }
-  bowl(x,z,[
-    [678,405,563,42],[831,440,600,48],[853,440,600,48],[864,421,582,44],
-    [864,297,451,108],[856,282,436,106],[761,238,383,98],[733,192,328,89],[728,155,290,75],
-  ],p.trim)
-  round(x,z,728,27,6,p.steel)
-  round(x-176,z,864,21,162,p.steel)
-  rod(x-176,z,1012,x+27,z,1012,13,p.steel)
-  round(x+20,z,989,14,24,p.steel)
-  box(x-191,z-13,1033,88,26,10,p.steel,4)
-  round(x-176,z,1022,12,13,p.steel)
-  block(x-220,z-300,440,600)
+  const y=under?864:856, axis=x-(under?184:121)
+  round(axis,z,y,24,8,p.steel)
+  round(axis,z,y+8,21,116,p.steel)
+  box(axis-18,z-18,y+98,160,36,15,p.steel,4)
+  round(axis+125,z,y+87,13,12,p.steel)
+  box(axis-19,z-15,y+134,95,30,7,p.steel,3)
+  round(axis,z,y+122,14,14,p.steel)
+  round(axis,z+66,y,5,75,p.steel)
+  round(axis,z+66,y+75,10,5,p.steel)
+  floorDrain(base,x+180,z)
 }
 
-// The WC symbol lies at the wall, so sample just inside the room.
-export function bathroomSpec(plan,[kind,x,z,angle,depth]) {
-  // The regular shared bathroom has a tub mixer with a hand shower.
-  // The penthouse tub rooms additionally list a rain set and corner shelf.
+// The WC symbol lies on the wall, so sample just inside the room.
+export function bathroomSpec(plan,item,faces=[]) {
+  const [kind,x,z,angle,depth,back]=item
   if (kind==='bath' || kind==='shower') {
     const room=roomAt(plan,x+angle/2,z+depth/2)
     const rain=kind==='shower' || !!plan.spec?.terraces
     const reverseCorner=room==='욕실 2' && ['192','197'].includes(plan.key)
-    return {rain,reverseCorner}
+    return {rain,reverseCorner,reverseApron:back==='bottom' || reverseCorner}
   }
   if (kind!=='wc' && kind!=='basin') return {}
   const a=angle*Math.PI/180
-  const name=roomAt(plan,x+100*Math.cos(a),z+100*Math.sin(a))
-  const number=Number(name?.split(' ')[1])
-  const bidet=['152','171'].includes(plan.key) ? number===3 :
-    number===2 || (['192','197'].includes(plan.key) && number===4)
-  return {bidet:!!plan.selection?.bidet || bidet,integrated:!!plan.selection?.bidet,under:!!plan.spec?.terraces && [2,3].includes(number)}
+  const room=roomAt(plan,x+100*Math.cos(a),z+100*Math.sin(a))
+  const swap=Math.abs(angle)===90, side=angle===180 || angle===-90?-1:1
+  const u=swap?x:z,n=swap?z:x
+  const walls=faces.filter(f=>f.room===room)
+  if (kind==='basin') {
+    const cabinet=plan.installation.vanities.find(c=>c.item===item)
+    // Fit the bar opposite the basin on a continuous piece of tiled wall,
+    // clear of the door jamb and glass partition.
+    let bar
+    for (const f of walls) {
+      if (f.vertical===swap || f.side===side || (f.axis-n)*side<600) continue
+      const from=Math.max(f.start,cabinet.start-500)+40
+      const to=Math.min(f.end,cabinet.start+cabinet.width+500)-40
+      if (to-from<420) continue
+      const span=Math.min(to-from,560)
+      const center=Math.max(from+span/2,Math.min(to-span/2,u))
+      if (!bar || Math.abs(center-u)<Math.abs(bar.center-u)) bar={span,axis:f.axis*side,center}
+    }
+    return {room,cabinet,bar,under:cabinet.under}
+  }
+  // In 152-P the adjoining window leaves only a short return for the holder.
+  let paper
+  for (const f of walls) {
+    const gap=(u-f.axis)*f.side
+    if (f.vertical!==swap || gap<=230 || gap>=780 || f.end-f.start<208) continue
+    const center=Math.max(f.start+104,Math.min(f.end-104,n+side*490))
+    const reach=(center-n)*side
+    if (reach>=150 && reach<=710) {
+      paper={...f,center:side*center}
+      break
+    }
+  }
+  return {room,paper,...bathroomProducts(plan,room)}
 }
 
 function showerSet(base,upper,x,z,d,spec,bath) {
   const mid=z+d/2
   const mixer=bath?736:905
-  const rail=mid+(spec.rain?112:145)
+  const rail=mid+(spec.rain?112:spec.reverseApron?130:-130)
   const chrome=p.steel
   for (const u of [mid-77,mid+77]) {
     base.rod(x,u,mixer,x+28,u,mixer,33,chrome)
@@ -115,22 +164,30 @@ function showerSet(base,upper,x,z,d,spec,bath) {
     base.box(x+116,mid+75,mixer-61,17,27,78,chrome,5)
   }
   const bar=spec.rain?mid:rail
-  for (const y of [989,1820]) (y<1050?base:upper).rod(x,bar,y,x+70,bar,y,14,chrome)
-  base.rod(x+70,bar,spec.rain?mixer:953,x+70,bar,1050,11,chrome)
-  upper.rod(x+70,bar,1050,x+70,bar,spec.rain?2070:1850,11,chrome)
-  upper.rod(x+70,bar,1390,x+94,rail,1390,17,chrome)
-  upper.rod(x+84,rail,1330,x+119,rail,1528,13,chrome,18)
-  upper.rod(x+108,rail,1542,x+142,rail,1532,55,chrome)
-  upper.rod(x+142,rail,1532,x+145,rail,1531,47,'#777976')
+  for (const y of [1370,1970]) upper.rod(x,bar,y,x+70,bar,y,14,chrome)
+  if (spec.rain) base.rod(x+70,bar,mixer,x+70,bar,1050,11,chrome)
+  upper.rod(x+70,bar,spec.rain?1050:1300,x+70,bar,spec.rain?2180:2030,11,chrome)
+  const grip=spec.rain?1530:1690
+  upper.rod(x+70,bar,grip,x+94,rail,grip,17,chrome)
+  upper.rod(x+84,rail,grip-60,x+119,rail,grip+138,13,chrome,18)
+  upper.rod(x+108,rail,grip+152,x+142,rail,grip+142,51,chrome,55,28)
+  upper.rod(x+142,rail,grip+142,x+145,rail,grip+141,47,'#a7a6a0',47,28)
+  for (const count of [8,16]) for (let i=0;i<count;i++) {
+    const angle=i*2*Math.PI/count
+    const u=rail+count*2.3*Math.cos(angle),v=count*2.2*Math.sin(angle)
+    upper.box(x+144+v/3,u-2,grip+139+v,4,4,4,'#44433f')
+  }
   // The hose hangs from the diverter and returns to the handpiece.
   const low=bath?365:432
   upper.tube([[x+93,mid+55,mixer],[x+135,mid+46,low+120],
-    [x+171,mid+98,low],[x+147,rail+71,low+48],[x+96,rail+51,965],[x+84,rail,1336]],7,chrome)
+    [x+171,mid+85,low],[x+177,rail+51,low+78],[x+96,rail+26,965],[x+84,rail,grip-54]],7,chrome)
   if (!spec.rain) return
-  upper.rod(x+70,mid,2070,x+404,mid,2070,13,chrome)
-  upper.round(x+394,mid,2040,15,30,chrome)
-  upper.round(x+394,mid,2020,118,22,chrome)
-  upper.round(x+394,mid,2017,109,4,'#929693')
+  upper.rod(x+70,mid,2180,x+404,mid,2180,12,chrome)
+  upper.round(x+394,mid,2148,15,32,chrome)
+  upper.box(x+269,mid-125,2133,250,250,17,chrome,7)
+  upper.box(x+277,mid-117,2130,234,234,4,nickel)
+  for (let i=-4;i<=4;i++) for (let j=-4;j<=4;j++)
+    upper.box(x+391+i*24,mid-3+j*24,2128,6,6,3,'#4c4a45')
   // MD 415 curved corner shelf on the solid end of the wet area.
   const side=spec.reverseCorner?-1:1, edge=side>0?z:z+d
   const arc=Array.from({length:13},(_,i)=>{
@@ -142,85 +199,110 @@ function showerSet(base,upper,x,z,d,spec,bath) {
   for (const [u,v] of [arc[0],arc.at(-1)]) upper.round(u,v,1188,6,15,chrome)
 }
 
-export function bathroom(layer,item,furnished,spec) {
-  const [kind,x,z,w,d,side]=item
-  if ((kind==='basin' || kind==='wc') && Math.abs(w)===90) {
-    const flip=w<0
-    return bathroom(id=>layer(id,0,0,flip,true),[kind,flip?-z:z,x,0],furnished,spec)
-  }
-  if ((kind==='bath' || kind==='shower') && d>w) {
-    return bathroom(id=>layer(id,0,0,false,true),[kind,z,x,d,w],furnished,spec)
-  }
-  if (side==='right' || w===180) {
-    const flipped=kind==='shower' ? [kind,-x-w,z,w,d] : [kind,-x,z,0]
-    // Build a right-wall fixture in reflected coordinates, then reflect its batch once.
-    return bathroom(id=>layer(id,0,0,true),flipped,furnished,spec)
-  }
-  const {base,upper,glass}=layer('bath')
-  const vanity=layer('vanity').upper, decor=furnished?layer('bathDecor').upper:null
-  const {box,bowl,round,block} = base
-  if (kind==='basin') {
-    basin(base,x,z,furnished)
-    if (spec.under) {
-      // The inset rim surrounds the bowl, leaving the mixer and drain clear.
-      for (const dz of [-355,300]) box(x-220,z+dz,817,440,55,47,p.stone,4)
-      for (const dx of [-220,149]) box(x+dx,z-300,855,71,600,10,p.stone,3)
-    }
-    if (furnished) mirrorCabinet(vanity,decor,item)
-    else {
-      const {front,start,width,bottom,height}=mirrorBounds(item,true)
-      vanity.box(x-220,start-6,bottom-6,154,width+12,height+12,p.frame,4)
-      vanity.box(front-4,start,bottom,4,width,height,p.mirror)
-      vanity.box(front,start+width/2-2,bottom,3,4,height,p.steel)
-      vanity.box(x-220,start-12,1070,190,width+24,26,p.stone,4)
-    }
-    return
-  }
-  if (kind==='wc') {
-    if (spec.integrated) {
-      // Flat Natural one-piece bowl, low lid and a narrow hinge trim.
-      bowl(x+330,z,[[0,475,264,86],[160,536,289,89],[330,652,378,148],
-        [399,658,384,150],[411,642,372,145]],p.trim)
-      box(x+3,z-165,390,240,330,66,p.trim,24)
-      box(x+177,z-174,420,474,348,41,'#fffefa',20)
-      box(x+159,z-159,454,16,318,4,p.steel)
-      box(x+43,z-80,455,24,160,3,p.frame)
-      block(x,z-192,660,384)
-      return
-    }
-    box(x+67,z-162,0,440,324,341,p.trim,96)
-    box(x+60,z-193,247,595,386,182,p.trim,90)
-    box(x+60,z-193,432,595,386,58,'#f7fafa',28)
-    if (spec.bidet) {
-      box(x+10,z-190,72,226,380,348,p.trim,42)
-      box(x+14,z-191,425,221,382,87,p.trim,23)
-      box(x+28,z-74,510,44,148,4,'#b4bdbe',2)
-    } else {
-      box(x,z-222,330,180,444,382,p.trim,28)
-      round(x+82,z,711,31,5,p.steel)
-    }
-    block(x,z-222,180,444)
-    block(x+60,z-193,595,386)
-    return
-  }
-  const bath = kind==='bath'
-  if (bath) {
-    bowl(x+w/2,z+d/2,[
-      [0,w-10,d-10,23],[476,w-10,d-10,23],[482,w,d,25],[504,w,d,25],[510,w-12,d-12,28],
-      [510,w-152,d-146,125],[494,w-178,d-174,125],[177,w-312,d-242,184],
-      [137,w-349,d-272,183],[120,w-418,d-312,170],
-    ],p.trim)
-    round(x+260,z+d/2,120,40,6,p.steel)
-    base.occluders.push([[x,0,z+d-75],[x+w,510,z+d]])
-    block(x,z,w,d)
+// The ceramic apron has a recessed shelf facing the dry side of the room.
+// In the second bath of 113 and the right-hand penthouse alcove it faces
+// the opposite way. Keep the mixer at the same end of the tub.
+function tub(base,x,z,w,d,reverse) {
+  const {bowl,box,round,block}=base
+  bowl(x+w/2,z+d/2,[
+    [457,w-10,d-10,16],[466,w,d,18],[502,w,d,18],[510,w-12,d-12,20],
+    [510,w-152,d-146,80],[494,w-178,d-174,82],[177,w-312,d-242,136],
+    [137,w-349,d-272,146],[120,w-418,d-312,124],
+  ],ceramic)
+  round(x+260,z+d/2,120,40,6,p.steel)
+  const panel=reverse?z+8:z+d-26
+  const left=w*.55, right=w*.86
+  box(x,panel,2,left,18,455,ceramic)
+  box(x+right,panel,2,w-right,18,455,ceramic)
+  box(x+left,panel,2,right-left,18,61,ceramic)
+  box(x+left,panel,350,right-left,18,107,ceramic)
+  const inset=reverse?panel+18:panel-103
+  for (const u of [left-8,right]) box(x+u,inset,63,8,103,287,ceramic)
+  for (const y of [55,350]) box(x+left,inset,y,right-left,103,8,ceramic)
+  box(x+left,reverse?inset+103:inset-8,63,right-left,8,287,'#e1dfd9')
+  box(x,panel,457,w,18,5,p.seam)
+  block(x,z,w,d)
+}
+
+function showerScreen({base,glass,upper},x,z,w,d) {
+  const edge=z+d-8, post=x+w*.53
+  base.box(x,z,3,w,d,9,sample('IR SPO WHITE','bathTile'))
+  floorDrain(base,x+318,z+d-222,13)
+  base.box(x,edge-11,4,w*.53,22,17,p.steel)
+  glass.box(x,edge-5,20,w*.53,10,2270,p.mirror)
+  upper.box(x,edge-10,2285,w,20,22,p.steel)
+  for (const u of [x+3,post-9]) upper.box(u,edge-11,16,18,22,2275,p.steel)
+  base.block(x,edge-7,w*.53,15)
+  // The other leaf is parked against the return, clear of the entrance.
+  const length=Math.min(w*.47,d-60)
+  glass.box(x+w-30,edge-length,20,10,length,2265,p.mirror)
+  for (const u of [edge-length,edge-18]) upper.box(x+w-34,u,20,18,18,2270,p.steel)
+  for (const u of [edge-length+61,edge-61])
+    base.rod(x+w-25,u,960,x+w-95,u,960,11,p.steel)
+  base.rod(x+w-95,edge-length+61,960,x+w-95,edge-61,960,10,p.steel)
+}
+
+function toilet(base,x,z,spec) {
+  const {box,bowl,round,block}=base
+  const {bidet,integrated}=spec
+  bowl(x+330,z,[[0,493,274,118],[154,538,299,117],[332,652,378,145],
+    [390,658,384,150],[403,644,372,147]],ceramic)
+  const back=integrated?155:bidet?199:180
+  bowl(x+(back+651)/2,z,[[403,637-back,337,124],[418,643-back,342,126]],p.frame)
+  bowl(x+(back+651)/2,z,[[418,651-back,351,126],[428,651-back,351,128],
+    [integrated?455:463,638-back,340,126]],ceramic)
+  if (bidet) {
+    box(x+5,z-174,205,232,348,integrated?250:274,ceramic,24)
+    box(x+28,z-80,integrated?454:478,24,160,4,p.steel,2)
+    box(x+back,z-152,integrated?454:478,12,304,4,nickel)
+    if (integrated) box(x+568,z-43,455,19,86,2,nickel,1)
   } else {
-    box(x,z,4,w,d,20,sample('IR SPO WHITE','bathTile'))
-    box(x+126,z+157,26,113,113,4,p.steel)
-    box(x,z+d-15,0,w*.53,28,24,p.steel)
-    glass.box(x,z+d-10,16,w*.53,14,2090,p.mirror)
-    upper.box(x+w*.53,z+d-18,0,24,30,2120,p.steel)
-    block(x,z+d-13,w*.53,18)
+    box(x+5,z-209,312,175,418,402,ceramic,26)
+    box(x+4,z-213,709,178,426,6,p.frame)
+    box(x,z-218,715,184,436,38,ceramic,15)
+    round(x+82,z,752,28,5,p.steel)
   }
-  showerSet(base,upper,x,z,d,spec,bath)
-  if (furnished) bathShelves(vanity,decor,x,z,w)
+  block(x,z-222,180,444)
+  block(x+60,z-193,600,386)
+  base.occluders.push([[x+90,0,z-145],[x+583,404,z+145]])
+  if (spec.paper) {
+    paperHolder(base,spec.paper,spec.master)
+    const sign=spec.paper.side
+    if (spec.cleaner) {
+      // Leave the outlet clear on the reversed 113 installation.
+      const at=z+sign*(sign>0?213:283)
+      base.rod(x,at,787,x+69,at,787,19,p.steel)
+      base.rod(x+69,at,754,x+69,at,889,13,p.steel)
+      base.rod(x+69,at,889,x+69,at-sign*68,889,16,p.steel)
+      base.rod(x,at,472,x+44,at,472,20,p.steel)
+      base.tube([[x+44,at,472],[x+69,at,130],[x+123,at+sign*38,112],
+        [x+146,at+sign*55,315],[x+69,at,754]],6,p.steel)
+    }
+  }
+}
+
+export function bathroom(layer,item,spec,tile) {
+  const [kind,x,z,w,d,side]=item
+  const wet=kind==='bath' || kind==='shower'
+  const swap=wet?d>w:Math.abs(w)===90
+  // The long 197-P stall opens at the top of the plan, opposite the mixer.
+  const flip=wet?side==='right' || (kind==='shower' && swap):w===180 || w===-90
+  // Author the fittings once against the left wall. Transform their
+  // entire layer, including collision and shadow bounds, in model.orient.
+  const parts=id=>layer(id,flip,swap)
+  const {base,upper}=parts('bath')
+  const length=swap?d:w,depth=swap?w:d
+  const u=swap?z:x,v=swap?x:z
+  const left=flip?-u-(wet?length:0):u
+  if (kind==='basin') {
+    basin(base,left,v,spec.cabinet,tile)
+    mirrorCabinet(parts('vanity').upper,spec.cabinet)
+    if (spec.bar) towelBar(upper,spec.bar)
+  } else if (kind==='wc') {
+    toilet(base,left,v,spec)
+  } else if (wet) {
+    if (kind==='bath') tub(base,left,v,length,depth,spec.reverseApron)
+    else showerScreen(parts('bath'),left,v,length,depth)
+    showerSet(base,upper,left,v,depth,spec,kind==='bath')
+  }
 }

@@ -41,6 +41,10 @@ SHEETS = {
     225: ('44L', (28,'45L')),
 }
 
+# Terraces that the wall lines of a sheet close off, although they are open
+# to the sky: the rear terrace of the 192-P home, sheet 64 of building 214.
+TERRACES = {(214, 29): (266.08, 363.37, 270.38, 368.53)}
+
 
 def read_panel(document, code):
     code = str(code)
@@ -107,11 +111,13 @@ def elements(panel, dx, dy):
     return walls, windows, lifts
 
 
-def footprint(walls):
+def footprint(walls, terrace=None):
     # Close small gaps in axis-aligned wall/frame lines, remove interior detail.
     filled = union_all([box(x-.9, y-.9, r+.9, b+.9) for x,y,r,b in (w.bounds for w in walls)])
     shape = max(get_parts(filled), key=lambda p:p.area)
     shell = Polygon(shape.exterior).buffer(-.85, join_style='mitre').simplify(.26)
+    if terrace:
+        shell = shell.difference(box(*terrace))
     points = list(orient(shell, -1).exterior.coords[:-1])
     vertical = [abs(a[0]-b[0]) < abs(a[1]-b[1]) for a, b in zip(points, points[1:]+points[:1])]
     ring = [[round(v, 2) for v in point] for i, point in enumerate(points) if vertical[i] != vertical[i-1]]
@@ -165,7 +171,7 @@ def extract():
                     panel = read_panel(doc, code)
                     u, v = register(ref, panel)
                     walls, windows, lifts = elements(panel, x+u/8, y+v/8)
-                    ring = footprint(walls)
+                    ring = footprint(walls, TERRACES.get((n, top)))
                     shape = Polygon(ring)
                     assert towers[n].intersection(shape).area > .72*shape.area, (n, code)
                     above = Polygon(result[n][0]['ring']) if result[n] else Polygon()

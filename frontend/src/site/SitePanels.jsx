@@ -1,12 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { overview, site3D } from '../workspace.js'
 import './sitePanels.css'
 
 const Site3D = lazy(()=>import('./Site3D.jsx'))
 
-export function SitePanels({ active, children, ...props }) {
+export function SitePanels({ active, saved, children, ...props }) {
   const showingPlan = active.id === overview.id
-  const saved = useRef({})
   const [visited, setVisited] = useState(showingPlan)
   useEffect(() => {
     if (showingPlan) setVisited(true)

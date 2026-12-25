@@ -154,8 +154,8 @@ function south(m) {
   const cut = points.findIndex(p=>p[0]===447.2)
   for (let i=2;i<points.length-5;i++) {
     const a = points[i], b = points[i+1]
-    if (i===cut) tunnel(m,b,a,y,1)
-    else if (i===3) tunnel(m,b,a,y,'')
+    if (i===cut) m.facility('주차장 입구 1',()=>tunnel(m,b,a,y,1))
+    else if (i===3) m.facility('상가 주차장 입구',()=>tunnel(m,b,a,y,''))
     else if (i===2) retaining(m,[457.8,545],b,y)
     else retaining(m,a,b,y)
   }
@@ -186,16 +186,18 @@ function south(m) {
   for (const x of [428.3,443.2]) m.beam([x,606],[x,575],y+.029,y+.04,.17,trim)
   for (let z=552;z<606;z+=5) m.beam([431.1,z],[431.1,z+2.42],y+.03,y+.04,.14,trim)
   crossing(m,[416.2,602.7],[443.4,602.7],y,3.9)
-  pickup(m,[444.98,582.2],[444.98,591.04],y)
-  pickup(m,[444.98,591.04],[444.98,599.88],y)
-  booth(m,441.9,556.7,y)
-  m.sign([439.73,559.69],[439.73,553.7],y+.21,y+.75,'셔틀스테이션 1')
+  m.facility('어린이 버스 승하차 구역 1',()=>pickup(m,[444.98,582.2],[444.98,591.04],y))
+  m.facility('어린이 버스 승하차 구역 2',()=>pickup(m,[444.98,591.04],[444.98,599.88],y))
+  m.facility('경비실 1 · 셔틀스테이션 1',()=>{
+    booth(m,441.9,556.7,y)
+    m.sign([439.73,559.69],[439.73,553.7],y+.21,y+.75,'셔틀스테이션 1')
+  })
   for (const x of [445,451]) {
     m.hedge([x,549],[x,567],y,.83,true)
     for (const z of [552,560,566]) m.tree([x,z],2.35,2,y)
   }
-  elevator(m,...fixtures.lift[0],y,-1)
-  retail(m)
+  elevator(m,1,y,-1)
+  m.facility('근린생활시설 1',()=>retail(m))
   portico(m,[[398,598.6],[414.5,598.6],[457.8,598.6]],y,4.24,3.5)
   for (let x=400.1;x<414;x+=2.55)
     m.box(x,596.4,x+.94,598.12,y,3.06,trim,stone,'tile')
@@ -205,7 +207,7 @@ function south(m) {
   m.hedge([396,604.8],[412.8,604.8],y,.55)
   m.hedge([448.7,604],[454,604],y,.81,true)
   for (const x of [450,454.4]) m.tree([x,603],2.7,0,y)
-  for (let i=0;i<3;i++) m.tree([404+4*i,594],3.2,i,0)
+  for (let i=0;i<3;i++) m.tree([404+4*i,594.6],2,i,0)
   // The public crossing and short approach through the park strip.
   m.box(384,606,517,627,-6.64,y-.013,stone,'#95ae74')
   m.floor(rectangle(384,606,517,610.6),y,trim,'paver')
@@ -227,7 +229,7 @@ function east(m) {
   const y = level.east, points = courts.east
   for (let i=0;i<points.length-2;i++) {
     const a = points[i], b = points[i+1]
-    if (i===8) tunnel(m,b,a,y,2)
+    if (i===8) m.facility('주차장 입구 2',()=>tunnel(m,b,a,y,2))
     else if (i!==4 && i!==6) retaining(m,a,b,y)
   }
   m.floor([[894.5,482.2],[921,482.2],[936,482.8],[936,489],[934.4,498.1],[894.5,499.4]],y+.018,asphalt,'asphalt')
@@ -236,15 +238,17 @@ function east(m) {
   // Four outdoor retail bays beside the crosswalk (one accessible).
   m.floor(rectangle(901.1,498.8,924.8,524.5),y+.021,asphalt,'asphalt')
   crossing(m,[907.5,501.4],[918,501.4],y)
-  parking(m,fixtures.outdoor,y+.045)
+  m.facility('상가 옥외 주차장',()=>parking(m,fixtures.outdoor,y+.045))
   for (const z of [506.56,509.63,512.69,516.17])
     m.beam([923.8,z-1.08],[923.8,z+1.08],y+.046,y+.2,.39,metal)
   m.floor([[909,482],[914,479],[920,479],[924,482]],y+.055,'#82a456')
   m.hedge([913,481],[920.5,481],y+.05,.73,true)
-  booth(m,899.1,478.4,y,true)
-  m.sign([902.58,480.38],[902.58,476.42],y+.2,y+.7,'셔틀스테이션 2')
-  pickup(m,[909.54,476.5],[918.44,476.5],y)
-  m.stairs([916.3,467.1],[894.5,461.2],6.5,y,0,22,2,true)
+  m.facility('경비실 2 · 셔틀스테이션 2',()=>{
+    booth(m,899.1,478.4,y,true)
+    m.sign([902.58,480.38],[902.58,476.42],y+.2,y+.7,'셔틀스테이션 2')
+  })
+  m.facility('어린이 버스 승하차 구역 3',()=>pickup(m,[909.54,476.5],[918.44,476.5],y))
+  m.facility('외부 계단 7',()=>m.stairs([916.3,467.1],[894.5,461.2],6.5,y,0,22,2,true))
   // Emergency ramp curving up behind external stair 7.
   const ramp = [
     [[924,472],[931.3,470],y+.025],[[920.6,464],[927.5,468],-2.14],
@@ -262,18 +266,20 @@ function east(m) {
   m.hedge([898,468],[910,470.2],y,.9,true)
   m.hedge([915,471],[920.6,470],y,.92)
   m.tree([919.4,470],2.5,0,y)
-  elevator(m,...fixtures.lift[1],y,1)
+  elevator(m,2,y,1)
   portico(m,[[897.1,504],[897.1,500.4],[897.1,481.6],[897.1,475.8]],y,4.81)
   m.sign([898.4,498.6],[898.4,483.5],3.72,4.67,brand,'#433f3a')
-  m.wall([900.2,501],[900.2,524.8],y+.21,-.39,trim,'glass',5)
-  m.beam([900.1,501],[900.1,524.8],-.5,.02,1.31,dark)
+  m.facility('근린생활시설 3',()=>{
+    m.wall([900.2,501],[900.2,524.8],y+.21,-.39,trim,'glass',5)
+    m.beam([900.1,501],[900.1,524.8],-.5,.02,1.31,dark)
+  })
 }
 
 function north(m) {
   const y = level.north, points = courts.north
   for (let i=0;i<points.length-1;i++) {
     const a = points[i], b = points[i+1]
-    if (i===6) tunnel(m,b,a,y,3)
+    if (i===6) m.facility('주차장 입구 3',()=>tunnel(m,b,a,y,3))
     else if (i===3) m.wall(a,b,y,0,stone)
     else retaining(m,a,b,y)
   }
@@ -289,15 +295,17 @@ function north(m) {
   for (const [x,z] of [[542,316],[542,322],[550,314]]) m.tree([x,z],2.7,2,y)
   // A broad open stair beside the B1 sentry box. Its upper part
   // continues into the notch below 223, not into the vehicle lanes.
-  m.stairs([545,335],[545,350.1],11.76,y,0,34,3,true)
-  booth(m,553.2,335.1,y)
-  m.sign([555.3,331.62],[551.1,331.62],y+.18,y+.74,'셔틀스테이션 3')
-  pickup(m,[577.05,334.29],[585.94,334.29],y)
-  pickup(m,[590.38,332.37],[590.38,323.5],y)
-  m.marking([571.22,316.14],[573.87,317.08],y+.068,1.05,'승하차')
+  m.facility('외부 계단 8',()=>m.stairs([545,335],[545,350.1],11.76,y,0,34,3,true))
+  m.facility('경비실 3 · 셔틀스테이션 3',()=>{
+    booth(m,553.2,335.1,y)
+    m.sign([555.3,331.62],[551.1,331.62],y+.18,y+.74,'셔틀스테이션 3')
+  })
+  m.facility('어린이 버스 승하차 구역 4',()=>pickup(m,[577.05,334.29],[585.94,334.29],y))
+  m.facility('어린이 버스 승하차 구역 5',()=>pickup(m,[590.38,332.37],[590.38,323.5],y))
+  m.facility('어린이 승하차 구역 6',()=>m.marking([571.22,316.14],[573.87,317.08],y+.068,1.05,'승하차'))
   m.wall([591.9,340.26],[574,340.26],y+.12,-1.86,trim,'glass',3.2)
   m.beam([592,340.1],[574,340.1],-2.13,-1.65,1.42,dark)
-  elevator(m,...fixtures.lift[2],y,-1)
+  elevator(m,3,y,-1)
   portico(m,[[591,337.5],[581.5,337.5],[573.4,337.5],[555.7,337.5],[550.6,337.5]],y,4.14,2.33)
   m.sign([572.4,336.28],[556.8,336.28],3.02,4.02,brand,'#453f39')
   const turn = arc(550.6,326.6,11.5,10.9,90,180,14)
@@ -310,7 +318,7 @@ function north(m) {
 }
 
 export function entrances(m) {
-  south(m)
-  east(m)
-  north(m)
+  m.facility('주출입구 1',()=>south(m))
+  m.facility('주출입구 2',()=>east(m))
+  m.facility('주출입구 3',()=>north(m))
 }

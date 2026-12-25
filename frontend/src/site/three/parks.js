@@ -3,7 +3,7 @@ import { edge, rectangle } from './geometry.js'
 import { arc, between } from './places.js'
 import { metal, stone, trim, wood } from './details.js'
 import { cafe } from './plazas.js'
-import { playAreas } from './fixtures.js'
+import { exercise, playAreas, playName, workoutName } from './fixtures.js'
 
 function curve(nodes,n) {
   return new CatmullRomCurve3(nodes.map(([x,z])=>new Vector3(x,0,z)))
@@ -155,7 +155,7 @@ function art(m) {
 
 export const shelters = [[567,480],[582,488],[853,420]]
 
-function neighborhood(m) {
+function nature(m) {
   water(m,[[714,483],[705,477],[706,471],[717,466],[730,462],[735,456],[730,450],[722,451]],2.2)
   water(m,[[707,483],[711,491],[721,493],[735,486],[746,485],[751,477]],2.4)
   ribbon(m,curve([[707,453],[726,455],[749,453]],8),6.4,.26,trim,'paver')
@@ -168,8 +168,13 @@ function neighborhood(m) {
   for (const [x,z,r,s] of [[718,462,3.4,1],[738,464,2.9,0],[745,494,3.5,3],[751,471,2.4,1],
     [730,475,2.65,0],[702,492,2.5,0],[724,503,3.1,4],[832,433,3.3,4],[861,409,3.1,1]])
     m.tree([x,z],r,s)
+}
+
+function neighborhood(m) {
+  m.facility('네이처필드',()=>nature(m))
+  const field = x=>x<650 ? '커뮤니티필드' : x<800 ? '네이처필드' : '포레스트필드'
   for (const [x,z,rx,rz] of [[715,483,20,15],[728,434,19,15],[850,421,23,14],
-    [835,412,10,8],[860,430,11,7],[563,477,9,10],[580,488,10,9],[592,473,9,8]]) {
+    [835,412,10,8],[860,430,11,7],[563,477,9,10],[580,488,10,9],[592,473,9,8]]) m.facility(field(x),()=>{
     const path = arc(x,z,rx,rz,0,360,32)
     ribbon(m,path,2.5,.049,trim,'paver')
     for (const a of [16,190]) {
@@ -181,8 +186,8 @@ function neighborhood(m) {
       const u=x+d*rx*.51, v=z+d*rz*.3
       if (shelters.every(([a,b])=>Math.hypot(a-u,b-v)>7)) m.tree([u,v],3.4,d<0?0:3)
     }
-  }
-  for (const [cx,cz] of shelters) {
+  })
+  for (const [cx,cz] of shelters) m.facility(field(cx),()=>{
     const roof = arc(cx,cz,4,4,0,360,14)
     m.solid(roof.slice(0,-1),.02,.12,stone,wood)
     m.solid(roof.slice(0,-1),2.91,3.17,trim,stone)
@@ -192,7 +197,7 @@ function neighborhood(m) {
     }
     for (const [x,z] of arc(cx,cz,3.51,3.51,0,300,5)) m.box(x-.09,z-.09,x+.09,z+.09,0,2.92,wood)
     cafe(m,cx,cz,.12)
-  }
+  })
 }
 
 // A5-1019: the first nursery has a recessed central entrance. The
@@ -306,10 +311,25 @@ function play(m,x,z,k,index) {
     m.solid(arc(...p,.63*k,.63*k,0,330,11),0,.37*k,wood,trim)
 }
 
+// Painted areas between play equipment and paths share the same hover
+// target as their raised geometry. The field boundaries are approximate.
+export const playPads = [[-6,3,13,'#e7bd87'],[6,-2,11,'#d98962'],[-2,-7,8,'#f3ac6f']]
+export function gardenArea(x,z) {
+  const inside = (u,v,a,b)=>((x-u)/a)**2+((z-v)/b)**2<=1
+  for (const [i,[u,v,k]] of playAreas.entries())
+    if (playPads.some(([dx,dz,r])=>inside(u+dx*k,v+dz*k,r*k,r*k))) return playName(i)
+  for (const [i,[u,v]] of exercise.entries()) if (inside(u,v,10,7)) return workoutName(i)
+  if (inside(250,421,30,21)) return '아트필드'
+  if (inside(435,412,65,39)) return '시그니처필드'
+  if (inside(576,483,26,19)) return '커뮤니티필드'
+  if (inside(724,474,32,26) || inside(728,434,19,15)) return '네이처필드'
+  if (inside(850,421,26,17)) return '포레스트필드'
+}
+
 export function parks(m) {
-  signature(m)
-  art(m)
+  m.facility('시그니처필드',()=>signature(m))
+  m.facility('아트필드',()=>art(m))
   neighborhood(m)
-  daycarePlots.forEach((plot,i)=>daycare(m,plot,i))
-  playAreas.forEach(([x,z,k],i)=>play(m,x,z,k,i))
+  daycarePlots.forEach((plot,i)=>m.facility('어린이집 '+(i+1),()=>daycare(m,plot,i)))
+  playAreas.forEach(([x,z,k],i)=>m.facility(playName(i),()=>play(m,x,z,k,i)))
 }

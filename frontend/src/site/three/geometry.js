@@ -6,6 +6,7 @@ import { metres } from '../siteMetrics.js'
 // Ground plans use A3 points. All meshes and camera coordinates use metres,
 // with +x to the right and +z towards the bottom of the site drawing.
 export const toWorld = ([x,y]) => [(x-527)*metres,(y-435)*metres]
+export const toPlan = ({x,z}) => [x/metres+527,z/metres+435]
 export const rectangle = (x,z,r,b) => [[x,z],[x,b],[r,b],[r,z]]
 
 export function contains(ring,[x,z]) {
@@ -77,5 +78,22 @@ export function surfaces() {
     geometry.computeBoundingBox()
     return geometry
   }
-  return {panel,quad,cap,block,build}
+  return {panel,quad,cap,block,build,get vertexCount(){return positions.length/3}}
+}
+
+// The point a fraction of the way from p to q.
+export const mixed = (p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]
+
+// Fractions of the way from p to q that lie outside a ring.
+export function outside(ring,p,q) {
+  const cuts = [0,1]
+  ring.forEach(([a,b],i)=>{
+    const [c,d] = ring[(i+1)%ring.length]
+    const det = (q[0]-p[0])*(d-b)-(q[1]-p[1])*(c-a)
+    if (Math.abs(det)<1e-9) return
+    const t = ((a-p[0])*(d-b)-(b-p[1])*(c-a))/det, s = ((a-p[0])*(q[1]-p[1])-(b-p[1])*(q[0]-p[0]))/det
+    if (t>0 && t<1 && s>=0 && s<=1) cuts.push(t)
+  })
+  cuts.sort((a,b)=>a-b)
+  return cuts.slice(1).map((t,i)=>[cuts[i],t]).filter(([a,b])=>!contains(ring,mixed(p,q,(a+b)/2)))
 }

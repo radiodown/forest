@@ -1,3 +1,4 @@
+import { wideBoards } from './flooring.js'
 import { optionData } from './optionData.js'
 
 const airGrades=['일반','일반 공기청정','고급','고급 공기청정']
@@ -94,9 +95,9 @@ function lighting(lights,selection) {
     group('lightLiving','거실 조명',[
       choice('living','거실',lights.living),
       ...(lights.kitchen ? [choice('livingKitchen','거실·주방',lights.kitchen)] : []),
-    ]),
+    ],'거실 기본등을 우물천장·벽·커튼박스 간접조명으로 교체합니다.'),
     toggle('lightBedroom','침실 조명',byLayout(lights.bedrooms,selection),'앰버 조명 · 안방 650 / 침실 500 mm'),
-    toggle('lightBath','욕실 살균 조명',lights.baths),
+    toggle('lightBath','욕실 살균 조명',lights.baths,'거울장 하부 센서등 · 3D에서는 간접조명으로 표시'),
     toggle('downlight','고급 다운라이트',byKitchen(lights.downlight,selection),'현관·복도·주방 · 드레스룸은 특화 선택 시 적용'),
   ]
 }
@@ -110,18 +111,18 @@ export function optionSections(typeId,selection={}) {
   const {entry,entryFinish,kitchen,stone,ceramic,living,hall,floor,wardrobePage,powderPage,
     dress,dress4,bedroom,fridge,fridgeSides,hood,tap,bowl,lights,curtains,windows}=data
   const layout=[
-    toggle('entry','현관중문',entry,small?'3연동 슬라이딩':dualEntry?'원슬라이딩 · 메인·서브현관':'원슬라이딩'),
+    toggle('entry','현관중문',entry,small?'신발장 옆 가벽 철거 · 3연동 슬라이딩':dualEntry?'원슬라이딩 · 메인·서브현관':'원슬라이딩'),
     toggle('kitchen','주방특화',kitchen[0],kitchen[1]),
   ]
   if (bedroom) layout.push(group('bedroom','침실특화',[
     choice('closet','붙박이장형',bedroom[0],'침실 3 붙박이장'),
-    choice('storage','수납강화형',bedroom[1],small?'침실 2 드레스룸·스터디룸':'침실 2 드레스룸·멀티룸'),
+    choice('storage','수납강화형',bedroom[1],small?'침실 2 드레스룸 · 스터디룸 유리문':'침실 2 드레스룸 · 복도 쪽 멀티룸 유리문'),
   ]))
-  const dressNote=typeId==='84B'?'드레스룸·파우더룸 통합 · 안방 쪽 원슬라이딩 도어'
-    :'조명형 벽판넬 시스템가구·슬라이딩 도어·조명'
+  const dressNote=typeId==='84B'?'드레스룸·파우더룸 통합 · 화장대 · 안방 쪽 세로살 유리문'
+    :'화장대 · 조명형 벽판넬 시스템가구 · 세로살 원슬라이딩 도어 · 조명'
   layout.push(Array.isArray(dress) ? group('dress','드레스룸특화',[
-    choice('multi','멀티룸형',dress[0],'드레스룸 고급화와 멀티룸'),
-    choice('wrap','수납형',dress[1],'드레스룸 통합 연장'),
+    choice('multi','멀티룸형',dress[0],'드레스룸 고급화 · 멀티룸 · 파우더룸 세로살 유리문'),
+    choice('wrap','수납형',dress[1],'드레스룸 통합 연장 · 파우더룸 세로살 유리문'),
     choice('split','파우더형',dress[2],'드레스룸 변경과 유리 장식장'),
   ]) : toggle('dress',dress4?'드레스룸특화 · 침실 1':
     dualEntry?'드레스룸특화 · 침실 4':'드레스룸특화',dress,dressNote))
@@ -134,7 +135,7 @@ export function optionSections(typeId,selection={}) {
     ...group('powder','파우더장',[choice('standing','입식',0,'하부 서랍장')],
       '기본 좌식은 스툴을 포함합니다.'),
     disabled:!!(selection.dress || selection.dress4) && typeId!=='113',
-    reason:'드레스룸특화를 해제하면 선택할 수 있습니다.',
+    reason:'드레스룸특화에 화장대가 포함됩니다. 입식 변경은 특화를 해제하면 선택할 수 있습니다.',
   })
 
   const finishes=[
@@ -145,7 +146,7 @@ export function optionSections(typeId,selection={}) {
       ...(stone ? [choice('stone','엔지니어드 스톤',byKitchen(stone,selection),small?'상판·벽':'벽')] : []),
       choice('ceramic','세라믹 타일',byKitchen(ceramic,selection),'상판·벽'),
     ]),
-    group('floor','마루(국산)',[choice('misty','미스티 그레이',floor),choice('kencha','켄챠 그레이',floor)],
+    group('floor','마루(국산)',Object.entries(wideBoards).map(([id,label])=>choice(id,label,floor)),
       '동화자연마루'),
   ]
   const kitchenGear=[

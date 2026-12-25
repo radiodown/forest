@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Building2, CircleParking, Compass, DraftingCompass, Pause, Play, Ruler, SkipBack, Sun,
+  AppWindow, Building2, CircleParking, Compass, DraftingCompass, Pause, Play, Ruler, SkipBack, Sun,
 } from 'lucide-react'
+import { hasModel } from '../unit/types.js'
 import {
   annualDirectMinutes, dayMinutes, daylightProfile, entrances, homeGaps, metres, outlook, parkingNear, sunlight, sunStep,
 } from './siteMetrics.js'
@@ -92,7 +93,7 @@ function EntryPicker({analysis,floor}) {
   </Select>
 }
 
-function HomePicker({analysis,building,onLine}) {
+function HomePicker({analysis,building,onLine,onOutlook}) {
   const {result:{row,storey,id},change}=analysis
   return <>
     <Select label="호 라인" value={building.placements.indexOf(row)}
@@ -108,6 +109,8 @@ function HomePicker({analysis,building,onLine}) {
     </Select>
     {onLine && <button className="site-open-home" title="선택 세대 도면 열기" aria-label="선택 세대 도면 열기"
       onClick={()=>onLine({...row,floor:storey})}><DraftingCompass size={15}/></button>}
+    {onOutlook && hasModel(row.typeId) && <button className="site-open-home" title="선택 세대 창밖 보기" aria-label="선택 세대 창밖 보기"
+      onClick={()=>onOutlook({...row,floor:storey})}><AppWindow size={15}/></button>}
   </>
 }
 
@@ -117,7 +120,7 @@ const duration = minutes => {
   return hours ? `${hours}시간${remainder ? ` ${remainder}분` : ''}` : `${remainder}분`
 }
 
-function SunControls({analysis,building,onLine,active}) {
+function SunControls({analysis,building,onLine,onOutlook,active}) {
   const {result:p,options:{date,minutes},change}=analysis
   const {row,storey}=p
   const year=date.slice(0,4)
@@ -155,7 +158,7 @@ function SunControls({analysis,building,onLine,active}) {
 
   return <>
     <div className="site-choice-line">
-      <HomePicker {...{analysis,building,onLine}}/>
+      <HomePicker {...{analysis,building,onLine,onOutlook}}/>
       <input type="date" aria-label="일조 날짜" value={date} min="1900-01-01" max="2100-12-31"
         onChange={e=>{ if (e.target.value && e.target.validity.valid) setDate(e.target.value) }}/>
       <button onClick={()=>setDate(today())}>오늘</button>
@@ -195,12 +198,12 @@ function SunControls({analysis,building,onLine,active}) {
   </>
 }
 
-function Controls({analysis,building,floor,onLine,active}) {
+function Controls({analysis,building,floor,onLine,onOutlook,active}) {
   const {mode,result:p,change}=analysis
   const {id,selected:s}=p
   switch (mode) {
     case 'gap': return <>
-      <div className="site-choice-line"><HomePicker {...{analysis,building,onLine}}/></div>
+      <div className="site-choice-line"><HomePicker {...{analysis,building,onLine,onOutlook}}/></div>
       <div className="site-choice-line">
         <Select label="비교할 동" value={s.id} onChange={other=>change({other,from:id})}>
           {p.list.map(({id,distance},i)=><option key={id} value={id}>{id}동 · {distance.toFixed(1)}m{!i?' (최근접)':''}</option>)}
@@ -214,13 +217,13 @@ function Controls({analysis,building,floor,onLine,active}) {
     </>
     case 'view': return <>
       <div className="site-choice-line">
-        <HomePicker {...{analysis,building,onLine}}/>
+        <HomePicker {...{analysis,building,onLine,onOutlook}}/>
         <strong>{p.label} · 약 {p.angle}°</strong>
         <span>{p.hit ? '정면 '+p.hit.id+'동까지 약 '+m(p.hit.distance) : '정면에 단지 내 다른 동 없음'}</span>
       </div>
       <span className="site-analysis-note">거실 기준 추정 방향입니다. 선택 층 눈높이와 각 동 최고 높이로 정면을 비교하며 지형·수목·단지 밖 건물은 제외합니다.</span>
     </>
-    case 'sun': return <SunControls {...{analysis,building,onLine,active}}/>
+    case 'sun': return <SunControls {...{analysis,building,onLine,onOutlook,active}}/>
     case 'parking': return !p.origins ? <span>주차 도면을 불러오는 중입니다.</span> : <>
       <div className="site-choice-line">
         <EntryPicker {...{analysis,floor}}/>

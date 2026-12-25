@@ -1,5 +1,6 @@
 import { roomAt, insideRing } from './pointInRoom.js'
-import { ceilingLayout } from './ceilingLayout.js'
+import { ceilingLayout, ceilingTrays } from './ceilingLayout.js'
+import { vanities } from './bathroomLayout.js'
 import { indoorUnits } from './airPositions.js'
 import { optionData } from './optionData.js'
 
@@ -144,13 +145,15 @@ export function wallPanel(plan,face) {
 
 export function optionLayout(plan) {
   const s=plan.selection
-  const air=s.air?indoorUnits(plan):[]
+  const trays=ceilingTrays(plan)
+  const air=s.air?indoorUnits(plan,trays):[]
+  const cabinets=vanities(plan)
   const fridge=plan.fittings.find(f=>f.bay)
   return {
     fridge:s.fridge?fridgeModules(plan.key,s.fridge,fridge.bay):[],
     dishwasher:s.dishwasher?dishwasher(plan):undefined,
     glazing:s.curtains||s.windows?glazing(plan):[],
-    air,ceiling:ceilingLayout(plan,air),
+    air,vanities:cabinets,ceiling:ceilingLayout(plan,air,cabinets,trays),
     entries:s.entryFinish||s.closer ? plan.geometry.openings.filter(o=>o.kind==='door' && o.exterior &&
       [-1,1].some(sign=>{
         const mid=(o.start+o.end)/2,n=o.axis+sign*(o.depth/2+25)

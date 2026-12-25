@@ -77,6 +77,37 @@
 }
 .complex-labels button:is(:hover,[data-hover=true]) { background: #ffe2aa; color: #3f2c19; }
 .complex-labels button[aria-pressed=true] { background: #106bc3; border-color: white; color: white; z-index: 1; }
+.complex-lift-badge, .complex-stats .complex-lift-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.complex-lift-badge {
+  color: #bafff1;
+  vertical-align: top;
+  padding-left: 5px;
+  border-left: 1px solid #ffffff59;
+}
+.complex-lift-badge svg, .complex-lift-count svg { stroke-width: 2.25; }
+.complex-stats .complex-lift-count { color: light-dark(#007462, #60e6cc); }
+.complex-facility {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  max-width: calc(100% - 16px);
+  padding: 4px 9px;
+  border: 1px solid #ffffffab;
+  border-radius: 6px;
+  background: #ffe2aa;
+  color: #3f2c19;
+  box-shadow: 0 2px 6px #33240040;
+  font: 650 12px/18px var(--font-ui);
+  word-break: keep-all;
+  pointer-events: none;
+}
 .complex-pin {
   position: absolute;
   top: -48px;
@@ -143,14 +174,14 @@
 .complex-caption span:last-child { margin-left: auto; }
 .complex-view .complex-home { padding: 14px 16px; gap: 22px; border-top: 1px solid var(--line); }
 .complex-view .complex-home .complex-stats { display: grid; gap: 4px; white-space: nowrap; }
-.complex-stats strong { font-size: 17px; color: var(--strong); }
+.complex-stats strong { display: flex; align-items: center; font-size: 17px; color: var(--strong); }
 .complex-stats span { font-size: 12px; color: var(--dim); }
 .complex-number { min-width: 55px; text-align: center; font-weight: 650; color: var(--blue); }
 .complex-choices .complex-unit { color: white; background: var(--accent); border-color: transparent; }
 .complex-choices .complex-unit:hover { background: var(--accent); filter: brightness(1.12); color: white; }
 @container (max-width: 740px) {
   .complex-view .complex-home { align-items: stretch; flex-direction: column; padding: 10px; gap: 8px; }
-  .complex-view .complex-home .complex-stats { display: flex; gap: 10px; }
+  .complex-view .complex-home .complex-stats { display: flex; flex-wrap: wrap; gap: 4px 10px; }
   .complex-stats strong { font-size: 15px; }
   .complex-caption span:last-child { display: none; }
   .complex-view .complex-toolbar, .complex-view [role="group"] { gap: 4px; }
@@ -180,6 +211,7 @@
   .complex-view .complex-choices { display: grid; grid-template-columns: minmax(0,1fr) 58px 38px 56px; gap: 3px; }
   .complex-choices select:first-child { min-width: 0; }
   .complex-choices :is(select,button) { padding-inline: 1px; }
+  .complex-choices .complex-outlook { grid-column: 1 / -1; }
   .complex-toolbar button { padding: 0 3px; gap: 3px; }
   .complex-zoom { left: 8px; right: auto; }
 }

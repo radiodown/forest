@@ -1,14 +1,24 @@
+import { boardSize, floorTiles } from './flooring.js'
 
-export function FloorPatterns() {
+export function FloorPatterns({floor}) {
+  const [width,length]=boardSize[floor?'wideOak':'oak']
+  const wood=floor==='misty'?'#f0e8df':floor==='kencha'?'#e6dfd7':'#faf6ed'
   return <defs>
+      {/* The outdoor terrace paving has no interior tile specification. */}
       <pattern id="tile" width="350" height="350" patternUnits="userSpaceOnUse">
         <rect width="350" height="350" fill="#e1ebf1" />
         <path d="M0 350V0H350" fill="none" stroke="#c5d4dd" strokeWidth="24" />
       </pattern>
-      <pattern id="boards" width="1200" height="720" patternUnits="userSpaceOnUse">
-        <rect width="1200" height="720" fill="#faf6ed" />
-        <path d="M0 0H1200M0 240H1200M0 480H1200M100 0V240M500 240V480M900 480V720"
-          stroke="#eee8de" strokeWidth="12" />
+      {Object.entries(floorTiles).map(([kind,[w,h]])=>
+        <pattern key={kind} id={kind} width={w} height={h} patternUnits="userSpaceOnUse">
+          <rect width={w} height={h} fill={kind==='entryTile'?'#efece7':'#e1ebf1'}/>
+          <path d={'M0 '+h+'V0H'+w} fill="none" stroke={kind==='entryTile'?'#d9d3cb':'#c5d4dd'} strokeWidth={w*.06}/>
+        </pattern>)}
+      <pattern id="boards" width={length} height={3*width} patternUnits="userSpaceOnUse">
+        <rect width={length} height={3*width} fill={wood}/>
+        {[0,1,2].map(i=><path key={i}
+          d={'M0 '+i*width+'h'+length+'M'+i*length/3+' '+i*width+'v'+width}
+          fill="none" stroke={floor?'#c5b8a8':'#eee8de'} strokeOpacity={floor ? .36 : 1} strokeWidth="7"/>)}
       </pattern>
       <pattern id="shaft" width="120" height="120" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
         <rect width="120" height="120" fill="#c6cfd3" /><path d="M0 0V120" stroke="#849099" strokeWidth="38" />

@@ -1,9 +1,18 @@
 import { memo } from 'react'
 import { distance, format } from './model.js'
+import { isTray } from './ceilingLayout.js'
 
-export const RoomNames = memo(function RoomNames({ plan, rooms, scale, labels, roomAreas, roomSizes }) {
+export const RoomNames = memo(function RoomNames({ plan, rooms, scale, labels, roomAreas, roomSizes, ceiling }) {
+  const trays = ceiling ? plan.installation.ceiling.filter(isTray) : []
+  const lastLight = ceiling && plan.installation.ceiling.findLast(c => c.kind === 'surface')
   return <g className="room-names" textAnchor="middle" dominantBaseline="central">
-    {rooms.map(({ room, label, x, y, font, width, height, area, pyeong, path }) => {
+    {rooms.map(({ room, label, x: cx, y: cy, font, width, height, area, pyeong, path }) => {
+      // Keep the name clear of the row of dining lights, including the
+      // lengthwise rows in 192-P and 197-P.
+      const tray = trays.find(t => t.room === room)
+      const x = tray?.x ?? cx
+      const y = tray && room === '주방' && lastLight
+        ? (lastLight.z + tray.z + tray.d / 2) / 2 : tray?.z ?? cy
       const small = width < 2200 || height < 1400
       const size = Math.min(font * 1.42, Math.max(font, 11 / scale))
       // Allow for both Korean units and the fixed-width digits in the area line.

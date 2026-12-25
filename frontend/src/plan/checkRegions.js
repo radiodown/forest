@@ -22,7 +22,7 @@ function inside(r,x,y) {
 }
 
 // Every millimetre of a tiled contour must touch a real face or threshold.
-// The two open foyers have an inferred finish transition to the corridor.
+// The open foyer in 171-P has an inferred finish transition to the corridor.
 function checkTileEdges(plan,boxes) {
   for (const room of plan.rooms.filter(r=>r.tiled)) for (const ring of room.rings) {
     for (let i=0;i<ring.length;i++) {
@@ -35,10 +35,7 @@ function checkTileEdges(plan,boxes) {
       for (const o of plan.geometry.openings) {
         if (o.vertical===vertical && o.axis===axis) contacts.push([o.start,o.end])
       }
-      if (room.room==='현관') {
-        if (plan.key==='84B' && vertical && x===3910) contacts.push([5210,6520])
-        if (plan.key==='171' && !vertical && y===5250) contacts.push([9600,10900])
-      }
+      if (room.room==='현관' && plan.key==='171' && !vertical && y===5250) contacts.push([9600,10900])
       for (const [lo,hi] of contacts.sort(([a],[b])=>a-b)) {
         if (lo<=cursor) cursor=Math.max(cursor,hi)
       }
@@ -85,8 +82,8 @@ export function checkRegions(plan) {
   const {rooms,geometry:{solids,openings}}=plan
   const boxes=[...solids.map(s=>s.box),...plan.frame.shafts]
   for (const o of openings) {
-    if (o.kind==='gap'||o.kind==='door') continue
     const d=panelDepth(o),a=o.axis-d/2,w=o.end-o.start
+    if (!d) continue
     boxes.push(o.vertical?[a,o.start,d,w]:[o.start,a,w,d])
   }
   checkTileEdges(plan,boxes)

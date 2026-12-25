@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test'
+
+for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+  test(`세대 옵션, 가구·옵션, 마감재를 3D 화면 위에 표시한다 (${viewport.width}px)`,async({page})=>{
+    await page.setViewportSize(viewport)
+    await page.addInitScript(()=>localStorage.setItem('forest.workspace',
+      JSON.stringify({tabIds:['overview','unit-84A'],activeId:'unit-84A'})))
+    await page.goto('/')
+    const view=page.locator('.unit-view')
+    const canvas=view.locator('canvas')
+    const button=name=>view.getByRole('button',{name,exact:true})
+    await expect(button('세대 옵션')).toBeVisible()
+    const bounds=await view.boundingBox()
+
+    await button('세대 옵션').click()
+    await view.getByRole('switch',{name:'현관중문'}).check()
+    expect(await canvas.boundingBox()).toEqual(bounds)
+    expect(await view.locator('.unit-labels').boundingBox()).toEqual(bounds)
+
+    await button('가구·옵션').click()
+    const panel=view.locator('#unit-furniture')
+    await expect(panel.getByRole('group',{name:'표시 방식'}).getByRole('button'))
+      .toHaveText(['기본시공','도면 기준','모두 끄기'])
+    await expect(panel.getByRole('slider')).toHaveCount(0)
+    await expect(panel.getByRole('switch',{name:'거실 소파'})).toHaveCount(0)
+    const closet=panel.getByRole('switch',{name:'침실 2 붙박이장'})
+    await expect(closet).toBeChecked()
+    await button('도면 기준').click()
+    await expect(button('도면 기준')).toHaveAttribute('aria-pressed','true')
+    await expect(closet).not.toBeChecked()
+    expect(await canvas.boundingBox()).toEqual(bounds)
+    expect(await view.locator('.unit-labels').boundingBox()).toEqual(bounds)
+
+    await button('마감재').click()
+    await view.getByRole('radio',{name:/광폭 강마루/}).check()
+    expect(await canvas.boundingBox()).toEqual(bounds)
+    await button('실내 탐색').click()
+    await expect(view).toHaveAttribute('data-inside','true')
+    expect(await canvas.boundingBox()).toEqual(bounds)
+    await button('마감재 닫기').click()
+    expect(await canvas.boundingBox()).toEqual(bounds)
+
+    await button('가구·옵션').click()
+    await expect(view.locator('#unit-furniture')).toBeVisible()
+    expect(await canvas.boundingBox()).toEqual(bounds)
+    await button('가구·옵션').click()
+    await expect(view.locator('#unit-furniture')).toBeHidden()
+    expect(await canvas.boundingBox()).toEqual(bounds)
+  })
+}

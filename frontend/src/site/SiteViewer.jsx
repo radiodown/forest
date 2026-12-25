@@ -106,7 +106,7 @@ function FloorSummary({ floor, detail, visible }) {
   </div>
 }
 
-export default function SiteViewer({ complex, building, site, onSite, onSelect, onLine, cad, error, retry, layers, active }) {
+export default function SiteViewer({ complex, building, site, onSite, onSelect, onLine, onOutlook, cad, error, retry, layers, active }) {
   const {floor, detail, place} = site
   const {visible, setVisible} = layers
   const [open, setOpen] = useState(false)
@@ -199,7 +199,7 @@ export default function SiteViewer({ complex, building, site, onSite, onSelect, 
             <div className="site-heading"><strong>{level.title} 커뮤니티</strong><span>주민공동시설</span></div>
             <span>{placesAt(floor,true).filter(p=>p.category==='club').map(p=>p.name).join(' · ')}</span>
           </div> : analysis.mode==='info' ? <BuildingDetails {...{building,onLine}}/>
-            : <AnalysisPanel {...{analysis,building,floor,onLine,active}}/>}
+            : <AnalysisPanel {...{analysis,building,floor,onLine,onOutlook,active}}/>}
     </div>
     </div>
   </div>

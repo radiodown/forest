@@ -17,10 +17,22 @@ export function details() {
   const layers = new Map()
   const planting = {crown:[],trunk:[],fir:[],shrub:[]}
   const random = noise(570)
-  let letters
+  // Each surface appends its own vertices. Keep the runs for a facility
+  // together across finishes without splitting the render batches.
+  const facilities = new Map()
+  let current, letters
+  function facility(name,draw) {
+    const parent = current
+    if (!facilities.has(name)) facilities.set(name,{name,parts:[]})
+    current = facilities.get(name)
+    draw()
+    current = parent
+  }
   function layer(name='plain') {
-    if (!layers.has(name)) layers.set(name,surfaces())
-    return layers.get(name)
+    if (!layers.has(name)) layers.set(name,{surface:surfaces(),runs:[]})
+    const {surface,runs} = layers.get(name)
+    if (runs.at(-1)?.facility!==current) runs.push({start:surface.vertexCount,facility:current})
+    return surface
   }
   function face(ring,heights,tint,finish,uv) {
     layer(finish).quad(ring.map(toWorld),heights,tint,uv)
@@ -140,22 +152,29 @@ export function details() {
   }
   function build() {
     const root = new Group()
-    for (const [name,layer] of layers) {
+    for (const [name,{surface,runs}] of layers) {
       const ink = name==='sign', shadow = name==='shade'
       const options = {side:DoubleSide,vertexColors:true}
       if (ink) Object.assign(options,{map:letters.map,alphaTest:.32})
       else if (shadow) Object.assign(options,{map:textureFor(name),transparent:true,depthWrite:false})
       else if (name!=='plain') options.map = textureFor(name)
       const material = ink || shadow ? new MeshBasicMaterial(options) : new MeshLambertMaterial(options)
-      const mesh = new Mesh(layer.build(),material)
+      const mesh = new Mesh(surface.build(),material)
+      const {color} = mesh.geometry.attributes
+      mesh.userData.runs = runs
+      if (!ink && !shadow) runs.forEach(({start,facility},i)=>{
+        const end = runs[i+1]?.start ?? color.count
+        facility?.parts.push({color,start,end})
+      })
       mesh.name = name
       mesh.castShadow = mesh.receiveShadow = !ink && !shadow
       root.add(mesh)
     }
     const transform = new Object3D(), color = new Color()
-    const material = new MeshLambertMaterial({vertexColors:true,map:textureFor('leaves')})
-    for (const [name,items] of Object.entries(planting)) {
-      if (!items.length) continue
+    // The basements have no planting and never need the leaves.
+    const beds = Object.entries(planting).filter(([,items])=>items.length)
+    const material = beds.length && new MeshLambertMaterial({vertexColors:true,map:textureFor('leaves')})
+    for (const [name,items] of beds) {
       const geo = name==='trunk' ? new CylinderGeometry(.7,1.3,1,6) :
         name==='fir' ? new ConeGeometry(1,1,13,1,true) : new IcosahedronGeometry(1,name==='crown'?1:0)
       const pos = geo.getAttribute('position')
@@ -197,5 +216,5 @@ export function details() {
     }
     return root
   }
-  return {face,floor,wall,solid,box,beam,sign,marking,rail,stairs,tree,shrub,hedge,contact,build}
+  return {facilities,facility,face,floor,wall,solid,box,beam,sign,marking,rail,stairs,tree,shrub,hedge,contact,build}
 }

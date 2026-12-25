@@ -43,7 +43,7 @@ function OptionField({field,value,choose,installation}) {
       <span>{label}</span>
       <select aria-label={title} disabled={disabled} value={String(value??'')}
         onChange={event=>choose(id,event.target.value)}>
-        <option value="">{id==='powder'?'기본 좌식':'기본 시공'}</option>
+        <option value="">{id==='powder'?(disabled?'특화 화장대':'기본 좌식'):'기본 시공'}</option>
         {choices.map(({id,label,price,disabled})=>
           <option key={id} value={id} disabled={disabled}>{label} · {optionAmount(price)}</option>)}
       </select>

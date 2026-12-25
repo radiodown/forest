@@ -41,3 +41,34 @@ test('대각선과 직선의 속도가 같고 반대 키는 상쇄되며 확대�
   assert.equal(travel(['W','S']),0)
   assert.equal(travel(['A','D']),0)
 })
+
+test('Q와 E는 카메라와 회전 중심을 함께 수직으로 옮기고 방향, 각도와 배율을 유지한다',()=>{
+  for (const [yaw,polar] of [[0,.001],[Math.PI/2,.4],[-1.3,1.36]]) {
+    for (const [key,sign] of [['E',1],['Q',-1]]) {
+      const orbit = view(yaw,polar,3)
+      const camera = orbit.object
+      const before = camera.position.clone()
+      moveSiteCamera(orbit,new Set(['Key'+key]),1/60)
+      const {x,y,z} = orbit.target
+      assert.ok(y*sign>0 && x===0 && z===0)
+      assert.ok(camera.position.clone().sub(before).distanceTo(orbit.target)<1e-8)
+      assert.ok(Math.abs(orbit.getPolarAngle()-polar)<1e-8)
+      assert.ok(Math.abs(orbit.getAzimuthalAngle()-yaw)<1e-6)
+      assert.equal(camera.zoom,3)
+      orbit.rotateLeft(.5)
+      assert.ok(Math.abs(orbit.target.y-y)<1e-8)
+    }
+  }
+})
+
+test('Q와 E는 상쇄되고 앞으로 가면서 함께 누르면 같은 속도로 비스듬히 오른다',()=>{
+  function travel(...keys) {
+    const orbit = view(.4,.8)
+    moveSiteCamera(orbit,new Set(keys.map(key=>'Key'+key)),.1)
+    return orbit.target
+  }
+  assert.equal(travel('Q','E').length(),0)
+  const both = travel('W','E')
+  assert.ok(Math.abs(both.length()-travel('W').length())<1e-8)
+  assert.ok(Math.abs(both.y-Math.hypot(both.x,both.z))<1e-8)
+})

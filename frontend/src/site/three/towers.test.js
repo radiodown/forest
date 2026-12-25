@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Mesh, MeshLambertMaterial } from 'three'
 import complex from '../../../../backend/src/complex.json' with {type:'json'}
 import { placements } from '../../../../backend/src/placements.js'
 import { heights } from '../amenities.js'
 import envelopes from '../cad/envelopes.json' with {type:'json'}
 import towers from '../cad/towers.json' with {type:'json'}
-import { edge, toWorld } from './geometry.js'
-import { floorBase, homeWindow, passages, towerGeometry } from './towers.js'
+import { contains, edge, toWorld } from './geometry.js'
+import { attachLifts, floorBase, homeWindow, liftShafts, passages, towerGeometry } from './towers.js'
 
 test('25개 동의 외벽 58개 구간이 호 라인별 최고 입주층 및 단지 도면 위치와 맞는다',()=>{
   assert.deepEqual(Object.keys(envelopes),complex.buildings.map(b=>b.id))
@@ -57,6 +58,50 @@ test('종횡단면도 기단, 기준층과 최상부 두 층의 높이 합이 �
     }
     assert.ok(Math.abs(floorBase(top+1,id)-heights[id])<.001,id)
   }
+})
+
+test('25개 동의 승강로 68곳이 1층부터 각 날개의 지붕까지 한 번씩 이어진다',()=>{
+  const centers = new Set()
+  for (const {id} of complex.buildings) {
+    const shafts = liftShafts(id)
+    const count = id==='201' ? 1 : ['213','218','220','221','225'].includes(id) ? 2 : 3
+    assert.equal(shafts.length,count,id)
+    for (const {ring,floors} of shafts) {
+      const [[x,z],,[r,b]] = ring
+      const center = [(x+r)/2,(z+b)/2]
+      centers.add(center.join())
+      assert.equal(floors[0],.65)
+      for (const {ring,top} of envelopes[id]) {
+        assert.equal(contains(ring.map(toWorld),center),floorBase(top+1,id)<=floors.at(-1),id)
+      }
+    }
+  }
+  assert.equal(centers.size,68)
+  assert.deepEqual(liftShafts('203').map(s=>s.floors.length-1),[20,28,29])
+})
+
+test('승강로 투시를 해제하면 외벽은 그대로 남고 추가한 도형과 재질만 해제된다',()=>{
+  const {geometry} = towerGeometry('216')
+  const tower = new Mesh(geometry,new MeshLambertMaterial())
+  const remove = attachLifts(tower,liftShafts('216'))
+  assert.ok(tower.material.transparent && tower.material.opacity<1)
+  const shafts = tower.children.find(m=>m.geometry!==geometry).geometry
+  assert.ok(shafts.attributes.position.array.every(Number.isFinite))
+  assert.ok(Math.abs(shafts.boundingBox.min.y-.65)<.001)
+  assert.ok(Math.abs(shafts.boundingBox.max.y-heights['216'])<.001)
+  const materials = tower.children.map(m=>m.material)
+  const disposed = new Set()
+  for (const resource of [geometry,tower.material,shafts,...materials]) {
+    resource.addEventListener('dispose',()=>disposed.add(resource))
+  }
+  remove()
+  assert.deepEqual(disposed,new Set([shafts,...materials]))
+  assert.equal(tower.children.length,0)
+  assert.equal(tower.material.transparent,false)
+  assert.equal(tower.material.opacity,1)
+  assert.equal(tower.renderOrder,0)
+  geometry.dispose()
+  tower.material.dispose()
 })
 
 test('필로티 표기 64곳에 지상부 개구부가 있고 양쪽 또는 한쪽 외벽과 만난다',()=>{

@@ -21,7 +21,7 @@ export function vertices(path) {
 }
 export const outlines = Object.fromEntries(Object.entries(towers).map(([id,t])=>[id,vertices(t.outline)]))
 
-function nearest(p,ring) {
+export function nearest(p,ring) {
   let best = {d:Infinity}
   loop(ring,([x,y],[u,v])=>{
     const dx=u-x, dy=v-y

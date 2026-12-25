@@ -1,10 +1,12 @@
 import { memo } from 'react'
 import { roomFaces, facing } from '../unit/roomSurfaces.js'
 import { wallPanel, cabinetRun } from './optionLayout.js'
+import { isTray } from './ceilingLayout.js'
 
 const teal='#176b77', gold='#ac650c', blue='#175e9a'
 const lamps={
-  cove:'간접조명',amber:'앰버 조명',sensor:'욕실 살균 센서등',spot:'고급 다운라이트',
+  tray:'우물천장',cove:'우물천장 간접조명',surface:'식탁·아일랜드 직부등',
+  amber:'앰버 조명',sensor:'거울장 하부 살균 센서등',spot:'고급 다운라이트',
   fan:'힘펠 FHD3-C150P',diffuser:'I-Clean 전동 디퓨저',
 }
 const wallNames={entrySheet:'현관 측벽 시트판넬',entryPet:'현관 PET판넬',hall:'복도특화',living:'거실 세라믹 타일'}
@@ -13,15 +15,19 @@ function Rect({rect:[x,y,width,height],...attrs}) {
   return <rect {...{x,y,width,height}} {...attrs}/>
 }
 
-function Ceiling({item:{x,z,kind,w,d,room}}) {
+function Ceiling({item}) {
+  const {x,z,kind,w,d,room}=item
   const equipment=kind==='fan'||kind==='diffuser'
+  if (isTray(item)) return <rect data-installation={kind} x={x-w/2} y={z-d/2} width={w} height={d}
+    stroke={kind==='tray'?'#79818b':gold} strokeWidth={kind==='tray'?16:26} strokeDasharray="92 46">
+    <title>{room} · {lamps[kind]} · 약 {w.toLocaleString()} × {d.toLocaleString()} mm (추정)</title>
+  </rect>
   return <g transform={'translate('+x+' '+z+')'} data-installation={kind}
     stroke={equipment?teal:gold} strokeWidth="22" fill={equipment?'#dbf2f1':'#fff2bf'}>
     <title>{room} · {lamps[kind]}</title>
-    {kind==='cove'?<rect x={-w/2} y={-d/2} width={w} height={d} fill="none" strokeDasharray="92 46"/>:
-      kind==='spot'||kind==='diffuser'?<>
+    {kind==='spot'||kind==='surface'||kind==='diffuser'?<>
         <circle r={equipment?85:68}/>
-        {equipment && <circle r="40"/>}
+        {(equipment || kind==='surface') && <circle r="40"/>}
       </>:<>
         <rect x={-w/2} y={-d/2} width={w} height={d} rx="30" fillOpacity=".47"/>
         {equipment?<path d="M-125 -75h250m-250 75h250m-250 75h250"/>:
@@ -31,7 +37,7 @@ function Ceiling({item:{x,z,kind,w,d,room}}) {
   </g>
 }
 
-function CabinetSymbols({fitting:{item,rings,option,dressCase,mirror},selection:s}) {
+function CabinetSymbols({fitting:{item,rings,option,mirror},selection:s}) {
   const [kind,x,z,angle]=item
   const pos='translate('+x+' '+z+') rotate('+(angle??0)+')'
   if (kind==='wc' && s.bidet) return <g transform={pos} data-installation="bidet" fill="#e1f6f5">
@@ -63,11 +69,6 @@ function CabinetSymbols({fitting:{item,rings,option,dressCase,mirror},selection:
   const id=item[5]
   if (mirror) return <Rect rect={mirror} stroke={blue} strokeWidth="42" data-installation="mirror">
     <title>붙박이장 측면 거울</title></Rect>
-  if (!dressCase && id==='powder' && s.powder==='standing') return <g data-installation="powder">
-    <title>입식 파우더장 · 하부 서랍</title>
-    <polygon points={rings[0].join(' ')} fill="#cce5ea"/>
-    <path d={'M'+x+' '+z+'l'+item[3]+' '+item[4]+'m0 -'+item[4]+'l-'+item[3]+' '+item[4]}/>
-  </g>
   if ((option==='dress'||option==='dress4') && id.startsWith('dress') && item[6]!=='low') {
     const run=cabinetRun(rings[0],item[6])
     return <Rect rect={facing({...run,axis:run.face,side:-run.side},run.start,run.length,52)}
@@ -78,10 +79,11 @@ function CabinetSymbols({fitting:{item,rings,option,dressCase,mirror},selection:
 export const OptionSymbols=memo(function OptionSymbols({plan,fixtures,ceiling}) {
   const s=plan.selection
   const {fridge,dishwasher,glazing,entries,air}=plan.installation
-  if (!Object.keys(s).length) return null
+  const selected=Object.keys(s).length>0
+  if (!selected && !ceiling) return null
   const walls=s.entryFinish||s.hall||s.living?roomFaces(plan):[]
   return <g data-plan-layer="option-symbols" fill="none" stroke={teal} strokeWidth="23" strokeLinejoin="round">
-    {fixtures && <>
+    {fixtures && selected && <>
       {walls.map((face,i)=>{
         const name=wallPanel(plan,face)
         if (!name) return null
@@ -115,12 +117,12 @@ export const OptionSymbols=memo(function OptionSymbols({plan,fixtures,ceiling}) 
     </>}
     {ceiling && plan.installation.ceiling.map((item,i)=><Ceiling key={i} item={item}/>)}
     {ceiling && <g data-plan-layer="air-options" fill="#d7ecf5" stroke={blue}>
-      {air.map(({room,model,x,z})=>{
-        const w=model.includes('K2')?760:1040
-        return <g key={room} transform={'translate('+x+' '+z+')'} data-installation="air">
+      {air.map(({room,model,x,z,w,d,vertical})=>{
+        const span=vertical?d:w
+        return <g key={room} transform={'translate('+x+' '+z+')'+(vertical?' rotate(90)':'')} data-installation="air">
           <title>{room} 천장형 에어컨 · {model}</title>
-          <rect x={-w/2} y="-152" width={w} height="304" rx="32"/>
-          <path d={'M'+(54-w/2)+' -62h'+(w-108)+'m'+(108-w)+' 99h'+(w-108)}/>
+          <rect x={-span/2} y="-152" width={span} height="304" rx="32"/>
+          <path d={'M'+(54-span/2)+' -62h'+(span-108)+'m'+(108-span)+' 99h'+(span-108)}/>
         </g>
       })}
     </g>}

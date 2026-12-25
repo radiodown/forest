@@ -1,34 +1,82 @@
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Euler, ExtrudeGeometry, Float32BufferAttribute,
-  Mesh, PlaneGeometry, Quaternion, Shape, ShapeGeometry, SphereGeometry, TubeGeometry, Vector3,
+  Mesh, Quaternion, Shape, ShapeGeometry, SphereGeometry, TubeGeometry, Vector3,
 } from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { finish } from './materials.js'
+import { raycastRuns } from './picking.js'
 
 const up = new Vector3(0,1,0)
+const reflective = new Set(['mirror','frosted','cabinetGlass'])
 
+// Materials shared by furniture and equipment. Change a colour here to
+// change it everywhere. Finishes chosen by the buyer are in finishes.js.
 export const paint = {
   wall:['#f7f3ed','wall'], trim:'#fffdf7', seam:'#968b80', frame:'#d8d3c8',
   stone:['#fcfaf6','stone'],
   wood:['#735441','walnut'], dark:['#493329','walnut'], ivory:['#f6f1ea','linen'],
   steel:['#bec0bd','metal'], black:'#282423', glow:['#fff7e6','light'],
   mirror:['#c1cecf','mirror'], glass:['#ffffff','frosted'],
+  // Warm strips under shelves and cabinets, ceiling coves and downlights.
+  led:['#ffe7bc','light'], cove:['#fff3dd','light'], downlight:['#fff5ea','light'],
+  // Bathroom fittings, door levers and their edges.
+  nickel:['#99928a','metal'], lever:['#cecdc8','satin'], leverEdge:['#979590','satin'],
+  // Appliance trim, display cabinet frames and home network devices.
+  bronze:['#64534a','metal'], darkBronze:['#57453a','metal'], graphite:['#332e2a','metal'],
+  device:['#44454a','satin'], deviceEdge:['#82848a','satin'],
+}
+
+// Same shape as three's RoundedBoxGeometry, which also derives texture
+// coordinates that these surfaces never use. Work out the directions of a
+// unit box once per level of rounding, then only scale them to each size.
+const roundedUnits = new Map()
+function roundedUnit(segments) {
+  if (roundedUnits.has(segments)) return roundedUnits.get(segments)
+  const n = 2*segments+1
+  const box = mergeVertices(new BoxGeometry(1,1,1,n,n,n).deleteAttribute('uv').deleteAttribute('normal'))
+  const signs = Array.from(box.attributes.position.array,Math.sign)
+  const normals = []
+  for (let i=0; i<signs.length; i+=3) {
+    const normal = new Vector3().fromArray(box.attributes.position.array,i)
+      .addScaledVector(new Vector3().fromArray(signs,i),-.5/n).normalize()
+    normals.push(...normal)
+  }
+  const unit = {index:Array.from(box.index.array),signs,normals}
+  roundedUnits.set(segments,unit)
+  return unit
+}
+export function roundedBox(w,h,d,segments,radius) {
+  const {index,signs,normals} = roundedUnit(segments)
+  const r = Math.min(w/2,h/2,d/2,radius), half = [w/2-r,h/2-r,d/2-r]
+  return new BufferGeometry().setIndex(index)
+    .setAttribute('position',new Float32BufferAttribute(signs.map((sign,i)=>half[i%3]*sign+normals[i]*r),3))
+    .setAttribute('normal',new Float32BufferAttribute(normals,3))
+}
+
+// Place boxes along a wall: u runs along it and v away from its back. Every
+// cabinet run uses this, so furniture is drawn once for all four directions.
+export function alongWall({x,z,vertical,flip=false,depth=0}) {
+  return (part,u,v,y,w,d,h,...rest)=>{
+    if (flip) v=depth-v-d
+    if (vertical) return part.box(x+v,z+u,y,d,w,h,...rest)
+    return part.box(x+u,z+v,y,w,d,h,...rest)
+  }
 }
 
 // Author in plan order (x, z, elevation), in mm. Dimensions follow the same
 // order. Each switchable layer becomes a single static buffer on the GPU.
 export function batch() {
-  const pieces = [], occluders = [], obstacles = []
+  const pieces = [], occluders = [], obstacles = [], panes = []
   const ranges=[]
-  let offset=0, hasScreen=false
+  let offset=0
 
   function add(geometry, paint, shade = true) {
     const [hex, name='plain', swatch=-1,,slot] = Array.isArray(paint) ? paint : [paint]
     const color = new Color(hex)
-    const geo = geometry.index ? geometry.toNonIndexed() : geometry
-    if (name==='screen') hasScreen=true
-    else geo.deleteAttribute('uv')
+    if (name!=='leaf') geometry.deleteAttribute('uv')
+    // Extrusions arrive without an index. Weld their
+    // identical corners so every piece in a layer shares its vertices.
+    const geo = geometry.index ? geometry : mergeVertices(geometry)
     const count = geo.attributes.position.count
     if (slot) ranges.push({slot,start:offset,end:offset+count})
     offset+=count
@@ -45,46 +93,21 @@ export function batch() {
         occluders.push([min.toArray(),max.toArray()])
     }
   }
-  function screen(x,z,y,w,h,angle,paint) {
-    add(new PlaneGeometry(w,h).rotateY(angle).translate(x,y,z),paint,false)
-  }
   function box(x,z,y,w,d,h,paint,r=0,rotation) {
-    const geo = r ? new RoundedBoxGeometry(w,h,d,r>25?3:1,r) : new BoxGeometry(w,h,d)
+    const geo = r ? roundedBox(w,h,d,r>25?3:1,r) : new BoxGeometry(w,h,d)
     if (rotation) geo.applyQuaternion(rotationQuaternion(rotation))
+    // Upright sheets of glass and mirror get a live reflection. The upper
+    // kitchen doors only turn to glass with one of their finishes.
+    if (!rotation && Math.min(w,d)<=24 && Math.max(w,d)>=100 && h>=100 &&
+        (reflective.has(paint[1]) || paint[4]==='upperDoor'))
+      panes.push({box:[x,y,z,w,h,d],inset:r,vertex:offset})
     add(geo.translate(x+w/2,y+h/2,z+d/2),paint)
+    return geo
   }
   function oval(x,z,y,w,d,h,paint,rotation) {
     const geo = new SphereGeometry(1,14,10).scale(w/2,h/2,d/2)
     if (rotation) geo.applyQuaternion(rotationQuaternion(rotation))
     add(geo.translate(x,y,z),paint,false)
-  }
-  // Stitched edge, full centre and slight gathering along the four seams.
-  function pillow(x,z,y,w,d,h,paint,rotation) {
-    const geo = new BoxGeometry(1,2,2,1,18,22)
-    const pos = geo.attributes.position
-    for (let i=0;i<pos.count;i++) {
-      const a=pos.getY(i), b=pos.getZ(i)
-      const full=Math.pow(Math.max(0,(1-a*a)*(1-b*b)),.54)
-      const fold=.035*Math.sin(21*b+3*a)*a*a+.024*Math.sin(23*a)*b*b
-      pos.setXYZ(i,pos.getX(i)*w*(.065+full+fold),
-        a*h*(.46+.04*b*b),b*d*(.46+.04*a*a))
-    }
-    geo.computeVertexNormals()
-    geo.applyQuaternion(rotationQuaternion(rotation))
-    add(geo.translate(x,y,z),paint)
-  }
-  function curtain(x,z,paint) {
-    // A single pleated panel, gathered at the rail and wider at the hem.
-    const geo = new BoxGeometry(444,2350,8,80,5,1)
-    const pos=geo.attributes.position
-    for (let i=0;i<pos.count;i++) {
-      const u=pos.getX(i)/444, v=pos.getY(i)/2350
-      const a=u*16*Math.PI + .2*Math.sin(9*u+4*v)
-      pos.setXYZ(i,x+u*(428-43*v),1201+2350*v+3*Math.sin(a),
-        z+pos.getZ(i)+41*Math.sin(a)+8*Math.sin(2*a))
-    }
-    geo.computeVertexNormals()
-    add(geo,paint)
   }
   function round(x,z,y,r,h,paint,top=r) {
     const geo = new CylinderGeometry(top,r,h,r>90?40:16)
@@ -99,9 +122,9 @@ export function batch() {
       }
     }
   }
-  function rod(x,z,y,ex,ez,ey,r,paint,top=r) {
+  function rod(x,z,y,ex,ez,ey,r,paint,top=r,segments=10) {
     const dir = new Vector3(ex-x,ey-y,ez-z)
-    const geo = new CylinderGeometry(top,r,dir.length(),10)
+    const geo = new CylinderGeometry(top,r,dir.length(),segments)
     geo.applyQuaternion(new Quaternion().setFromUnitVectors(up,dir.normalize()))
     add(geo.translate((x+ex)/2,(y+ey)/2,(z+ez)/2),paint,false)
     if (y<=12 && ey>150) occluders.push([[x-30,y,z-30],[x+30,ey,z+30]])
@@ -172,16 +195,20 @@ export function batch() {
     }
   }
   function mesh(material) {
-    // Only the device front planes need local UVs. Surfaces use plan coordinates.
-    if (hasScreen) for (const geo of pieces) if (!geo.attributes.uv)
-      geo.setAttribute('uv',new Float32BufferAttribute(new Float32Array(geo.attributes.position.count*2),2))
+    // Door leaves and window profiles provide their own film coordinates.
+    // Handles use the second channel for contact shadows.
+    const keys=pieces.some(geo=>geo.attributes.uv)?['uv']:[]
+    if (pieces.some(geo=>geo.attributes.uv1)) keys.push('uv1')
+    for (const key of keys) for (const geo of pieces) if (!geo.attributes[key])
+      geo.setAttribute(key,new Float32BufferAttribute(new Float32Array(geo.attributes.position.count*2),2))
     const geometry = mergeGeometries(pieces)
     pieces.length = 0
     const item = new Mesh(geometry,material)
-    item.userData = {occluders,obstacles,ranges}
+    item.userData = {occluders,obstacles,ranges,panes}
+    item.raycast = raycastRuns
     return item
   }
-  return {box,screen,oval,pillow,curtain,round,rod,tube,polygon,bowl,block,footprint,mesh,occluders,
+  return {add,box,oval,round,rod,tube,polygon,bowl,block,footprint,mesh,occluders,
     get empty() { return pieces.length===0 }}
 }
 

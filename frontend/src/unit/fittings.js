@@ -1,11 +1,11 @@
+import { ceilingHeightFor } from '../plan/ceilingLayout.js'
 import { electricCooktop, gasRange, sinkBowl } from './appliances.js'
-import { optionSource } from '../plan/optionsCatalog.js'
-import { paint as p } from './geometry.js'
+import { alongWall, paint as p } from './geometry.js'
 import { bathroom, bathroomSpec } from './bathroom.js'
 import { openingProfile } from './structure.js'
 import { fixtureGroup } from './options.js'
-import { hasShowroom } from './types.js'
-import { kitchenDisplay, pantryContents } from './kitchenDisplay.js'
+import { kitchenDisplay, pantryBoards, pantryContents } from './kitchenDisplay.js'
+import { counterFaces, facing } from './roomSurfaces.js'
 
 import { bounds as envelope, cabinetRun } from '../plan/optionLayout.js'
 import { builtInFridge, dishwasherFront, independentHood } from './installedKitchen.js'
@@ -15,25 +15,73 @@ function run(points,direction) {
   const spec=cabinetRun(points,direction)
   const {front,vertical,depth}=spec
   const [x,z]=envelope(points)
-  function box(layer,u,v,y,a,b,...rest) {
-    if (front==='left' || front==='up') v=depth-v-b
-    if (vertical) layer.box(x+v,z+u,y,b,a,...rest)
-    else layer.box(x+u,z+v,y,a,b,...rest)
+  return {...spec,box:alongWall({x,z,vertical,depth,flip:front==='left' || front==='up'})}
+}
+
+function vanityStool(base,{box,length,depth},finish) {
+  const stool=Math.min(340,length-110,depth-24)
+  box(base,(length-stool)/2,Math.max(8,depth-stool-8),396,stool,stool,42,p.ivory,14)
+  for (const u of [(length-stool)/2+24,(length+stool)/2-54]) {
+    for (const v of [Math.max(12,depth-stool+16),depth-65]) box(base,u,v,0,30,30,396,finish)
   }
-  return {...spec,box}
+}
+
+// 113 free options p. 13 and the model home's multi-room. The open
+// shelves face along the counter, towards the mirror's opposite end.
+function vanity113({base,upper},{rings:[points],item,powderStyle},f) {
+  const cabinet=run(points,item[6])
+  const {box,length,depth}=cabinet
+  const standing=powderStyle==='standing', height=standing?870:735
+  const face=f.vanityFront, stone=f.vanityTop
+  base.footprint(points,1050)
+  if (standing) {
+    box(base,0,1,2,length,depth-38,height-2,face)
+    box(base,0,depth-37,2,length,7,height-2,p.seam)
+    for (const u of [0,length/2]) {
+      for (const [y,h] of [[3,354],[380,232],[615,232]])
+        box(base,u+2,depth-30,y,length/2-4,22,h,face,2)
+    }
+  } else {
+    for (const u of [0,length-22]) box(base,u,1,1,22,depth-6,height-1,face)
+    for (const u of [22,length/2]) {
+      box(base,u+2,1,1,length/2-26,16,height-137,face)
+      box(base,u+2,1,height-130,length/2-26,depth-9,125,face,2)
+    }
+    vanityStool(base,cabinet,face)
+  }
+  const top=height+20, rail=top+145, head=2360
+  const end=length-205
+  box(base,0,0,height,length,depth,20,stone,1)
+  box(base,18,1,top,end-18,21,rail-top,stone)
+  box(upper,18,1,rail,end-18,18,head-rail,face)
+  box(upper,19,19,rail+1,end-20,5,head-rail-1,p.mirror)
+  for (const u of [0,length-18]) {
+    box(base,u,1,top,18,depth-2,1050-top,face)
+    box(upper,u,1,1050,18,depth-2,head-1050,face)
+  }
+  for (const v of [1,depth-19]) {
+    box(base,end,v,top,187,18,1050-top,face)
+    box(upper,end,v,1050,187,18,head-1050,face)
+  }
+  for (let i=1;i<=3;i++) {
+    box(upper,end+3,19,top+(head-top)*i/4-9,184,depth-38,18,face,1)
+  }
+  box(upper,0,1,head,length,depth-2,28,face)
+  box(upper,18,128,head-7,end-18,24,7,p.glow)
 }
 
 function storage({base,upper},points,front,f,id,powderStyle) {
   const {box,length,depth}=run(points,front)
   const number = Math.max(2,Math.round(length/468))
   const powder=id.startsWith('powder')
-  const finish=id==='tall'?f.tall:f.cabinet
+  const integrated=powderStyle==='integrated'
+  const finish=integrated?f.shelf:id==='tall'?f.tall:f.cabinet
   const unit = length/number
   base.footprint(points,1050)
-  if (powder && powderStyle) {
+  if (powderStyle) {
     const standing=powderStyle==='standing'
     const height=standing?870:735
-    box(base,0,0,height,length,depth,32,f.natural)
+    box(base,0,0,height,length,depth,32,integrated?f.shelf:f.natural)
     if (standing) {
       for (const u of [0,unit]) for (const y of [58,328,598])
         box(base,u+3,0,y,unit-6,depth-9,262,finish)
@@ -41,14 +89,20 @@ function storage({base,upper},points,front,f,id,powderStyle) {
     } else {
       for (const u of [0,length-28]) box(base,u,0,0,28,depth,height,finish)
       box(base,28,0,height-126,length-56,depth-10,122,finish)
-      const stool=Math.min(340,length-110)
-      box(base,(length-stool)/2,Math.max(8,depth-stool-8),396,stool,stool,42,p.ivory,14)
-      for (const u of [(length-stool)/2+24,(length+stool)/2-54]) {
-        for (const v of [Math.max(12,depth-stool+16),depth-65]) box(base,u,v,0,30,30,396,finish)
-      }
+      vanityStool(base,{box,length,depth},finish)
     }
-    box(upper,0,0,height+34,length,22,1275,p.frame)
-    box(upper,18,22,height+52,length-36,5,1239,p.mirror)
+    if (integrated) {
+      // Continue the shelf finish and light across the vanity (catalogue p. 44).
+      box(base,28,0,0,length-56,12,height-126,f.backing)
+      box(upper,0,0,height+32,length,22,2200-height-32,f.backing)
+      box(upper,38,22,height+64,length-76,5,2090-height,p.mirror)
+      for (const u of [38,length-66]) box(upper,u,27,height+64,28,4,2090-height,p.glow)
+      box(upper,0,0,2200,length,depth,26,f.shelf)
+      box(upper,24,depth-60,2176,length-48,16,10,p.led)
+    } else {
+      box(upper,0,0,height+34,length,22,1275,p.frame)
+      box(upper,18,22,height+52,length-36,5,1239,p.mirror)
+    }
     return
   }
   for (const [layer,y,h] of [[base,61,990],[upper,1051,1310]]) {
@@ -56,12 +110,13 @@ function storage({base,upper},points,front,f,id,powderStyle) {
     const height=powder?751:h
     layer.polygon(points,y,height,'#b4aba0')
     for (let i=0;i<number;i++) {
-      box(layer,i*unit+3,depth-2,y,unit-6,3,height,finish)
+      // Clear the underside of the lower case and the top of the upper one.
+      box(layer,i*unit+3,depth-2,layer===base?y+1:y,unit-6,3,height-1,finish)
     }
   }
   base.polygon(points,2,59,p.dark)
   if (powder) {
-    base.polygon(points,812,32,f.natural)
+    base.polygon(points,812,32,f.vanityTop)
     box(upper,0,0,875,length,22,1300,p.frame)
     box(upper,18,22,893,length-36,5,1264,p.mirror)
     return
@@ -87,7 +142,7 @@ function counter({base},points,sinks,front,f,dishwasher,model) {
   base.polygon(points,82,788,f.lowerDoor,hole)
   base.polygon(points,870,38,f.top,hole)
   const {box,length,depth}=run(points,front)
-  box(base,0,depth-1,82,length,3,788,'#948b81')
+  box(base,1,depth-1,82,length-2,3,788,'#948b81')
   const runs=dishwasher?[[0,dishwasher.offset],[dishwasher.offset+dishwasher.width,length]]:[[0,length]]
   for (const [start,end] of runs) {
     if (end-start<12) continue
@@ -100,25 +155,36 @@ function counter({base},points,sinks,front,f,dishwasher,model) {
   if (dishwasher) dishwasherFront(box,base,depth,dishwasher,f.lowerDoor,model)
 }
 
-// The side run turns through 90 degrees. Keep the drawer lines and the
-// bottom rail continuous on each side of the hood and the sink window.
-function upperRun(f,{box},x,z,length,side,hood=false,special) {
-  function slab(u,v,y,w,d,h,paint,r=0) {
-    if (side) box(x+v,z+u,y,d,w,h,paint,r)
-    else box(x+u,z+v,y,w,d,h,paint,r)
+// The VR kitchens have an open, lit space above the doors. A raised
+// front edge hides the tape. Only the standard run has a ceiling filler.
+function upperRun(upper,f,face,start,end,special,hood=false) {
+  const length=end-start
+  function slab(u,v,y,w,d,h,...finish) {
+    const [x,z,width,depth]=facing(face,start+u,w,d,v)
+    upper.box(x,z,y,width,depth,h,...finish)
   }
   const count=Math.max(1,Math.round(length/(special?.flap?990:465)))
   const span=length/count
   const bottom=hood?1615:1470
-  slab(0,0,bottom,length,341,2380-bottom,f.upper)
-  slab(0,341,bottom,length,2,2380-bottom,'#928c82')
-  slab(0,0,2380,length,357,20,p.frame)
+  const top=special?.top??2380
+  const body=special?top-12:top
+  slab(0,0,bottom,length,341,body-bottom,f.upper)
+  slab(0,341,bottom,length,2,top-bottom,'#928c82')
+  if (special) {
+    slab(0,325,body,length,16,12,f.upper)
+    slab(12,288,body,length-24,24,7,p.cove)
+    const [x,z,w,d]=facing(face,start,length,0,300)
+    special.strips.push([x,z,x+w,z+d])
+  } else slab(0,0,top,length,357,20,p.frame)
   for (let i=0;i<count;i++) {
-    if (special?.flap) {
-      slab(i*span+2,342,bottom+6,span-4,22,2368-bottom,'#403733')
-      slab(i*span+17,361,bottom+22,span-34,5,2336-bottom,f.upperDoor)
-      slab(i*span+18,366,bottom+62,span-36,2,6,p.steel)
-    } else slab(i*span+2,342,bottom+6,span-4,22,2368-bottom,f.upperDoor,3)
+    if (special && f.upperDoor[1]==='cabinetGlass') {
+      // The upright frosted doors in 74 have a wider dark perimeter
+      // than the horizontal bronze flap in 113.
+      const inset=special.flap?17:34
+      slab(i*span+2,342,bottom+6,span-4,22,top-bottom-12,'#403733')
+      slab(i*span+inset,361,bottom+inset+5,span-2*inset,5,top-bottom-2*(inset+5),f.upperDoor)
+      if (special.flap) slab(i*span+18,366,bottom+62,span-36,2,6,p.steel)
+    } else slab(i*span+2,342,bottom+6,span-4,22,top-bottom-12,f.upperDoor,3)
     slab(i*span+14,355,bottom-3,span-28,10,12,'#b4a792',3)
   }
   if (hood) {
@@ -131,47 +197,61 @@ function upperRun(f,{box},x,z,length,side,hood=false,special) {
   } else {
     slab(0,0,bottom-18,length,349,18,f.upper)
     slab(22,228,bottom-22,length-44,32,6,p.glow)
-    if (special) {
-      slab(0,326,bottom-24,length,20,8,['#ffe7bc','light'])
-      slab(0,24,2376,length,315,7,p.glow)
-    }
+    if (special) slab(0,326,bottom-24,length,20,8,p.led)
   }
 }
 
-function showroomKitchen(layer,plan,f,special) {
-  const {upper} = layer('overhead')
-  const counters=plan.fittings.filter(f=>f.item[0]==='counter')
+function kitchen84A(upper,plan,counters,f,special) {
   const wall=counters[plan.expanded?1:0].rings[0]
   const [,,hobZ]=plan.fittings.find(f=>f.item[0]==='hob').item
   const side=Math.max(...wall.filter(([x])=>x<7100).map(([x])=>x))
   const [left,back,width]=envelope(counters[0].rings[0])
   const start=plan.expanded ? back+368 : back
-  const end=plan.expanded ? 3000 : 5160
+  const corner=plan.expanded && envelope(counters[2].rings[0])
+  const end=corner ? corner[1] : 5160
   if (plan.expanded) {
     const [,sinkX]=plan.fittings.find(f=>f.item[0]==='sink').item
     const window=plan.geometry.openings.find(o=>o.kind==='glass' && o.axis===100 && o.start<sinkX && o.end>sinkX)
     const gap=window.end-window.start
     const [,head]=openingProfile(window)
     for (const [a,b] of [[left,window.start-20],[window.end+20,left+width]]) {
-      upperRun(f,upper,a,back,b-a,false,false,special)
+      upperRun(upper,f,{axis:back,side:1},a,b,special)
     }
     upper.box(window.start-20,back,head,gap+40,71,2400-head,p.frame)
-    const decor=layer('kitchenDecor')
-    for (let j=0;j<5;j++) decor.upper.box(window.start-8,back+26,head-500+99*j,gap+16,34,84,'#dbd7cf',4,[.2,0,0])
-    decor.base.box(9080,304,908,281,62,405,p.wood,14,[.22,0,0])
-    for (let i=0;i<3;i++) {
-      const x=7560+88*i
-      decor.base.round(x,497,910,38,149,p.dark)
-      decor.base.round(x,497,1059,39,21,p.wood)
-    }
-    kitchenPartition(layer('partition'))
+    // Use the clipped counter edge so the upper cabinets also turn back
+    // to the pantry jamb, including on floors with a thicker hob wall.
+    const [x,z]=corner
+    upperRun(upper,f,{axis:z,side:1},x,side+364,special)
   }
   const hood=800
-  upperRun(f,upper,side,start,hobZ-hood/2-start,true,false,special)
-  if (!special) upperRun(f,upper,side,hobZ-hood/2,hood,true,true)
-  upperRun(f,upper,side,hobZ+hood/2,end-hobZ-hood/2,true,false,special)
-  // Finish the exposed end facing the dining area in the same veneer as the fronts.
-  upper.box(side,end,1452,364,16,928,f.upper,3)
+  const face={vertical:true,axis:side,side:1}
+  upperRun(upper,f,face,start,hobZ-hood/2,special)
+  if (!special) upperRun(upper,f,face,hobZ-hood/2,hobZ+hood/2,null,true)
+  upperRun(upper,f,face,hobZ+hood/2,end,special)
+  if (!corner) upper.box(side,end,1452,364,16,928,f.upper,3)
+}
+
+// 84B expanded plan, catalogue p. 7. Only the worktop continues past W8.
+// W9 and W10 are the solid stretches on either side of the sink window.
+function towerKitchen(upper,plan,counters,f,special) {
+  const wall=id=>plan.geometry.solids.find(s=>s.id===id)
+  const [edge,back]=wall('W8').box
+  const {box:[corner],start:windowEnd}=wall('W9')
+  const {box:[side],end:windowStart}=wall('W10')
+  const sinkRun=counters.find(g=>g.item[6]==='left')
+  const [,sinkStart]=envelope(sinkRun.rings[0])
+  const [,hob]=plan.fittings.find(g=>g.item[0]==='hob').item
+  const hoodStart=hob-380, hoodEnd=hob+380
+  const depth=364
+  const face={axis:back,side:-1}
+  upperRun(upper,f,{vertical:true,axis:side,side:-1},sinkStart,windowStart-20,special)
+  upperRun(upper,f,{vertical:true,axis:corner,side:-1},windowEnd+20,back-depth,special)
+  upperRun(upper,f,face,hoodEnd,corner,special)
+  if (!special) {
+    // Close the narrow reveal at the wall end without shifting the hood off the hob.
+    upperRun(upper,f,face,hoodStart,hoodEnd,null,true)
+    if (hoodStart>edge) upper.box(edge,back-depth,1615,hoodStart-edge,depth,785,f.upper)
+  }
 }
 
 // Fit each wall run to the same direction as its drawers. Split at every
@@ -181,31 +261,38 @@ function planKitchen(upper,plan,counters,f,special,standalone) {
   let hood=false
   for (const {item,rings:[points]} of counters) {
     if (item[5]!=='wall') continue
-    const {box,start,length,vertical,back}=run(points,item[6])
+    const {start,length,vertical,back,side}=cabinetRun(points,item[6])
+    const face={vertical,axis:back,side}
     const [x,z,w,d]=envelope(points)
     const hasHob=hx>x && hx<x+w && hz>z && hz<z+d
     const center=vertical?hz:hx
     const openings=plan.geometry.openings.filter(o=>o.vertical===vertical && Math.abs(o.axis-back)<300)
     const breaks=openings.map(o=>[o.start-20,o.end+20])
-    if (hasHob) breaks.push([center-380,center+380])
-    const local={box:(...args)=>box(upper,...args)}
+    // In the 74 and 113 tours the entire wall section containing
+    // the hood stays bare, up to the next window or corner.
+    const bare=hasHob && special && (plan.key==='74' || plan.key==='113')
+    if (hasHob && !bare) breaks.push([center-380,center+380])
+    // Leave a reveal narrower than the cabinet depth clear for a flap
+    // door, in particular the 150 mm between the window and hood in 99.
+    const minWidth=special?.flap?364:100
     let cursor=start
     for (const [a,b] of [...breaks.sort(([a],[b])=>a-b),[start+length,Infinity]]) {
       if (cursor>=start+length) break
       const end=Math.min(start+length,a)
-      if (end-cursor>=100) upperRun(f,local,cursor-start,0,end-cursor,false,false,special)
+      if (end-cursor>=minWidth && !(bare && center>=cursor && center<=end))
+        upperRun(upper,f,face,cursor,end,special)
       cursor=Math.max(cursor,b)
     }
     if (!standalone && hasHob && !openings.some(o=>o.start<center+380 && o.end>center-380)) {
       const a=Math.max(start,center-380), b=Math.min(start+length,center+380)
-      upperRun(f,local,a-start,0,b-a,false,true)
+      upperRun(upper,f,face,a,b,null,true)
       hood=true
     }
   }
   if (!hood && !standalone) {
     // A peninsula has no backing wall for a row of doors.
     const w=angle?540:760,d=angle?760:540
-    upper.box(hx-170,hz-145,1630,340,290,770,f.hood)
+    upper.box(hx-170,hz-145,1630,340,290,ceilingHeightFor(plan)-1630,f.hood)
     upper.box(hx-w/2,hz-d/2,1550,w,d,80,f.hood,8)
     upper.box(hx-w/2+16,hz-d/2+16,1546,w-32,d-32,4,p.black)
     upper.box(hx-200,hz-15,1542,400,30,4,p.glow)
@@ -249,69 +336,63 @@ function fridgeCabinet({base,upper},{vertical,sides,opening,reverse},finish) {
   face(upper,opening,1946,428,Math.round((vertical?opening[3]:opening[2])/500))
 }
 
-// Optional display appliances in the 84A expanded showroom only.
-function refrigerators({base,upper},[x,z,depth,length]) {
-  const w=(length-54)/2
-  for (let i=0;i<2;i++) {
-    const t=z+18+i*(w+18)
-    const steel=i?'#b7b9b8':'#d5d1c9'
-    base.block(x,t,depth-20,w)
-    base.box(x+35,t,10,depth-55,w,1040,p.dark)
-    upper.box(x+35,t,1050,depth-55,w,823,p.dark)
-    for (const side of [0,1]) {
-      const a=t+side*w/2+3
-      base.box(x,a,55,35,w/2-6,680,steel,7)
-      base.box(x,a,753,35,w/2-6,297,steel)
-      upper.box(x,a,1050,35,w/2-6,823,steel)
-    }
-    if (!i) upper.box(x-3,t+w*.57,1380,6,175,40,'#555553',3)
-  }
-}
-
-function kitchenPartition({base,upper}) {
-  const {box}=base
-  for (const x of [6240,6333,6422]) {
-    box(x,3072,0,78,295,1050,'#e2dacb')
-    upper.box(x,3072,1050,78,295,1270,'#e2dacb')
-  }
-}
-
 // Open system shelving. The short return in pantry 3 stops under its window.
 // Only the actual boards shade the floor. The aisle ends at the shelf edge.
-function shelves({base,upper},points,id,low,board,backing,front) {
+function shelves({base,upper},points,id,low,finish,backing,front) {
   const [x,z,w,d]=envelope(points)
   const dressing=id.startsWith('dress'), alongZ=d>w
   const length=alongZ?d:w, depth=alongZ?w:d
   const columns=Math.max(1,Math.round(length/(dressing?850:605)))
   const span=(length-32)/columns
-  const trim='#e5dfd4'
-  const height=low?930:2200
-  const layers=low?[142,530,930]:dressing?[135,1900,2200]:[135,515,905,1330,1760,2200]
-  const box=(layer,u,v,y,a,b,h,color)=>alongZ
-    ? layer.box(x+v,z+u,y,b,a,h,color)
-    : layer.box(x+u,z+v,y,a,b,h,color)
+  const board=[finish[0],alongZ?'shelfZ':'shelfX',finish[2],finish[3]]
+  const rail=backing?p.graphite:p.steel
+  const layers=low?pantryBoards.slice(0,3):dressing?[135,1900,2200]:pantryBoards
+  const height=layers.at(-1)
+  const box=alongWall({x,z,vertical:alongZ})
   base.footprint(points)
+  const reverse=front==='left'||front==='up'
   if (backing) {
-    const light=front==='left'||front==='up'?44:depth-60
-    for (const y of [1875,2176]) box(upper,24,light,y,length-48,16,10,['#ffe4af','light'])
-    const back=front==='left'||front==='up'?depth-12:0
-    box(base,0,back,0,length,12,1050,backing)
-    box(upper,0,back,1050,length,12,1190,backing)
+    const light=reverse?44:depth-60
+    for (const y of [1890,2190]) box(upper,24,light,y,length-48,16,10,p.led)
+    const back=reverse?depth-12:0
+    box(base,1,back,0,length-2,12,1050,backing)
+    box(upper,1,back,1050,length-2,12,1190,backing)
   }
   for (const y of layers) {
     const layer=y<1050?base:upper
-    layer.polygon(points,y,26,board)
-    for (let i=0;i<columns;i++)
-      box(layer,28+i*span,30,y-13,span-24,depth-60,13,trim)
+    // Preserve the top elevation used by the window clearance and contents.
+    layer.polygon(points,y+(backing?0:6),backing?26:20,board)
+    // Even a thin board needs one 50 mm cell in the contact shadow grid.
+    layer.occluders.push([[x,y-9,z],[x+w,y+41,z+d]])
   }
   for (let i=0;i<=columns;i++) {
-    const u=i*span+4
-    for (const v of [17,depth-41]) {
-      box(base,u,v,4,24,24,Math.min(height,1050)-4,trim)
-      if (!low) box(upper,u,v,1050,24,24,height-1050,trim)
-      box(base,u-2,v-2,0,28,28,19,p.steel)
+    const u=i*span+16
+    if (backing) {
+      // Recessed wall tracks on the illuminated dressing system.
+      const v=reverse?depth-16:12
+      box(base,u-4,v,0,8,4,1050,rail)
+      box(upper,u-4,v,1050,8,4,1150,rail)
+      continue
     }
-    for (const y of layers) box(y<1050?base:upper,u+2,17,y-19,20,depth-34,19,p.steel)
+    // The exhibit has one silver standard at each joint. The shelf clips
+    // run across its depth, leaving the entire front of the bay open.
+    const v=depth/2
+    const post=(part,y,h)=>{
+      box(part,u-7,v-27,y,14,54,h,rail)
+      for (const edge of [v-32,v+27]) box(part,u-10,edge,y,20,5,h,p.lever)
+    }
+    post(base,16,Math.min(height,1050)-16)
+    if (!low) post(upper,1050,height-1050)
+    box(base,u-14,v-35,0,28,70,16,rail)
+    for (const y of layers) {
+      const layer=y<1050?base:upper
+      const clips=i===0?[0]:i===columns?[-1]:[-1,0]
+      for (const side of clips) {
+        const start=u+side*21+1
+        box(layer,start,-1,y+5,19,depth+2,22,rail)
+        for (const end of [-3,depth-1]) box(layer,start,end,y+4,19,4,24,p.lever,1)
+      }
+    }
   }
   if (!dressing || low) return
   for (let i=0;i<columns;i++) {
@@ -323,45 +404,34 @@ function shelves({base,upper},points,id,low,board,backing,front) {
       // Single and double hanging bays, with brackets under the upper shelf.
       for (const y of section===1?[1790]:[905,1790]) {
         const layer=y<1050?base:upper
-        if (alongZ) layer.rod(x+w/2,z+u,y,x+w/2,z+u+span,y,14,p.steel)
-        else layer.rod(x+u,z+d/2,y,x+u+span,z+d/2,y,14,p.steel)
-        for (const t of [u,u+span-14]) box(layer,t,19,y-11,14,depth-38,22,trim)
+        if (alongZ) layer.rod(x+w/2,z+u,y,x+w/2,z+u+span,y,14,rail)
+        else layer.rod(x+u,z+d/2,y,x+u+span,z+d/2,y,14,rail)
+        for (const t of [u,u+span-14]) box(layer,t,backing&&reverse?depth/2:12,y-11,14,depth/2-12,22,rail)
       }
     }
   }
 }
 
-function condenser({base}) {
-  base.box(13690,8960,48,416,958,793,p.trim,32)
-  base.block(13690,8960,416,958)
-  base.oval(13687,9440,450,22,654,654,'#908e85')
-  for (let i=-7;i<=7;i++) {
-    const length=Math.sqrt(315**2-(i*42)**2)
-    base.box(13665,9440-length,450+i*42,13,2*length,9,p.frame)
-  }
-  for (const z of [9110,9690]) base.box(13740,z,0,326,76,61,p.seam)
-}
-
-export function fittings(layer,plan,f) {
-  const showroom=hasShowroom(plan.key)
+export function fittings(layer,plan,f,faces) {
   const options=plan.selection??{}
-  const powderStyle=plan.expanded && optionSource(plan.typeId)?.powderPage
-    ? options.powder??'seated' : undefined
   const sinks=plan.fittings.filter(f=>f.item[0]==='sink').map(f=>f.item)
   const counters=plan.fittings.filter(f=>f.item[0]==='counter')
   for (const fitting of plan.fittings) {
     const {item,rings,bay,option,display}=fitting
-    if (item[0]==='washer' && !showroom) continue
+    if (item[0]==='washer') continue
     const id = fixtureGroup(item)
     const layers = layer(id)
-    const {base} = layers, {box,oval} = base
+    const {base} = layers
     const [kind,x,z] = item
-    if (fitting.dressCase) {
-      // 113 powder layout: a glass display on the wall opposite the vanity.
+    if (plan.key==='113' && fitting.powderStyle) {
+      vanity113(layers,fitting,f)
+    } else if (fitting.dressCase) {
+      // 113 split layout only. The glass display has no specified stone
+      // top. Continue the dressing shelf finish as a visual estimate.
       const {box,length,depth}=run(rings[0],item[6])
       base.footprint(rings[0])
       box(base,0,0,45,length,depth,690,f.shelf)
-      box(base,0,0,735,length,depth,25,f.top)
+      box(base,0,0,735,length,depth,25,f.shelf)
       box(base,0,0,760,length,18,290,f.backing)
       box(layers.upper,0,0,1050,length,18,1270,f.backing)
       for (const u of [0,length/2-12,length-24]) {
@@ -378,7 +448,6 @@ export function fittings(layer,plan,f) {
     } else if (kind==='fridge') {
       fridgeCabinet(layers,bay,f.lower)
       if (options.fridge) builtInFridge(layers,bay,plan.installation.fridge,f)
-      else if (showroom && plan.expanded) refrigerators(layer('appliances'),bay.opening)
     } else if (kind==='storage') {
       if (fitting.mirror) {
         const [mx,mz,w,d]=fitting.mirror
@@ -389,11 +458,11 @@ export function fittings(layer,plan,f) {
         if (id.startsWith('dress') || id.startsWith('pantry') || id==='kitchenPantry') {
           const pantry=option==='kitchen'
           const dress=option==='dress' || option==='dress4'
-          shelves(layers,ring,id,item[6]==='low',dress?f.shelf:pantry?f.pantry:f.trim,
+          shelves(layers,ring,id,item[6]==='low',dress?f.shelf:f.rack,
             dress?f.backing:null,item[6])
           if (pantry) pantryContents(layer('displayDecor').upper,ring,item[6]==='low')
         }
-        else storage(layers,ring,item[6],f,id,id==='powder'?powderStyle:undefined)
+        else storage(layers,ring,item[6],f,id,fitting.powderStyle)
       }
     } else if (kind==='counter') {
       const machine=plan.installation?.dishwasher
@@ -403,20 +472,30 @@ export function fittings(layer,plan,f) {
       if (kind==='sink') sinkBowl(base,plan,item,top.item[6])
       else if (options.cooktop) electricCooktop(base,x,z,run(top.rings[0],top.item[6]),options.cooktop)
       else gasRange(base,x,z,run(top.rings[0],top.item[6]))
-    } else if (kind==='washer') {
-      box(x-320,z-355,0,675,710,938,p.trim,28)
-      oval(x-318,z,403,41,492,492,p.steel)
-      oval(x-332,z,403,46,425,425,p.black)
-      box(x-330,z-300,715,10,600,145,p.frame)
-      base.block(x-355,z-355,710,710)
-    } else bathroom(layer,item,showroom,bathroomSpec(plan,item))
+    } else {
+      const spec=bathroomSpec(plan,item,faces)
+      bathroom(layer,item,spec,kind==='basin'?f.room(spec.room).wall:null)
+    }
   }
-  const special=options.kitchen && (!plan.spec?.terraces || plan.key==='152')
-  const hood=options.hood || (special && !plan.spec?.terraces)
-  const style=special?{flap:['99','113','152'].includes(plan.key)}:null
-  if (hood) independentHood(layer('overhead').upper,plan,f)
-  if (showroom) {
-    showroomKitchen(layer,plan,f,style)
-    if (!options.air) condenser(layer('air'))
-  } else planKitchen(layer('overhead').upper,plan,counters,f,style,hood)
+  const {upper}=layer('overhead')
+  const hood=options.hood || (options.kitchen && !plan.spec?.terraces)
+  // Estimate a 150 mm reveal from the sink windows in the tours. Keep
+  // the existing 2400 mm upper limit under the higher penthouse ceiling.
+  const special=options.kitchen ? {
+    flap:['99','113','152'].includes(plan.key),
+    top:Math.min(2400,ceilingHeightFor(plan)-150),strips:[],
+  } : null
+  if (hood) independentHood(upper,plan,f)
+  if (plan.key==='84B' && plan.expanded) {
+    towerKitchen(upper,plan,counters,f,special)
+  } else if (plan.key==='84C' && special) {
+    // The wall steps into the room beyond the short side window.
+    // Mount the cabinet on that face, clear of the recessed jamb.
+    const wall=counterFaces(plan,faces).filter(r=>r.vertical && r.side===-1)
+      .sort((a,b)=>(b.end-b.start)-(a.end-a.start))[0]
+    upperRun(upper,f,wall,wall.start,wall.end,special)
+  } else if (plan.key==='84A') {
+    kitchen84A(upper,plan,counters,f,special)
+  } else planKitchen(upper,plan,counters,f,special,hood)
+  return special
 }

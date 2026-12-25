@@ -1,43 +1,62 @@
 import { memo } from 'react'
 import { FloorPatterns, Basin, Toilet } from './Architecture.jsx'
+import { floorTile, wideBoards } from './flooring.js'
 import { panelDepth } from './floorRegions.js'
 import { furnishedOpening } from './paidOptions.js'
+import { openingCenter, swingLeaves } from './wallGeometry.js'
+import { doorClosed, openingSides, screenLeaves, screenTrack } from './doors.js'
+import { sashDividers } from './windowLayout.js'
+import { cabinetRun } from './optionLayout.js'
 
-function Opening({ opening:o, layers, mirrored }) {
+function Opening({ opening:o, layers, mirrored, closed, upgraded }) {
   const {axis,start,end,kind,vertical,side,hingeEnd}=o
   const w=end-start
   const width=Math.round(w)
   if (kind==='gap') return null
-  if (o.paired) {
-    const mid=(start+end)/2
-    return <>
-      <Opening opening={{...o,paired:false,end:mid}} {...{layers,mirrored}}/>
-      <Opening opening={{...o,paired:false,start:mid,hingeEnd:true}} {...{layers,mirrored}}/>
-    </>
-  }
+  if (o.paired) return swingLeaves(o).map(leaf=>
+    <Opening key={leaf.start} opening={leaf} {...{layers,mirrored,closed}}/>)
   const position=vertical?'translate('+axis+' '+start+') matrix(0 1 1 0 0 0)':'translate('+start+' '+axis+')'
   const upright=vertical?'matrix(0 1 1 0 0 0) ':''
   const reflect=mirrored?'scale(-1 1)':''
   if (kind==='cabinet') return <g transform={position} data-opening="cabinet">
-    <title>주방특화 · 복도 수납장</title>
+    <title>복도 수납장</title>
     <rect y={-o.depth/2} width={w} height={o.depth} fill="#f3ebe0"/>
     <path d={'M0 '+o.depth/2+'h'+w} stroke="#957d63" strokeWidth="28"/>
   </g>
-  if (kind==='screen') return <g transform={position} data-opening="screen">
-    <title>{o.panels===1?'원슬라이딩 도어':'유리 슬라이딩 도어'}</title>
-    <rect y="-62" width={w} height="124" fill="#e5f6ff" stroke="#175b82" strokeWidth="20"/>
-    {Array.from({length:o.panels??3},(_,i)=><rect key={i} x={i*w/(o.panels??3)}
-      y={o.panels===1?-13:i*36-49} width={w/(o.panels??3)} height="26"
-      fill="#4184af" stroke="#175b82" strokeWidth="14"/>)}
-    <path d={'M'+(w*.25)+' 155h'+(w*.5)+'l-90 -65'} fill="none" stroke="#175b82" strokeWidth="25"/>
-  </g>
+  if (kind==='screen') {
+    const leaves=screenLeaves(o)
+    const track=screenTrack(leaves)
+    const direction=closed?o.direction:-o.direction
+    const arrow=leaves[0].axis-axis+(side??1)*170
+    return <g transform={position} data-opening="screen" data-screen={o.style}>
+      <rect y="-48" width={w} height="96" fill="#e5f6ff"/>
+      {leaves.map(leaf=>{
+        const x=(closed?leaf.closed:leaf.open)-start, y=leaf.axis-axis
+        return <g key={y}>
+          <path d={'M'+(track.start-start)+' '+y+'h'+track.length}
+            stroke="#5591b0" strokeWidth="13"/>
+          <rect x={x} y={y-13} width={leaf.span} height="26"
+            fill="#74bfdf" stroke="#175b82" strokeWidth="11"/>
+          {o.style==='dress' && <path d={'M'+x+' '+y+'h'+leaf.span}
+            stroke="#175b82" strokeWidth="42" strokeDasharray="14 40"/>}
+        </g>
+      })}
+      <path transform={'translate('+w/2+' '+arrow+') scale('+direction+' 1)'}
+        d={'M'+(-w*.25)+' 0h'+(w*.5)+'l-90 -65'} fill="none" stroke="#175b82" strokeWidth="25"/>
+      <path d={'M0 0H'+w} stroke="transparent" strokeWidth="16" vectorEffect="non-scaling-stroke"/>
+    </g>
+  }
   if (kind==='door') {
     const hinge=hingeEnd?w:0
     const tip=side*w
     const arc='M'+(w-hinge)+' 0A'+w+' '+w+' 0 0 '+((hingeEnd?-side:side)>0?1:0)+' '+hinge+' '+tip
     return <g transform={position} data-opening="door">
-      <path d={arc} fill="none" stroke="#89949e" strokeWidth="21" strokeDasharray="58 30"/>
-      <path d={'M'+hinge+' 0V'+tip} stroke="#506473" strokeWidth="45"/>
+      {closed ? <rect y="-22.5" width={w} height="45" fill="#506473"/> : <>
+        <path d={arc} fill="none" stroke="#89949e" strokeWidth="21" strokeDasharray="58 30"/>
+        <path d={'M'+hinge+' 0V'+tip} stroke="#506473" strokeWidth="45"/>
+      </>}
+      <path d={closed?'M0 0H'+w:arc+'V0Z'} fill="transparent" stroke="transparent"
+        strokeWidth="14" vectorEffect="non-scaling-stroke"/>
       {layers.swings && <g>
         <path d={arc+'V0Z'} fill="#e58919" fillOpacity=".3" stroke="#c1620a" strokeWidth="25"/>
         <text transform={'translate('+w/2+' '+tip*.4+') '+upright+reflect}
@@ -48,18 +67,26 @@ function Opening({ opening:o, layers, mirrored }) {
   }
   const depth=panelDepth(o)
   const size=o.height?width+'×'+o.height:width
-  const label=kind==='grille'?'AG':'↔'
+  const dividers=sashDividers(o,upgraded)
+  const spans=[...dividers,w].map((u,i)=>u-(dividers[i-1]??0))
+  if (mirrored && !vertical) spans.reverse()
+  const showSpans=kind==='glass' && w>=2200
+  const badge=Math.min(1680,Math.max(940,w))
+  const label=kind==='grille'?'AG':dividers.length?'↔':'PW'
   return <g transform={position} data-opening={kind}>
+    {kind!=='slide' && <title>{kind==='grille'?'실외기실 그릴':upgraded?'KPS88 예시':'창호'} · {size} mm
+      {kind==='glass' && (dividers.length?' · 창짝 폭 약 '+spans.join(' / ')+' mm':' · 한 칸')}</title>}
     <g stroke="#577181" strokeWidth="23">
       <rect width={w} height={depth} y={-depth/2} fill={kind==='slide'?'#f3ebe0':'#def1fc'}/>
-      <path d={'M0 0H'+w+'M'+w/2+' '+(-depth/2)+'v'+depth}/>
+      <path d={'M0 0H'+w}/>
+      {dividers.map(u=><path key={u} d={'M'+u+' '+(-depth/2)+'v'+depth}/>)}
       {kind==='grille' && Array.from({length:Math.floor(w/90)-1},(_,i)=>
         <path key={i} d={'M'+(i+1)*90+' '+(-depth/2)+'v'+depth}/>)}
     </g>
     {layers.windows && kind!=='slide' && <g transform={'translate('+w/2+' 0) '+upright+reflect+(vertical?' rotate(-90)':'')}>
-      <rect width={Math.min(w,o.height?1680:1250)} x={-Math.min(w,o.height?1680:1250)/2} y="-158" height="316" rx="60" fill="#075b90"/>
-      <text fill="white" fontSize={Math.min(215,w/(o.height?7.6:4.5))}>{label} {size}</text>
-      <title>{kind==='grille'?'실외기실 그릴':'창 이동축 추정'} · {o.height?size+' mm':'폭 약 '+width+' mm · 높이 미확인'}</title>
+      <rect width={badge} x={-badge/2} y={showSpans?-246:-158} height={showSpans?492:316} rx="60" fill="#075b90"/>
+      <text fill="white" y={showSpans?-92:0} fontSize={Math.min(215,badge/7.6)}>{label} {size}</text>
+      {showSpans && <text fill="#d0f2ff" y="118" fontSize="165">{spans.join(' · ')}</text>}
     </g>}
   </g>
 }
@@ -96,7 +123,22 @@ function DisplayCabinet({ layout:{vertical,start,length,front,depth,style,left,r
   </g>
 }
 
-function Fitting({ item:[kind,x,y,a,b,side],rings,path,bay,option,display,dressCase }) {
+function PowderTable({points,front,style}) {
+  const {vertical,side,back,start,length,depth}=cabinetRun(points,front)
+  const transform=vertical?`matrix(0 1 ${side} 0 ${back} ${start})`:`matrix(1 0 0 ${side} ${start} ${back})`
+  const standing=style==='standing'
+  const name=standing?'입식 화장대 · 하부 서랍':style==='integrated'?'드레스룸특화 화장대':'좌식 화장대'
+  return <g transform={transform} data-installation="powder" data-powder-style={style}
+    stroke="#176b77" strokeWidth="20" strokeLinejoin="round">
+    <title>{name} · 거울</title>
+    <rect width={length} height={depth} fill={style==='seated'?'#f5efe6':'#d9edf0'}/>
+    <rect x="38" y="24" width={length-76} height="44" fill="#8abec9"/>
+    {standing ? <path d={`M0 78L${length} ${depth}M0 ${depth}L${length} 78`}/> :
+      <rect x={length/2-150} y={depth-290} width="300" height="270" rx="58" fill="white"/>}
+  </g>
+}
+
+function Fitting({ item:[kind,x,y,a,b,side,front],rings,path,bay,option,display,dressCase,powderStyle }) {
   if (bay) {
     const [l,t,w,h]=bay.opening
     return <g data-fitting={kind}>
@@ -113,7 +155,8 @@ function Fitting({ item:[kind,x,y,a,b,side],rings,path,bay,option,display,dressC
     {dressCase && <path d={path} fill="#dbebea" stroke="#957d63" strokeWidth="34">
       <title>드레스룸특화 · 유리 장식장</title>
     </path>}
-    {display ? <DisplayCabinet layout={display}/> :
+    {powderStyle ? <PowderTable points={rings[0]} front={front} style={powderStyle}/> :
+      display ? <DisplayCabinet layout={display}/> :
       kind==='storage' && rings.map((points,i)=><Cabinet key={i} points={points}/>)}
   </g>
   if (kind==='basin') return <Basin x={x} y={y} angle={a}/>
@@ -136,31 +179,25 @@ function Fitting({ item:[kind,x,y,a,b,side],rings,path,bay,option,display,dressC
       <rect x="75" y="75" width={a-150} height={b-150} rx="195"/>
       <circle cx={a>b?260:a/2} cy={a>b?b/2:260} r="44"/>
     </>}
-    {kind==='shower' && <path transform={side==='right'?'translate('+a+' 0) scale(-1 1)':undefined}
+    {kind==='shower' && <path transform={a<b?'translate(0 '+b+') rotate(-90)':
+      side==='right'?'translate('+a+' 0) scale(-1 1)':undefined}
       d="M0 190H250m-110 -80v160" strokeWidth="40"/>}
   </g>
 }
 
 export const TracedPlan=memo(function TracedPlan({plan,layers}) {
   const {frame,mirrored,spec,expanded}=plan
-  const {solids,openings}=plan.geometry
+  const {solids}=plan.geometry
   return <g data-plan-layer="schematic" textAnchor="middle" dominantBaseline="central">
-    <FloorPatterns/>
-    <polygon points={frame.points.join(' ')} fill="url(#boards)"/>
-    {plan.selection.floor && <g data-installation="floor">
-      <title>광폭 강마루 · {plan.selection.floor==='misty'?'미스티 그레이':'켄챠 그레이'}</title>
-      <defs><pattern id="wide-floor" width="483" height="1215" patternUnits="userSpaceOnUse">
-        <rect width="483" height="1215" fill={plan.selection.floor==='misty'?'#f0e8df':'#e6dfd7'}/>
-        <path d="M0 0v1215M161 0v1215M322 0v1215M0 0h161M161 405h161M322 810h161"
-          fill="none" stroke="#c5b8a8" strokeOpacity=".36" strokeWidth="7"/>
-      </pattern></defs>
-      {plan.rooms.filter(r=>!r.tiled).map(r=><path key={r.room} d={r.path} fillRule="evenodd" fill="url(#wide-floor)"/>)}
-    </g>}
+    <FloorPatterns floor={plan.selection.floor}/>
+    <polygon points={frame.points.join(' ')} fill="url(#boards)" data-installation={plan.selection.floor?'floor':undefined}>
+      {plan.selection.floor && <title>광폭 강마루 · {wideBoards[plan.selection.floor]}</title>}
+    </polygon>
     <clipPath id="home-floor"><polygon points={frame.points.join(' ')}/></clipPath>
     <g clipPath="url(#home-floor)">
       <g data-plan-layer="finishes" fillRule="evenodd">
         {plan.rooms.filter(r=>r.tiled).map(({room,path})=>
-          <path key={room} data-room={room} d={path} fill="url(#tile)"/>)}
+          <path key={room} data-room={room} d={path} fill={'url(#'+floorTile(room)+')'}/>)}
         {plan.voids && <path d={plan.voids} fill="#c6cfd3"/>}
       </g>
       <path d={plan.shaftPath} fill="url(#shaft)" fillRule="evenodd"/>
@@ -187,8 +224,30 @@ export const TracedPlan=memo(function TracedPlan({plan,layers}) {
           fill={layers.structure && !spec ? (id?'#128477':depth>=300?'#d57a19':depth<120?'#8050bd':'#45515e') : layers.structure && expanded ? (matched?'#128477':depth<150?'#8050bd':'#45515e')
             : depth>=150?'#35444f':depth<100?'#74838d':'#52616c'}>{id && <title>구조벽 · 84B-{id}</title>}</rect>)}
     </g>
-    <g className="measurement" data-plan-layer="openings">
-      {openings.map((o,i)=><Opening key={i} opening={furnishedOpening(plan,o)} {...{layers,mirrored}}/>)}
-    </g>
+  </g>
+})
+
+// Keep door targets above the room area overlays and below measurements.
+export const OpeningSymbols=memo(function OpeningSymbols({plan,layers,toggledDoors,ruler}) {
+  const {mirrored}=plan
+  return <g className="measurement" data-plan-layer="openings" textAnchor="middle" dominantBaseline="central">
+    {plan.geometry.openings.map((o,i)=>{
+      const opening=furnishedOpening(plan,o)
+      if (opening.kind!=='door' && opening.kind!=='screen') {
+        const upgraded=plan.installation?.glazing.some(g=>g.opening===o && g.upgrade)
+        return <Opening key={i} {...{opening,layers,mirrored,upgraded}}/>
+      }
+      const id=openingCenter(opening).join()
+      const closed=doorClosed(openingSides(plan,opening).map(s=>s.room),id,toggledDoors)
+      const name=opening.kind==='screen'?(opening.style==='dress'?'세로살 원슬라이딩 도어':
+        opening.panels===1?'원슬라이딩 현관중문':opening.panels===3?'3연동 현관중문':'두 짝 유리 슬라이딩 도어'):
+        opening.paired?'양개문':'문'
+      const action=name+(closed?' 열기':' 닫기')
+      return <g key={id} data-door={id} data-closed={closed} role="button" tabIndex={ruler?-1:0}
+        aria-label={action} aria-disabled={ruler}>
+        <title>{ruler?name:action}</title>
+        <Opening {...{opening,layers,mirrored,closed}}/>
+      </g>
+    })}
   </g>
 })

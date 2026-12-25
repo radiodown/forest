@@ -17,10 +17,34 @@ test('기본형과 주방특화로 팬트리가 바뀌지 않는 세대는 원�
     for (const plan of [getPlan(id,true),getPlan(id,false,false,[],selected),
       ...(['63','84B'].includes(id)?[getPlan(id,true,false,[],selected)]:[])]) {
       assert.equal(kitchenView(plan),undefined,id)
-      assert.equal(fronts(plan).length,0,id)
+      assert.deepEqual(fronts(plan).map(o=>o.pantry.shelf),id==='84A' && plan.expanded?['pantry3']:[],id)
       assert.equal(decor(plan),false,id)
     }
   }
+})
+
+test('84A 주방특화 장식장과 키큰장의 앞면이 복도 벽 끝에 맞는다',()=>{
+  const plan=getPlan('84A',true,false,[],selected)
+  const {rings,display}=plan.fittings.find(f=>f.display)
+  const wall=plan.geometry.solids.find(s=>!s.vertical && s.axis===5250 && s.start===4190)
+  const edge=wall.box[0]+wall.box[2]
+  assert.equal(Math.max(...rings[0].map(([x])=>x)),edge)
+  assert.equal(display.front,edge)
+  const [opening]=fronts(plan)
+  assert.equal(opening.pantry.ends[0],edge)
+  assert.ok(edge<=opening.start)
+  const model=buildModel(plan)
+  try {
+    model.show({inside:true,layout:{shown:preset('basic',plan.key)}})
+    for (const level of ['base','upper']) {
+      const {geometry}=model.root.getObjectByName('tall/'+level)
+      geometry.computeBoundingBox()
+      assert.equal(geometry.boundingBox.max.x,edge)
+    }
+    assert.ok(!clearAt(5000,4250,model.obstacles))
+    const [x,z]=kitchenView(plan).pose
+    assert.ok(clearAt(x,z,model.obstacles))
+  } finally { model.dispose() }
 })
 
 for (const [id,style] of Object.entries(styles)) {
@@ -40,7 +64,7 @@ for (const [id,style] of Object.entries(styles)) {
     const model=buildModel(plan)
     try {
       const part=name=>model.root.getObjectByName(name)
-      const show=(inside,mode)=>model.show({inside,layout:{shown:preset(mode,plan.key),sizes:{}}})
+      const show=(inside,mode)=>model.show({inside,layout:{shown:preset(mode,plan.key)}})
       show(true,'basic')
       const {name,pose:[x,z]}=kitchenView(plan)
       assert.equal(name,style?'주방 장식장':'팬트리 2')

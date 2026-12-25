@@ -3,15 +3,16 @@ import {
   ShapeGeometry, SRGBColorSpace,
 } from 'three'
 import { boundary, estate, trails, trees, walks } from '../landscape.js'
-import { metres } from '../siteMetrics.js'
+import { metres, nearest } from '../siteMetrics.js'
 import cad from '../cad/amenities.json' with { type:'json' }
 import envelopes from '../cad/envelopes.json' with { type:'json' }
+import { toPlan } from './geometry.js'
 import { details, stone, trim } from './details.js'
 import { entrances } from './entrances.js'
 import { frontages } from './frontages.js'
 import { exercise, playAreas, reserves, siteFixtures } from './fixtures.js'
 import { noise } from './materials.js'
-import { daycarePlots, parks, shelters } from './parks.js'
+import { daycarePlots, gardenArea, parks, playPads, shelters } from './parks.js'
 import { corner, courts, gardenShape, level, lightwell, plaza, podium } from './places.js'
 import { plazas } from './plazas.js'
 import { scaleModels } from './scaleModels.js'
@@ -59,7 +60,7 @@ function gardenMap() {
     paint(court,'#c7ad82',path,1.8)
   }
   for (const [x,y,k] of playAreas) {
-    for (const [u,v,r,fill] of [[-6,3,13,'#e7bd87'],[6,-2,11,'#d98962'],[-2,-7,8,'#f3ac6f']]) {
+    for (const [u,v,r,fill] of playPads) {
       const circle = new Path2D()
       circle.arc(x+u*k,y+v*k,r*k,0,Math.PI*2)
       paint(circle,fill,path,.9)
@@ -107,7 +108,11 @@ function gardenMap() {
       shelters.some(([u,v])=>(x-u)**2+(y-v)**2<54) ||
       ((x-250)**2/32**2+(y-421)**2/23**2<1))
   }
-  const planting = trees.filter(({cx,cy})=>plantable(cx,cy))
+  // Keep crowns off the facades, so that they neither grow through a wall
+  // nor fill the windows of the lower floors.
+  const walls = Object.values(envelopes).map(([{ring}])=>ring)
+  const beside = ({cx,cy,r}) => walls.some(ring=>nearest([cx,cy],ring).d*metres<r*.75+2)
+  let planting = trees.filter(({cx,cy})=>plantable(cx,cy))
   for (const {cx,cy,r,species} of trees) {
     const x = cx+Math.round(Math.cos(cy)*6), y = cy+Math.round(Math.sin(cx)*6)
     if (plantable(x,y)) planting.push({cx:x,cy:y,r:r*.86,species:(species+1)%4})
@@ -116,6 +121,7 @@ function gardenMap() {
     const cx = Math.round(143+random()*785), cy = Math.round(268+random()*330)
     if (plantable(cx,cy)) planting.push({cx,cy,r:2.25+random()*2.1,species:i%13===1?4:i%4})
   }
+  planting = planting.filter(tree=>!beside(tree))
   // Subtle variation on paths and turf at eye level. Only touch the
   // painted area, once, before baking the shadows under the planting.
   for (let i=0;i<pixels.length;i+=4) {
@@ -143,6 +149,8 @@ function foundation(m) {
   // Close the vertical street face only up to the local pavement. A
   // continuous extruded top would seal the plazas and the tunnel mouths.
   const segments = new Set()
+  const names = {west:'보행 진입광장',south:'주출입구 1',east:'주출입구 2',north:'주출입구 3',
+    cafe:'카페테리아',library:'도서관·돌봄센터',stair5:'외부 계단 5',stair6:'외부 계단 6'}
   for (const [key,points] of Object.entries(courts)) {
     const y = level[key]
     for (const p of points.slice(0,-1)) segments.add(p)
@@ -151,7 +159,7 @@ function foundation(m) {
     const street = [...edge,...extra,points[0]]
     for (let i=1;i<street.length;i++)
       m.wall(street[i-1],street[i],-6.64,y,stone)
-    m.floor(points.concat(extra),y,trim,'paver',6.1)
+    m.facility(names[key],()=>m.floor(points.concat(extra),y,trim,'paver',6.1))
   }
   podium.forEach((a,i)=>{
     if (segments.has(a)) return
@@ -199,6 +207,8 @@ export function grounds() {
     new MeshBasicMaterial({map:shade,transparent:true,opacity:.34,depthWrite:false}))
   shadow.rotation.x = -Math.PI/2
   shadow.position.set(-2,-6.7,-2)
+  const {facilities} = model
+  garden.userData.areaAt = point=>facilities.get(gardenArea(...toPlan(point)))
   root.add(garden,shadow,model.build())
   return root
 }

@@ -118,6 +118,7 @@ export function structure(cad,level) {
     add(...mid,w+.012,.52,d+.012,deck+1.27,level==='B1'?'#1a807f':'#436196',angle)
     add(...mid,w+.02,.28,d+.02,y,'#445258',angle)
   }
+  const storageStart = blocks.length
   if (cad.storage) for (const [[x,z],,[r,b]] of paths(cad.storage)) {
     const u = (x+r)/2, v = (z+b)/2
     add(u,v,r-x-.12,1.56,b-z-.12,deck,'#955f6d')
@@ -134,6 +135,15 @@ export function structure(cad,level) {
     mesh.setColorAt(i,tint.set(color))
     mesh.setMatrixAt(i,transform.matrix)
   })
+  // Each locker consists of a body and lid. Both pick the same locker.
+  const color = mesh.instanceColor
+  let locker
+  mesh.userData.storageAt = index=>{
+    if (index<storageStart) return
+    const start = index-(index-storageStart)%2
+    if (locker?.start!==start) locker = {name:'세대창고',start,parts:[{color,start,end:start+2}]}
+    return locker
+  }
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }
@@ -149,11 +159,11 @@ export function basement(level,cad) {
   const ring = fixtures[level]
   ring.forEach((p,i)=>m.wall(p,ring[(i+1)%ring.length],y-.52,y,'#899191'))
   parking(m,cad,y+.016)
-  for (const [n,x,z] of amenities[level].door) {
+  for (const [n,x,z] of amenities[level].door) m.facility(n+'동 출입구',()=>{
     m.floor(rectangle(x-1.29,z-.65,x+1.29,z+.65),y+.054,upper?'#175f5b':'#334e7e')
     m.marking([x-1.06,z],[x+1.06,z],y+.069,1.04,String(n))
-  }
-  ramps.forEach((r,i)=>drive(m,r,i,upper))
+  })
+  ramps.forEach((r,i)=>m.facility('주차장 경사로 '+(i+1),()=>drive(m,r,i,upper)))
   clubhouse(m,level,y)
   root.add(floor,structure(cad,level),m.build())
   return root

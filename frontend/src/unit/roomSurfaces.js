@@ -1,5 +1,6 @@
 import { insideRing, roomAt } from './movement.js'
 import { usesPlanProfile } from './types.js'
+import { screenLeaves } from '../plan/doors.js'
 
 // A shared partition has two independent finishes. Intersect each room
 // boundary with the real wall faces so virtual cuts in open plans stay open.
@@ -69,6 +70,25 @@ export function roomFaces(plan) {
   return faces
 }
 
+// Leave the wall finish in place behind a parked slider, but keep switches
+// and outlets on the exposed part of the same wall.
+export function deviceFaces(plan,faces) {
+  for (const o of plan.geometry.openings) {
+    if (o.kind!=='screen' || o.panels!==1) continue
+    const [{axis,open,span}]=screenLeaves(o)
+    faces=faces.flatMap(f=>{
+      const gap=(axis-f.axis)*o.side
+      if (f.vertical!==o.vertical || f.side!==o.side || gap<=0 || gap>100 ||
+          f.end<=open || f.start>=open+span) return [f]
+      const parts=[]
+      if (f.start<open) parts.push({...f,end:open})
+      if (f.end>open+span) parts.push({...f,start:open+span})
+      return parts
+    })
+  }
+  return faces
+}
+
 // Rectangular insert measured from the wall into the room.
 export function facing({vertical,axis,side},start,length,depth,offset=0) {
   const n=axis+side*offset-(side<0?depth:0)
@@ -109,10 +129,35 @@ export function counterFaces(plan,faces,sill) {
 }
 
 export function kitchenTiles({slice,upper},plan,faces,paint,cut,sill) {
-  for (const run of counterFaces(plan,faces,sill)) {
+  for (const {start,end,...face} of counterFaces(plan,faces,sill)) {
+    // Cover the wall finish and the cabinet side at each end by 1 mm.
+    const run={...face,start:start-1,end:end+1}
     cover(upper,run,908,run.top-908,17,paint)
     cover(slice,run,908,Math.min(cut,run.top)-908,17,paint)
   }
+}
+
+const paintedSkirt=skirt=>skirt?.[3]==='HB0180'
+export const crownDrop=41
+
+// Continue both steps of the same profile across the wall above a door.
+// Tile and balcony paint have no crown. A window head can leave just 40 mm.
+export function crownMolding(upper,face,ceiling,skirt,lintel=0) {
+  if (!skirt || paintedSkirt(skirt) || face.rail) return
+  const top=Math.max(ceiling-34,lintel)
+  const bottom=Math.max(ceiling-crownDrop,lintel)
+  if (top<ceiling) cover(upper,face,top,ceiling-top,22,'#f9f7f3')
+  if (bottom<top) cover(upper,face,bottom,top-bottom,13,'#e8e5de')
+}
+
+// Return the start of the wall finish. Balcony paint shares the wall plane,
+// so the two colours must meet without any overlapping faces.
+export function skirting(base,face,skirt) {
+  if (!skirt) return 0
+  const flush=paintedSkirt(skirt)
+  const height=65
+  cover(base,face,0,height,flush?2:11,skirt)
+  return flush?height:0
 }
 
 export function clad({base,upper,slice},faces,finishes,cut,ceiling) {
@@ -125,12 +170,9 @@ export function clad({base,upper,slice},faces,finishes,cut,ceiling) {
     const {wall,skirt}=finishes.room(room)
     const material=art?finishes.art:face.sofa?finishes.sofaWall:wall
     const depth=art?9:2
-    cover(slice,face,0,cut,depth,material)
-    cover(upper,face,0,rail?cut:ceiling,depth,material)
-    if (skirt && !art) cover(base,face,0,65,11,skirt)
-    if (!rail && skirt && skirt[3]!=='HB0180') {
-      cover(upper,face,ceiling-34,34,22,'#f9f7f3')
-      cover(upper,face,ceiling-41,7,13,'#e8e5de')
-    }
+    const bottom=skirting(base,face,art?null:skirt)
+    cover(slice,face,bottom,cut-bottom,depth,material)
+    cover(upper,face,bottom,(rail?cut:ceiling)-bottom,depth,material)
+    crownMolding(upper,face,ceiling,skirt)
   }
 }

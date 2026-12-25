@@ -1,9 +1,9 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, Mesh, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { heights } from '../amenities.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import cad from '../cad/amenities.json' with { type:'json' }
 import { facade, metres } from '../siteMetrics.js'
-import { contains, edge, rectangle, surfaces, toWorld } from './geometry.js'
+import { contains, edge, outside, rectangle, surfaces, toWorld } from './geometry.js'
 
 // Architectural sections, heights from GL. The first residential slab
 // is 650 mm above grade. Seven towers have two taller top storeys.
@@ -13,6 +13,58 @@ export function floorBase(floor,id) {
   const extra = heights[id]-(4.2+(top-1)*2.8)
   const tall = extra>.7 ? .4*Math.max(0,floor-top+1) : 0
   return 4.2+(floor-2)*2.8+tall
+}
+
+// Each A-ELEV footprint is recorded once, on the step where its shaft ends.
+export function liftShafts(id) {
+  return envelopes[id].flatMap(({top,lifts})=>lifts.map(([x,y,r,b])=>({
+    ring:rectangle(...toWorld([x,y]),...toWorld([r,b])),
+    floors:Array.from({length:top+1},(_,i)=>floorBase(i+1,id)),
+  })))
+}
+
+function liftGeometry(shafts) {
+  const mesh = surfaces()
+  for (const {ring,floors} of shafts) {
+    const base = floors[0], roof = floors.at(-1)
+    const slabs = floors.slice(1,-1)
+    // Dark rails separate adjoining shafts, with a band at each slab.
+    ring.forEach((a,i)=>{
+      const {at,length,normal} = edge(ring,i)
+      const b = at(length)
+      const tint = normal[0] ? '#08dcb9' : '#54ffdd'
+      mesh.panel(a,at(.16),base,roof,'#005066')
+      mesh.panel(at(.16),at(length-.16),base,roof,tint)
+      mesh.panel(at(length-.16),b,base,roof,'#005066')
+      for (const y of slabs) mesh.panel(at(.16,.02),at(length-.16,.02),y-.14,y,'#018b95')
+      for (const y of [base,roof-.48]) mesh.panel(at(0,.02),at(length,.02),y,y+.48,'#dcfffb')
+    })
+    mesh.cap(ring,roof,'#5affde')
+  }
+  return mesh.build()
+}
+
+export function attachLifts(tower,shafts) {
+  // Keep foreground objects in the depth buffer. Dim the background, draw the
+  // shafts and then keep just the outermost facade for the translucent pass.
+  function layer(order,geometry,options) {
+    const mesh = new Mesh(geometry,new MeshBasicMaterial({transparent:true,...options}))
+    mesh.renderOrder = order
+    tower.add(mesh)
+    return mesh
+  }
+  const shade = layer(1,tower.geometry,{color:'#072847',opacity:.68,depthWrite:false})
+  const lifts = layer(2,liftGeometry(shafts),{vertexColors:true})
+  const depth = layer(3,tower.geometry,{colorWrite:false})
+  tower.renderOrder = 4
+  Object.assign(tower.material,{transparent:true,opacity:.37,needsUpdate:true})
+  return ()=>{
+    tower.remove(shade,lifts,depth)
+    tower.renderOrder = 0
+    Object.assign(tower.material,{transparent:false,opacity:1,needsUpdate:true})
+    lifts.geometry.dispose()
+    for (const mesh of [shade,lifts,depth]) mesh.material.dispose()
+  }
 }
 
 // Match the published line to the closest large opening facing the same
@@ -273,12 +325,16 @@ function rooftop(mesh, ring, lifts, roof, above) {
       mesh.panel(at(.47,.02),at(length-.47,.02),roof+3.96,roof+5.14,'#aea697',5)
     }
   }
-  // A low coping and inset solar rows run along the open roof edge.
-  ring.forEach((a,i)=>{
+  // A low coping runs along every part of the edge that is open to the sky,
+  // and inset solar rows along the front.
+  ring.forEach((_,i)=>{
     const {length,front,at} = edge(ring,i)
-    if (length<2 || (above && contains(above,at(length/2,-.15)))) return
-    mesh.block([a,at(length),at(length,-.24),at(0,-.24)],roof,roof+.22,'#cacdc8','#faf9ef')
-    if (!front || length<9) return
+    if (length<2) return
+    for (const span of above ? outside(above,at(0,-.12),at(length,-.12)) : [[0,1]]) {
+      const [s,e] = span.map(t=>t*length)
+      if (e-s>.5) mesh.block([at(s),at(e),at(e,-.24),at(s,-.24)],roof,roof+.22,'#cacdc8','#faf9ef')
+    }
+    if (!front || length<9 || (above && contains(above,at(length/2,-.15)))) return
     for (let k=1;k+5<length;k+=5.45) {
       const line = [at(k,-1.2),at(k+5,-1.2),at(k+5,-4),at(k,-4)]
       if (line.some(p=>!contains(ring,p) || (above && contains(above,p)))) continue
@@ -318,6 +374,7 @@ export function towerGeometry(id) {
     rooftop(mesh,ring,step.lifts,roof,steps[i+1]?.ring.map(toWorld))
     first = step.top+1
   }
+  const lobbyStart = mesh.vertexCount
   for (const entry of doorways(id)) {
     const open = openings.get(entry.index)?.some(([l,r])=>entry.s>=l && entry.s<=r)
     if (entry.distance<11) lobby(mesh,id,entry.at,open)
@@ -328,5 +385,5 @@ export function towerGeometry(id) {
   const top = steps.at(-1)
   const [x,y,r,b] = top.lifts[0]
   const [u,v] = toWorld([(x+r)/2,(y+b)/2])
-  return {geometry,center,anchor:new Vector3(u,heights[id]+6.7,v)}
+  return {geometry,center,lobbyStart,anchor:new Vector3(u,heights[id]+6.7,v)}
 }

@@ -1,16 +1,49 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Raycaster, Vector3 } from 'three'
 import { getPlan } from '../plan/catalog.js'
-import { finishes, sample, tileSize } from './finishes.js'
+import { finishes, tileSize } from './finishes.js'
 import { sinkSpec } from './appliances.js'
 import { bathroomSpec } from './bathroom.js'
 import { finish } from './materials.js'
 import { buildModel } from './model.js'
 import { preset } from './options.js'
-import { reflectiveSurfaces } from './reflections.js'
 import { modelTypes } from './types.js'
 
 const upgrades={floor:'wide',living:'ceramic',kitchen:'ceramic',doors:'special',hall:'sheet'}
+
+function checkDevices(model,plan) {
+  const mesh=model.root.getObjectByName('equipment/upper')
+  const {surface,swatch,uv}=mesh.geometry.attributes
+  assert.ok(swatch.array.every(index=>index===-1))
+  assert.equal(uv,undefined)
+  assert.equal(mesh.material.uniforms.controlCenter.value.length,model.controls.length)
+  assert.ok(mesh.material.uniforms.controlsOn.value)
+  const count=code=>model.controls.filter(c=>c.device.code===code).length
+  assert.equal(count('IHN-1300D'),1)
+  assert.equal(count('muPAD 10H'),1)
+  assert.equal(count('ISS-501'),plan.rooms.filter(r=>r.room.endsWith('현관')).length)
+  assert.equal(count('IEM-501D'),plan.rooms.filter(r=>/^침실 \d+$/.test(r.room)).length)
+
+  // Probe the actual glass and dial in world space, including reflected homes.
+  model.root.updateMatrixWorld(true)
+  for (const {face:{vertical,axis,side},device,u,offset} of model.controls) {
+    const n=axis+side*offset
+    const wall=new Vector3(vertical?n:u,device.elevation,vertical?u:n).applyMatrix4(mesh.matrixWorld)
+    const front=new Vector3(vertical?side:0,0,vertical?0:side).transformDirection(mesh.matrixWorld)
+    const right=new Vector3(front.z,0,-front.x)
+    function hit(x,y) {
+      const from=wall.clone().addScaledVector(front,100).addScaledVector(right,x)
+      from.y+=y
+      return new Raycaster(from,front.clone().negate(),0,100).intersectObject(mesh,false)[0]
+    }
+    const screen=hit(0,device.chin/2)
+    assert.equal(surface.getX(screen.face.a),finish.deviceGlass,device.code)
+    if (!device.dial) continue
+    const x=device.width*.34,y=(device.chin-device.height)/2
+    assert.ok(hit(x,y).distance+4<hit(-x,y).distance,device.code+' 오른쪽 다이얼')
+  }
+}
 
 test('마감재 리스트의 타입별 선택 품목과 세라믹 판 규격',()=>{
   for (const [keys,art,ceramic,wall,top,upper] of [
@@ -76,34 +109,19 @@ test('도면의 싱크별 수전과 공용 욕조·샤워 공간의 설비 구�
     assert.equal(bathroomSpec(p,p.fittings.find(f=>f.item[0]===kind).item).rain,expected)
 })
 
-for (const id of modelTypes) test(id+' 마감 전환·복원, 홈네트워크와 거울 방향',()=>{
+for (const id of modelTypes) test(id+' 마감 전환·복원과 홈네트워크',()=>{
   for (const expanded of [true,false]) {
     const plan=getPlan(id,expanded,!expanded)
-    const reflect=reflectiveSurfaces(plan)
-    const living=plan.rooms.find(r=>r.room==='거실')
-    assert.equal(!!reflect({x:living.x,z:living.y},false),expanded)
-    for (const {item:[kind,x,z,angle]} of plan.fittings) if (kind==='basin') {
-      const t=angle*Math.PI/180
-      const eye={x:x+225*Math.cos(t),z:z+225*Math.sin(t)}
-      const mirror=reflect(eye,true)
-      assert.ok(mirror?.mirror)
-      assert.ok(Math.abs(Math.sin(mirror.angle)-(plan.mirrored?-1:1)*Math.cos(t))<.001)
-      assert.ok(Math.abs(Math.cos(mirror.angle)-Math.sin(t))<.001)
-      assert.equal(reflect(eye,false),undefined)
-    }
     const model=buildModel(plan)
     const layout={shown:preset('basic',plan.key),sizes:{}}
     try {
       model.show({layout,inside:true})
-      const equipment=model.root.getObjectByName('equipment/upper').geometry.attributes
-      for (const code of ['IHN-1300D','IEM-501D','ISS-501','muPAD 10H'])
-        assert.ok(equipment.swatch.array.includes(sample(code)[2]),code)
-      assert.equal(equipment.uv.count,equipment.position.count)
+      checkDevices(model,plan)
       const door=model.doors[0]
       assert.ok(model.toggleDoor(door,{x:-1000,z:-1000}))
       const obstacles=structuredClone(model.obstacles)
       const shell=model.root.getObjectByName('shell/base').geometry
-      for (const selection of [upgrades,{kitchen:'stone'},undefined]) {
+      for (const selection of [upgrades,{floor:'misty'},{floor:'kencha'},{kitchen:'stone'},undefined]) {
         const f=finishes(plan,selection)
         model.show({inside:true,layout:{...layout,finishes:selection}})
         // Include invisible cutaways in the check. A change of viewpoint
@@ -124,6 +142,8 @@ for (const id of modelTypes) test(id+' 마감 전환·복원, 홈네트워크와
         assert.deepEqual(model.obstacles,obstacles)
         assert.equal(door.isOpen,false)
       }
+      model.show({layout,cutaway:true})
+      assert.equal(model.root.getObjectByName('equipment/upper').material.uniforms.controlsOn.value,false)
     } finally { model.dispose() }
   }
 })

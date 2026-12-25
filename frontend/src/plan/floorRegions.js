@@ -1,3 +1,4 @@
+import { floorTile } from './flooring.js'
 import { fittingOption, kitchenDisplay, optionOutlets } from './paidOptions.js'
 import { drawingDatum } from './drawingDatum.js'
 import { fridgeOpening } from './optionLayout.js'
@@ -8,8 +9,10 @@ import { areaBasis } from './exclusiveArea.js'
 // Wall caps, shafts and glazing occupy cells. A threshold separates two floor
 // finishes at the door centre without inventing a wall or a bare strip.
 export function panelDepth(o) {
+  if (o.kind==='door' || o.kind==='gap') return o.threshold??0
   if (o.kind==='glass' && o.depth>265) return o.depth
-  return o.kind==='slide'?72:o.kind==='screen'?96:Math.min(o.depth,225)
+  if (o.kind==='slide' || o.kind==='cabinet') return 72
+  return o.kind==='screen'?96:Math.min(o.depth,225)
 }
 
 function layout(plan) {
@@ -21,10 +24,8 @@ function layout(plan) {
   // Short virtual boundaries split open-plan zones. Additional seeds join
   // subcompartments across partitions (showers, fitted cabinets, etc.).
   if (key==='84B') {
-    v(3910,5210,6520)
     h(7655,3835,5080)
     h(10450,3835,e?10550:8750)
-    add('현관',3000,5000)
   } else if (!plan.spec.terraces) {
     const [, ,living]=plan.spec.x
     const edges={'63':[4040,5250],'74':[4920,6100],'84A':[5250,6450],
@@ -95,9 +96,9 @@ export function partition(plan,{solids,openings}) {
   const {cuts,seeds}=layout(plan)
   const blocks=solids.map(s=>s.box)
   for (const o of openings) {
-    const {axis,start,end,vertical,kind}=o
-    if (kind==='glass'||kind==='grille'||kind==='slide'||kind==='screen') {
-      const d=panelDepth(o)
+    const {axis,start,end,vertical}=o
+    const d=panelDepth(o)
+    if (d) {
       blocks.push(vertical?[axis-d/2,start,d,end-start]:[start,axis-d/2,end-start,d])
     } else cuts.push(vertical?[axis,start,axis,end]:[start,axis,end,axis])
   }
@@ -201,7 +202,7 @@ export function floorPath(rings) {
   return rings.map(points=>'M'+points.join('L')+'Z').join('')
 }
 
-export const tiled=name=>/욕실|발코니|현관|다용도실|실외기실/.test(name)
+export const tiled=name=>!!floorTile(name)
 
 // A removed divider becomes usable floor all the way to its old inside
 // face. Project only the balcony runs of the basic outline, splitting at
@@ -413,8 +414,12 @@ export function alignRooms(plan,geometry) {
     }
     const display=kitchenDisplay(plan.key,fitting)
     if (display) fitting.display=display
-    if (plan.paid.dress==='split' && fitting.item[5]==='powder' && fitting.item[6]==='left')
-      fitting.dressCase=true
+    const [kind,,,,,id,front]=fitting.item
+    if (plan.expanded && kind==='storage' && id.startsWith('powder')) {
+      // 113 keeps the free style choice and has a separate display case in the split layout.
+      if (plan.paid.dress==='split' && front==='down') fitting.dressCase=true
+      else fitting.powderStyle=fitting.option && plan.key!=='113'?'integrated':plan.selection.powder??'seated'
+    }
   }
   for (const item of plan.frame.optional??[]) fittings.push({...fitFixture(grid,item),optional:true})
   const electrical=optionOutlets(plan,grid.locate)

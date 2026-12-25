@@ -1,26 +1,25 @@
-import { paint as p } from './geometry.js'
+import { alongWall, paint as p } from './geometry.js'
 
-const bronze=['#57453a','metal'], graphite=['#332e2a','metal']
-const warm=['#ffe6b5','light']
+const {darkBronze:bronze,graphite,led}=p
 const porcelain='#f4eee1', sage='#819283', espresso='#3d322a'
 
 // Along the display from left to right on the plan, then into the recess.
 // The outline is the same clipped polygon used by the map and walking bounds.
 export function kitchenDisplay({base,upper,glass},decor,{rings,display},f) {
-  const {vertical,start,length,front,depth,style,left,right}=display
+  const {vertical,start,length,style,left,right,bodyDepth=display.depth,frontInset=0}=display
+  const front=display.front-frontInset, depth=bodyDepth-frontInset
   const width=length-left-right, end=length-right
   const open=style==='open', flap=style==='flap'
   const finish=f.tall, stone=f.displayStone
   const frame=flap?graphite:bronze
   const top=flap?2050:2310
-  const back=depth-20, setback=open?72:26
-  function box(layer,u,v,y,w,d,h,color,r=0) {
-    if (vertical) layer.box(front-v-d,start+u,y,d,w,h,color,r)
-    else layer.box(start+u,front-v-d,y,w,d,h,color,r)
-  }
+  const back=display.depth-frontInset-20, setback=open?72:26
+  const box=alongWall({x:vertical?front:start,z:vertical?start:front,vertical,flip:true})
   const at=(u,v)=>vertical?[front-v,start+u]:[start+u,front-v]
-  const points=rings[0]
-  base.footprint(points,860)
+  base.footprint(rings[0],860)
+  // Only recess the carcass. The door faces and stone lip fill the rest
+  // of the footprint used for collisions and the plan.
+  const points=frontInset ? rings[0].map(([x,z])=>vertical?[Math.min(x,front),z]:[x,Math.min(z,front)]) : rings[0]
   base.polygon(points,5,74,bronze)
   base.polygon(points,79,751,'#978878')
   base.polygon(points,830,30,stone)
@@ -38,9 +37,11 @@ export function kitchenDisplay({base,upper,glass},decor,{rings,display},f) {
     // Closed pull-out modules flank the open niche. Keep the horizontal
     // seam of the cutaway at the same height as the rest of the kitchen.
     for (const [part,y,h] of [[base,78,972],[upper,1050,1310]]) {
-      box(part,u,0,y,w,depth,h,'#a49686')
+      // Keep the ends clear of the drawer case and of the panels.
+      box(part,u?u:-1,0,y,w+1,depth,h,'#a49686')
       box(part,u+2,-22,y,w-4,23,h,finish)
-      box(part,u?u:u+w-16,0,y,16,depth,h,finish)
+      // The exposed end panel stands 1 mm proud of the carcass.
+      box(part,u?u-1:u+w-15,1,y,16,depth-2,h,finish)
     }
     if (w>100) {
       box(base,u+(u?12:w-20),-25,800,8,6,250,bronze)
@@ -51,11 +52,11 @@ export function kitchenDisplay({base,upper,glass},decor,{rings,display},f) {
   box(upper,left,0,top,width,depth,2360-top,finish)
   const levels=open?[1510,1880]:flap?[1510,1780]:[1510,1775,2040]
   for (const y of levels) {
-    box(upper,left,setback,y,width,back-setback,open?26:17,open?p.dark:finish,3)
+    box(upper,left,setback,y,width,back-setback,open?26:17,open?f.upper:finish,3)
     box(upper,left,setback-3,y,width,6,open?26:16,frame)
   }
   for (const y of [...levels,top])
-    box(upper,left+14,back-62,y-6,width-28,22,7,warm,2)
+    box(upper,left+14,back-62,y-6,width-28,22,7,led,2)
   // Glass is a separate transparent batch. The narrow bronze rails do
   // not occlude the illuminated shelves and their contents.
   if (!open) {
@@ -66,7 +67,7 @@ export function kitchenDisplay({base,upper,glass},decor,{rings,display},f) {
       for (const a of [u+2,u+w-19]) box(upper,a,0,1510,17,23,h,frame)
       for (const y of [1510,top-20]) box(upper,u+19,0,y,w-38,23,20,frame)
       box(glass,u+19,8,1530,w-38,5,h-40,p.glass)
-      box(upper,u+19,0,1514,w-38,4,3,p.steel)
+      box(upper,u+19,-1,1514,w-38,5,3,p.steel)
     }
   }
   // Freestanding objects live on a separate switch and never block travel.
@@ -129,7 +130,7 @@ export function kitchenDisplay({base,upper,glass},decor,{rings,display},f) {
     box(decor,mid-92,v,880,184,105,278,espresso,12)
     box(decor,mid-92,v-101,1058,184,114,106,graphite,12)
     box(decor,mid-85,v-105,1080,170,5,51,bronze,2)
-    for (const shift of [-44,0,44]) box(decor,mid+shift-4,v-108,1100,8,4,6,warm)
+    for (const shift of [-44,0,44]) box(decor,mid+shift-4,v-108,1100,8,4,6,led)
     decor.round(...at(mid,v-53),1020,15,40,p.steel)
     decor.round(...at(mid,v-53),883,32,78,porcelain,40)
     decor.round(...at(mid,v-53),961,35,1,espresso)
@@ -153,8 +154,10 @@ export function kitchenDisplay({base,upper,glass},decor,{rings,display},f) {
   }
 }
 
+// The low return below the window shares the first three shelf elevations.
+export const pantryBoards=[135,515,905,1330,1760,2200]
+
 // Arrange the pantry contents in the middle of each clear shelf bay.
-// The open return below the 84A window keeps its original low height.
 export function pantryContents(decor,points,low) {
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
   const x=Math.min(...xs),z=Math.min(...zs)
@@ -162,6 +165,7 @@ export function pantryContents(decor,points,low) {
   const vertical=d>w, length=Math.max(w,d),depth=Math.min(w,d)
   if (depth<200 || length<350) return
   const n=Math.max(1,Math.round(length/605)), span=(length-32)/n
+  const [bottom,second,third,fourth,fifth]=pantryBoards.map(y=>y+26)
   for (let i=0;i<n;i++) {
     const mid=16+(i+.5)*span
     const [a,b]=vertical?[x+w/2,z+mid]:[x+mid,z+d/2]
@@ -176,20 +180,20 @@ export function pantryContents(decor,points,low) {
         else decor.box(a-48,b+sign*v/2-1,y+74,96,2,23,espresso)
       }
     }
-    basket(161,i%2?porcelain:'#b38c60')
-    if (!low && i%3!==1) basket(1786,i%2?sage:p.ivory)
-    if (!low && i%2) basket(1356,p.ivory)
+    basket(bottom,i%2?porcelain:'#b38c60')
+    if (!low && i%3!==1) basket(fifth,i%2?sage:p.ivory)
+    if (!low && i%2) basket(fourth,p.ivory)
     if (!low && !(i%2)) {
       for (const s of [-1,1]) {
         const pos=vertical?[a,b+s*58]:[a+s*58,b]
-        decor.round(...pos,1356,46,156,espresso)
-        decor.round(...pos,1512,46,44,espresso,17)
-        decor.round(...pos,1556,17,43,espresso)
-        decor.round(...pos,1599,18,26,bronze)
-        decor.round(...pos,1398,47,69,porcelain)
+        decor.round(...pos,fourth,46,156,espresso)
+        decor.round(...pos,fourth+156,46,44,espresso,17)
+        decor.round(...pos,fourth+200,17,43,espresso)
+        decor.round(...pos,fourth+243,18,26,bronze)
+        decor.round(...pos,fourth+42,47,69,porcelain)
       }
     }
-    const y=i%2 || low?556:931
+    const y=low || i%2?second:third
     for (const s of [-1,0,1]) {
       const pos=vertical?[a,b+s*101]:[a+s*101,b]
       const h=146+32*(1+s)

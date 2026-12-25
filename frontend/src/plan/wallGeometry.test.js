@@ -5,10 +5,12 @@ import complex from '../../../backend/src/complex.json' with { type:'json' }
 import { checkRegions, spans } from './checkRegions.js'
 import { alignRooms, panelDepth } from './floorRegions.js'
 import { getPlan } from './catalog.js'
+import { openingSides } from './doors.js'
+import { cabinetRun } from './optionLayout.js'
 import { paidOptions } from './paidOptions.js'
 import { optionSections } from './optionsCatalog.js'
 import { socketCounts } from './model.js'
-import { buildWalls } from './wallGeometry.js'
+import { buildWalls, swingLeaves } from './wallGeometry.js'
 import { wallBlocks } from './wallBlocks.js'
 
 function checkJoints({runs}) {
@@ -49,13 +51,21 @@ function fixtureBoxes({item:[kind,x,y,w=0,h],rings}) {
 
 function checkClearance(plan) {
   const {solids,openings}=plan.geometry
+  // The retracted detail is only for a recess within the same room.
+  for (const o of openings.filter(o=>o.kind==='slide')) {
+    const rooms=openingSides(plan,o).map(s=>s.room)
+    assert.equal(new Set(rooms).size,1,'문짝 없는 출입구 '+rooms.join('/'))
+  }
+  const leaves=openings.filter(o=>o.kind==='door').flatMap(swingLeaves)
   for (const {box:[x,y,w,h]} of solids) {
     assert.ok(w>0 && h>0)
     for (const o of openings) {
       const [left,top,right,bottom]=o.vertical?[y,x,y+h,x+w]:[x,y,x+w,y+h]
       if (left<o.end && right>o.start && top<o.axis && bottom>o.axis)
         assert.fail('개구부 침범 '+JSON.stringify({o,x,y,w,h}))
-      if (o.kind!=='door') continue
+    }
+    for (const o of leaves) {
+      const [left,top,right,bottom]=o.vertical?[y,x,y+h,x+w]:[x,y,x+w,y+h]
       // Distance to the closest point of a wall in the quarter circle.
       const hinge=o.hingeEnd?o.end:o.start
       if (o.side>0?bottom<=o.axis:top>=o.axis) continue
@@ -67,8 +77,8 @@ function checkClearance(plan) {
   }
   const barriers=solids.map(s=>s.box)
   for (const o of openings) {
-    if (o.kind==='door'||o.kind==='gap') continue
     const d=panelDepth(o),a=o.axis-d/2,w=o.end-o.start
+    if (!d) continue
     barriers.push(o.vertical?[a,o.start,d,w]:[o.start,a,w,d])
   }
   const placed=[],tops=[]
@@ -97,7 +107,7 @@ function checkClearance(plan) {
         if (t===y+h) contact[2]+=dx
         if (t+b===y) contact[3]+=dx
       }
-      for (const o of openings.filter(o=>o.kind==='door')) {
+      for (const o of leaves) {
         const [l,t,r,b]=o.vertical?[y,x,y+h,x+w]:[x,y,x+w,y+h]
         if (o.side>0?b<=o.axis:t>=o.axis) continue
         if (o.hingeEnd?l>=o.end:r<=o.start) continue
@@ -177,6 +187,19 @@ function checkAccess(plan,solids) {
   assert.deepEqual(blocked,[],'현관에서 연결되지 않은 공간 '+blocked.join(', '))
 }
 
+test('84B 신발장 전면은 중문 유무와 관계없이 현관 통로로 열린다',()=>{
+  for (const [expanded,entry] of [[false,false],[true,false],[true,true]]) {
+    const plan=getPlan('84B',expanded,false,[],{entry})
+    const foyer=plan.rooms.find(r=>r.room==='현관')
+    const cabinet=plan.fittings.find(f=>f.item[5]==='entry')
+    const {front,face,start,length}=cabinetRun(cabinet.rings[0],cabinet.item[6])
+    assert.equal(front,'down')
+    assert.ok(spans(foyer.rings,face+1).some(([l,r])=>l<=start && r>=start+length),
+      '신발장 문 앞을 벽이 가림')
+    assert.equal(foyer.rings.length,1)
+  }
+})
+
 test('모든 타입의 배치 옵션을 확장형에서만 적용한다',()=>{
   const all={entry:true,kitchen:true,bedroom:'closet',dress:true}
   const types=complex.unitTypes.map(t=>t.id)
@@ -223,6 +246,8 @@ for (const {id} of complex.unitTypes.filter(t=>paidOptions(t.id).length)) {
       if (options.bedroom==='storage') {
         assert.ok(!names.has('침실 3') && names.has('침실 2 드레스룸'))
         assert.ok(names.has(id==='63'||id==='74'?'스터디룸':'멀티룸'))
+        assert.ok(plan.geometry.openings.some(o=>o.paired && o.side===1 &&
+          openingSides(plan,o).some(s=>s.room==='침실 2 드레스룸')))
       }
       if (id==='84B' && options.dress) {
         assert.ok(!names.has('파우더룸') && names.has('드레스룸 1') && names.has('드레스룸 2'))
@@ -242,6 +267,10 @@ for (const {id} of complex.unitTypes.filter(t=>paidOptions(t.id).length)) {
   })
 }
 
+// Paired openings on the architectural sheets, expanded and basic.
+const pairCounts={'63':[3,2],'74':[3,3],'84A':[4,3],'84B':[4,2],'84C':[3,3],'99':[3,3],
+  '113':[4,3],'152-P':[9,8],'171-P':[7,5],'192-P':[5,4],'197-P':[5,4]}
+
 for (const {id} of complex.unitTypes) {
   for (const expanded of [true,false]) test(id+' '+(expanded?'확장':'비확장')+' 벽 이음·개구부·출입 동선',()=>{
     const plan=getPlan(id,expanded,false)
@@ -253,6 +282,7 @@ for (const {id} of complex.unitTypes) {
       }
     }
     const base=buildWalls(plan.frame)
+    assert.equal(base.openings.filter(o=>o.paired).length,pairCounts[id][expanded?0:1])
     assert.ok(base.openings.filter(o=>o.kind==='door').length>=6)
     assert.ok(base.openings.filter(o=>o.kind==='glass').length>=4)
     checkClearance(plan)

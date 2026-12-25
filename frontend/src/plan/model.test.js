@@ -17,6 +17,7 @@ test('서비스 구역은 mm 좌표에서 제곱미터로 환산하고 꺾인 �
 test('84B 총 면적에는 벽체가 빠지고 서비스 면적의 편입분은 한 번만 들어간다', () => {
   const basic = getPlan('84B', false, false).floorAreas
   const expanded = getPlan('84B', true, false).floorAreas
+  // 침실 3은 외벽부터 욕실 옆 W2까지 X 3920의 마감선으로 잰다.
   assert.equal(basic.indoor.toFixed(2), '76.65')
   assert.equal(basic.remaining, basic.service)
   assert.equal(basic.added, 0)

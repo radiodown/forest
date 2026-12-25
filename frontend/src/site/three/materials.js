@@ -10,7 +10,16 @@ export function noise(seed=1) {
   }
 }
 
+const tiles = new Map()
+
+// Draw each tile once. The street and both basement levels share it, and
+// so does the next visit: a disposed texture uploads again when reused.
 export function textureFor(name) {
+  if (!tiles.has(name)) tiles.set(name,drawTile(name))
+  return tiles.get(name)
+}
+
+function drawTile(name) {
   const canvas = document.createElement('canvas')
   const size = 512
   canvas.width = canvas.height = size

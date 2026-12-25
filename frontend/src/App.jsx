@@ -16,7 +16,7 @@ import { resolveHome } from './plan/placement.js'
 import { floors, locate } from './site/site.js'
 import { SitePanels } from './site/SitePanels.jsx'
 import { complexUrl, useResource } from './useResource.js'
-import { hasModel, modelTypes } from './unit/types.js'
+import { hasModel, modelTypes, windowSeat } from './unit/types.js'
 import { initialWorkspace, myHomeTab, overview, planTab, settingsTab, site3D, siteTabs, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
 
 const UnitViewer = lazy(() => import('./unit/UnitViewer.jsx'))
@@ -57,6 +57,7 @@ function useHomeOptions(complex, building, inMyHome, viewedHome) {
   const [edits, setDraft] = useState(null)
   const [preview, setPreview] = useState(null)
   const [byType, setByType] = useState({})
+  const [toggledDoors, setToggledDoors] = useState({})
   const viewed = viewedHome ? contractFor(viewedHome, viewerSettings(viewedHome, saved, preview, byType)) : null
   const draft = edits ?? saved ?? viewed ?? { buildingId: building.id, number: '' }
   const currentBuilding = inMyHome ? complex.buildings.find(b => b.id === draft.buildingId) : building
@@ -79,6 +80,14 @@ function useHomeOptions(complex, building, inMyHome, viewedHome) {
   function viewerProps(address) {
     const { typeId, buildingId, number } = address
     const { expanded = true, selection } = viewerSettings(address, saved, preview, byType)
+    const doorKey = [buildingId, number, expanded].join('/')
+    function toggleDoor(id) {
+      setToggledDoors(prev => {
+        const toggled = new Set(prev[doorKey])
+        if (!toggled.delete(id)) toggled.add(id)
+        return { ...prev, [doorKey]: toggled }
+      })
+    }
     function change(values) {
       if (sameHome(address, saved) || sameHome(address, preview)) {
         setPreview({ buildingId, number, expanded, selection, ...values })
@@ -88,6 +97,7 @@ function useHomeOptions(complex, building, inMyHome, viewedHome) {
     }
     return {
       home: address,
+      toggledDoors: toggledDoors[doorKey], toggleDoor,
       expansion: hasModel(typeId) ? [expanded, expanded => change({ expanded })] : undefined,
       options: [selection, selection => change({ selection })],
     }
@@ -198,6 +208,10 @@ function Workbench({ complex, theme, setTheme }) {
   useEffect(() => { writePreference('forest.workspace', workspaceSnapshot(workspace)) }, [workspace])
   const { building, active, tabs, returnTab } = workspace
   const [site, setSite] = useState({ floor:'G', detail:false, place:null })
+  // The workspace always has a default building, even before the first pick.
+  const [showLifts, setShowLifts] = useState(false)
+  // Camera, home and time of day of the 3D site. Homes use the same light.
+  const siteView = useRef({})
   useEffect(() => {
     function openLinkedTab() {
       const tab = linkedTab()
@@ -244,6 +258,7 @@ function Workbench({ complex, theme, setTheme }) {
   const toggleSidebar = () => setVisible(value => !value)
   const onSelect = item => {
     setSite(current => ({ floor:current.floor, detail:false, place:null }))
+    setShowLifts(true)
     dispatch({ type: 'building', building: item, keep3D:active.id===site3D.id })
   }
   const openTab = tab => {
@@ -265,6 +280,13 @@ function Workbench({ complex, theme, setTheme }) {
   const onLine = ({buildingId, line, typeId, firstFloor, floor=firstFloor}, tab=planTab) => {
     chooseHome(typeId, {buildingId,line,floor})
     openTab(tab(findType(typeId)))
+  }
+  // Only for the visit that starts here. Coming back later opens the plan.
+  const [arrival, setArrival] = useState(null)
+  useEffect(() => { if (active.id !== arrival?.tabId) setArrival(null) }, [active, arrival])
+  const onOutlook = row => {
+    setArrival({ tabId:unitTab(findType(row.typeId)).id, room:windowSeat })
+    onLine(row, unitTab)
   }
   function previewHome(tab) {
     previewDraft()
@@ -371,17 +393,18 @@ function Workbench({ complex, theme, setTheme }) {
             }
           </div>}
           <section id="workspace" role="tabpanel" aria-labelledby={'tab-' + active.id}>
-            <SitePanels {...{active,complex,building,onSelect,onLine}}
+            <SitePanels saved={siteView} {...{active,complex,building,onSelect,onLine,onOutlook,showLifts,setShowLifts}}
               onUnit={row=>onLine(row,unitTab)} onShowPlan={() => openTab(overview)}>
               <Suspense fallback={<p role="status">단지 도면을 불러오는 중…</p>}>
-                <SiteViewer {...{complex,building,site,onLine,onSelect}} onSite={setSite} active={active.id===overview.id}/>
+                <SiteViewer {...{complex,building,site,onLine,onOutlook,onSelect}} onSite={setSite} active={active.id===overview.id}/>
               </Suspense>
             </SitePanels>
             {tabs.filter(tab => tab.kind === 'plan').map(tab =>
               <PlanViewer key={tab.id} active={active.id === tab.id} {...viewerProps(selectedHome(tab.typeId))}
                 unit={unit.data?.id === tab.typeId ? unit.data : null} />)}
             {showingModel && <Suspense fallback={<p role="status">{active.typeId} 3D 뷰어를 불러오는 중…</p>}>
-              <UnitViewer key={active.typeId} {...viewerProps(home)} furnishing={furnishingFor(active.typeId)}
+              <UnitViewer key={active.typeId} {...viewerProps(home)} furnishing={furnishingFor(active.typeId)} siteView={siteView}
+                startRoom={arrival?.tabId === active.id ? arrival.room : undefined}
                 onPlan={() => onPlan(active.typeId)} />
             </Suspense>}
             {active.kind === 'unit' && !showingModel && <div className="unit-alternatives">
@@ -402,6 +425,8 @@ function Workbench({ complex, theme, setTheme }) {
           <div className="option">사이드바 표시 / 숨기기<kbd>Ctrl B</kbd></div>
           <div className="option">사이드바 경계에서 너비 조절<kbd>← →</kbd></div>
           <div className="option">단지·세대 3D 시점 이동<kbd>W A S D</kbd></div>
+          <div className="option">단지·세대 3D 시점 낮추기 / 높이기<kbd>Q E</kbd></div>
+          <div className="option">세대 3D 실내에서 가까운 문·내창 여닫기<kbd>F</kbd></div>
           <div className="option">탭에서 이전 / 다음 탭 선택<kbd>← →</kbd></div>
           <div className="option">탭 메뉴 열기<kbd>Shift F10</kbd></div>
           <div className="option">선택한 탭 닫기<kbd>Delete</kbd></div>

@@ -1,0 +1,81 @@
+{
+  "films": {
+    "columns": 3,
+    "rows": 1,
+    "width": 1920,
+    "height": 1408,
+    "codes": [
+      "YQ2906-G3",
+      "P1MK5T",
+      "YQ4801-L8"
+    ]
+  },
+  "papers": {
+    "columns": 4,
+    "rows": 4,
+    "width": 2048,
+    "height": 2048,
+    "codes": [
+      "R82187-2",
+      "BC6322-2",
+      "88263-6",
+      "4250-1",
+      "10362-3",
+      "360-2",
+      "88244-6",
+      "C5200-1",
+      "10348-7",
+      "4240-3",
+      "7085-18",
+      "10450-5",
+      "BC6327-2"
+    ]
+  },
+  "floors": {
+    "columns": 2,
+    "rows": 7,
+    "width": 1792,
+    "height": 1568,
+    "codes": [
+      "강마루 63",
+      "강마루 74",
+      "강마루 84",
+      "강마루 99",
+      "광폭 강마루 63",
+      "광폭 강마루 84",
+      "광폭 강마루 99",
+      "미스티 그레이",
+      "켄챠 그레이",
+      "IR BOLD WHITE",
+      "IR VILLY WHITE",
+      "IR CROBA WHITE",
+      "IR SPO WHITE",
+      "NDD8454"
+    ]
+  },
+  "panels": {
+    "columns": 4,
+    "rows": 5,
+    "width": 2560,
+    "height": 1600,
+    "codes": [
+      "IR ESTONA BIANCO",
+      "IR PALCO WHITE",
+      "IR SAND IVORY",
+      "EL 36LG",
+      "EL 7036",
+      "IR FAMIA WH",
+      "IR BAMBOO IV",
+      "BIANCO LASA",
+      "MAXFINE LAVICA PEARL",
+      "UNIQUE TRAVERTINE MINIMAL WHITE",
+      "LAMINAM CALCE BIANCO",
+      "ALASKA WHITE",
+      "SLATE ALASKA",
+      "PN54001PUK",
+      "PN2003PUK",
+      "A35-328",
+      "지정 천연석"
+    ]
+  }
+}

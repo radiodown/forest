@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w frontend",
-    "test": "node --test"
+    "test": "node --test",
+    "test:visual": "npm run test:visual -w frontend --"
   },
   "devDependencies": {
     "concurrently": "^10.0.6"

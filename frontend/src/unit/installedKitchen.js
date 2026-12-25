@@ -1,7 +1,7 @@
-import { paint as p } from './geometry.js'
+import { ceilingHeightFor } from '../plan/ceilingLayout.js'
+import { alongWall, paint as p } from './geometry.js'
 
-const bronze=['#64534a','metal']
-const led=['#ffe9b7','light']
+const {bronze,led}=p
 
 // A unit is measured along its facade and then towards the wall. Keep
 // the original end panels, and replace only the empty appliance opening.
@@ -11,15 +11,11 @@ export function builtInFridge({base,upper},bay,modules,f) {
     const [x,z,w,d]=rect
     const length=vertical?d:w,depth=vertical?w:d
     const dark=storage?f.tall:'#504a44'
-    const face=storage?f.tall:['#ede9e0','#d2d1c8','#c5bdad'][index]
+    const face=storage?f.tall:f.fridgeDoor
     const wide=name==='M62BAAA332'
     const kimchi=name==='Z334AAA151'
     const panels=wide?2:1, step=length/panels
-    function box(part,u,v,y,l,b,h,color,r=0) {
-      if (vertical===reverse) v=depth-v-b
-      if (vertical) part.box(x+v,z+u,y,b,l,h,color,r)
-      else part.box(x+u,z+v,y,l,b,h,color,r)
-    }
+    const box=alongWall({x,z,vertical,depth,flip:vertical===reverse})
     base.block(...rect)
     box(base,0,32,10,length,depth-32,1040,dark)
     box(upper,0,32,1050,length,depth-32,815,dark)
@@ -54,18 +50,16 @@ export function dishwasherFront(box,base,depth,{offset,width},finish,model) {
 
 export function independentHood(upper,plan,f) {
   const [,x,z,angle]=plan.fittings.find(({item})=>item[0]==='hob').item
-  const side=!!angle
-  function box(a,b,y,w,d,h,paint,r=0) {
-    if (side) upper.box(x+b,z+a,y,d,w,h,paint,r)
-    else upper.box(x+a,z+b,y,w,d,h,paint,r)
-  }
+  const place=alongWall({x,z,vertical:!!angle})
+  const box=(...args)=>place(upper,...args)
+  const top=ceilingHeightFor(plan)
   const island=plan.selection.hood
   const w=island?740:450, d=island?490:420
-  const metal=island?p.steel:f.hood
-  box(-w/2,-d/2,1550,w,d,845,metal,8)
+  const metal=f.hood
+  box(-w/2,-d/2,1550,w,d,top-1555,metal,8)
   box(-w/2+3,-d/2+3,1543,w-6,d-6,12,'#363330')
   for (let i=0;i<18;i++) box(-w/2+27,-148+i*16,1539,w-54,6,6,p.steel)
   for (const u of [-1,1]) box(-w/2+35,u*(d/2-26)-7,1538,w-70,14,6,led)
   box(-w/2-1,-d/2-1,1569,w+2,d+2,15,bronze)
-  box(-w/2-1,-d/2-1,2365,w+2,d+2,32,metal)
+  box(-w/2-1,-d/2-1,top-35,w+2,d+2,32,metal)
 }

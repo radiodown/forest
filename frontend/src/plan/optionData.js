@@ -96,7 +96,7 @@ export const optionData = {
     ventilation:2350, curtains:[{base:3010,kitchen:2420},1280], windows:[20060,8280],
   },
   '113': {
-    page:11, wardrobePage:2, powderPage:13,
+    page:11, wardrobePage:2, powderPage:13, showroom:'113㎡ 사이버 모델하우스 · 드레스룸특화 멀티룸형 · 입식 화장대',
     air:{
       prices:[[9400,8160,5410],[11340,9780,6380],[10930,9450,6230],[13300,11430,7420]],
       units:{'거실':'060C','주방':'032C','침실 1':'032C','침실 2':'012K','침실 3':'016K','침실 4':'016K'},

@@ -14,7 +14,7 @@ function snapPoints({ width, height, xAxes, yAxes }) {
   ]
 }
 
-export function useDrawing({ active, dimensions, plan, address }) {
+export function useDrawing({ active, dimensions, plan, address, toggleDoor }) {
   const { width, height, expanded } = plan
   const initialView = { x:width/2+380, y:height/2+520, zoom:1 }
   const ticks = snapPoints(plan)
@@ -132,7 +132,8 @@ export function useDrawing({ active, dimensions, plan, address }) {
     }
     setSelected(null)
     const pan = !ruler || event.button === 1
-    gesture.current = { pan, point, start: draft?.start ?? pointAt(event), finish: Boolean(draft) }
+    const door = !ruler && event.button === 0 && event.target.closest('[data-door]')?.dataset.door
+    gesture.current = { pan, point, door, start: draft?.start ?? pointAt(event), finish: Boolean(draft) }
     if (!pan && !draft) setDraft({ start: gesture.current.start })
   }
 
@@ -155,6 +156,10 @@ export function useDrawing({ active, dimensions, plan, address }) {
     } else if (tracked.size === 1 && gesture.current.edit) {
       setPreview(editedLine(gesture.current, event))
     } else if (tracked.size === 1 && gesture.current.pan) {
+      if (gesture.current.door) {
+        if (distance(gesture.current.point, point) < 5) return
+        gesture.current.door = null
+      }
       setView(current => zoomAt(current, fit * current.zoom, old[0], 1, point))
     } else if (tracked.size === 1) {
       const { start } = gesture.current
@@ -166,7 +171,12 @@ export function useDrawing({ active, dimensions, plan, address }) {
     if (!pointers.current.delete(event.pointerId) || pointers.current.size) return
     const action = gesture.current
     gesture.current = null
-    if (!action || action.pan) return
+    if (!action) return
+    if (action.pan) {
+      if (action.door && event.type === 'pointerup' && distance(action.point, relativePoint(event)) < 5)
+        toggleDoor(action.door)
+      return
+    }
     if (action.edit) {
       setPreview(null)
       if (event.type === 'pointerup') {
@@ -201,6 +211,12 @@ export function useDrawing({ active, dimensions, plan, address }) {
   }
 
   function keyDown(event) {
+    const door = !ruler && event.target.closest('[data-door]')?.dataset.door
+    if (door && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      if (!event.repeat) toggleDoor(door)
+      return
+    }
     if (selected === null || !['Delete', 'Backspace'].includes(event.key)) return
     event.preventDefault()
     deleteSelected()

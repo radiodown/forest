@@ -1,18 +1,31 @@
 import atlas from './finishes.json' with { type:'json' }
-import { tileSize } from './finishes.js'
+import details from './finishDetails.json' with { type:'json' }
+import { boardSize } from '../plan/flooring.js'
+import { finishURL, floorURL, panelURL, tileSize } from './finishes.js'
 import { usesPlanProfile } from './types.js'
+import { ceilingHeightFor, isTray } from '../plan/ceilingLayout.js'
+import { photoLoader } from '../render/photoLoader.js'
 import {
   Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter,
-  RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3, Vector4,
+  RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector3, Vector4,
 } from 'three'
 
 // The unit stays in mm, with +Z down the drawing and +Y up. Batch different
 // finishes into one draw using an extra vertex attribute.
 export const finish = {
   plain: 0, oak: 1, walnut: 2, linen: 3, wideOak: 4, stone: 5,
-  light: 6, frosted: 7, metal: 8, mirror: 9, rug: 10, wall: 11, sheet: 12, abs: 13,
-  wallPanel: 14, cabinetGlass: 15, screen: 16,
-  ...Object.fromEntries(Object.keys(tileSize).map((name,i)=>[name,17+i])),
+  light: 6, frosted: 7, metal: 8, mirror: 9, wall: 11, sheet: 12, abs: 13,
+  wallPanel: 14, cabinetGlass: 15, deviceGlass: 16,
+  leaf: 17, stile: 18, satin: 19, entryDoor: 20, doorFilm: 21, windowPVC: 22,
+  shelfX: 23, shelfZ: 24, applianceGlass: 25, backing: 26, vanityStone: 27,
+  smoothPET: 28,
+  ...Object.fromEntries(Object.keys(tileSize).map((name,i)=>[name,29+i])),
+}
+
+// Map the product carried by each vertex to its photograph, independently
+// of the common grid used for stone and furniture. Floors use their own grid.
+function photoSlots(sheet) {
+  return sheet.codes.map((code,i)=>'case '+atlas.cells[code].index+': return '+i+'.;').join('\n    ')
 }
 
 function noiseMap() {
@@ -58,16 +71,57 @@ function occupancy(dims,spacing) {
       for (const [min,max] of group.userData.occluders) fill(min,max)
     texture.needsUpdate = true
   }
-  return {texture,update}
+  // Whether walls, doors or furniture fill the way between two plan points
+  // in mm. Stop short of the far end, which lies on a solid surface.
+  function blocked(from,to,margin) {
+    // Runs for hundreds of lines per step of a walk, so avoid any arrays.
+    const dx=to[0]-from[0], dy=to[1]-from[1], dz=to[2]-from[2]
+    const length=Math.hypot(dx,dy,dz)
+    for (let t=cell;t<length-margin;t+=cell*.8) {
+      const s=t/length
+      const x=Math.floor((from[0]+dx*s+offset[0])/spacing[0])
+      const y=Math.floor((from[1]+dy*s+offset[1])/spacing[1])
+      const z=Math.floor((from[2]+dz*s+offset[2])/spacing[2])
+      if (data[(z*ny+y)*nx+x]) return true
+    }
+    return false
+  }
+  return {texture,update,blocked}
 }
+
+// Khronos Neutral removes the 4% reflectance that a PBR dielectric adds to
+// its base colour. These finishes have none, so put it back beforehand.
+// Otherwise dark finishes lose brightness and shift in hue.
+export const toneMap = /* glsl */ `
+  #ifdef TONE_MAPPING
+    gl_FragColor.rgb+=.04/toneMappingExposure;
+  #endif
+  #include <tonemapping_fragment>
+`
 
 const vertexShader = /* glsl */ `
   attribute float surface, swatch;
+  #ifndef USE_UV1
+    attribute vec2 uv1;
+  #endif
   varying vec3 tint, pos, N, viewDir;
-  varying vec2 frontUV;
-  varying float kind, cellId;
+  varying vec2 frontUV, edges;
+  varying float kind, cellId, photoId, panelId;
   uniform float reflection;
   uniform float planWidth;
+  float photoSlot(int id) {
+    switch (id) {
+      ${photoSlots(details.films)}
+      ${photoSlots(details.papers)}
+      default: return -1.;
+    }
+  }
+  float panelSlot(int id) {
+    switch (id) {
+      ${photoSlots(details.panels)}
+      default: return -1.;
+    }
+  }
   void main() {
     vec3 world = (modelMatrix * vec4(position,1.)).xyz;
     pos = world * .001;
@@ -79,26 +133,36 @@ const vertexShader = /* glsl */ `
       viewDir.x *= -1.;
     }
     tint = color;
-    frontUV = vec2(mix(uv.x,1.-uv.x,reflection),1.-uv.y);
+    frontUV = uv;
+    edges = uv1;
     kind = surface;
     cellId = swatch;
+    photoId = photoSlot(int(swatch));
+    panelId = panelSlot(int(swatch));
     gl_Position = projectionMatrix * viewMatrix * vec4(world,1.);
   }
 `
 
 const fragmentShader = /* glsl */ `
+  #include <common>
+  #include <dithering_pars_fragment>
   varying vec3 tint, pos, N, viewDir;
-  varying vec2 frontUV;
-  varying float kind, cellId;
+  varying vec2 frontUV, edges;
+  varying float kind, cellId, photoId, panelId;
   uniform highp sampler3D field;
-  uniform sampler2D grain, samples;
-  uniform bool samplesReady;
+  uniform sampler2D grain, samples, films, papers, floors, panels;
+  uniform bool samplesReady, filmsReady, papersReady, floorsReady, panelsReady;
   // Display centre and half-width use the same unreflected metres as pos.
   uniform vec3 displayRun;
   uniform vec4 recess[2];
+  uniform float ceilingY;
+  uniform vec4 boxStrip[8];
   uniform vec4 kitchenStrip[6];
+  uniform float cabinetTop;
+  uniform vec4 vanityStrip[4];
+  uniform bool vanityOn;
   uniform int stripCount;
-  uniform bool displayOn, displayVertical, bronzeGlass;
+  uniform bool displayOn, displayVertical, bronzeGlass, seeThrough;
   uniform int displayStyle;
   // Mirror within one cell and clamp the mip level before it can bleed
   // into the adjacent sample. Fall back to its mean sRGB in distant views.
@@ -132,10 +196,60 @@ const fragmentShader = /* glsl */ `
   uniform bool tower, shell;
   uniform vec3 windows[24];
   uniform int windowCount;
-  uniform bool coveLight, cabinetLight, floorLamp, headLight;
-  uniform float bedsideScale;
+  uniform bool coveLight, cabinetLight;
+  uniform bool controlsOn;
+  #if CONTROL_COUNT > 0
+  uniform vec3 controlCenter[CONTROL_COUNT],controlHalf[CONTROL_COUNT];
+  #endif
 
   float noise(vec2 at) { return texture2D(grain,at/256.).r; }
+  // Mirror the coordinates, not their derivatives. Keep a fixed inset to
+  // prevent neighbouring photographs bleeding in or swimming as LOD changes.
+  vec3 photo(sampler2D sheet,vec2 grid,vec2 q,float slotId) {
+    float id=floor(slotId+.5);
+    vec2 slot=vec2(mod(id,grid.x),floor(id/grid.x));
+    vec2 st=1.-abs(mod(q,2.)-1.);
+    vec2 scale=vec2(textureSize(sheet,0))/grid;
+    vec2 inset=vec2(12.)/scale;
+    vec2 at=(slot+mix(inset,1.-inset,st))/grid;
+    float footprint=length(fwidth(q)*scale);
+    vec2 grad=(1.-2.*inset)/grid*min(1.,8./max(.001,footprint));
+    vec3 scan=textureGrad(sheet,at,dFdx(q)*grad,dFdy(q)*grad).rgb;
+    return mix(scan,tint,smoothstep(6.,16.,footprint));
+  }
+  vec3 panelPhoto(vec2 q) {
+    if (panelId<0. || !panelsReady) return tint;
+    return photo(panels,vec2(${details.panels.columns}.,${details.panels.rows}.),q,panelId);
+  }
+  vec3 paper(vec2 uv) {
+    if (photoId<0. || !papersReady) return tint;
+    vec2 grid=vec2(${details.papers.columns}.,${details.papers.rows}.);
+    // Two offset patches break up the mirrored weave. Bound local contrast
+    // so the enlarged fabric threads cannot turn into rows of dark dots.
+    vec3 a=photo(papers,grid,uv/.32,photoId);
+    vec3 b=photo(papers,grid,uv/.253+vec2(.37,.61),photoId);
+    // Use luminance for the weave so the scan's cast does not return
+    // when approaching the wall. The tint also works before images load.
+    float relief=clamp(dot(mix(a,b,.38)-tint,vec3(.2126,.7152,.0722)),-.10,.10);
+    float fibre=noise(uv*vec2(540.,1750.))+noise(uv*vec2(1810.,475.))-1.;
+    return tint+.40*relief+.019*fibre;
+  }
+  // q follows the leaf from hinge to latch. A fine mip-filtered grain
+  // supplies close-range detail below the resolution of the scan.
+  vec3 film(vec2 q,bool grainOnly) {
+    if (photoId<0.) return product(q.yx);
+    if (!filmsReady) return tint;
+    vec2 grid=vec2(${details.films.columns}.,${details.films.rows}.);
+    vec3 scan=photo(films,grid,vec2(q.x,1.-q.y),photoId);
+    if (grainOnly) {
+      // Use the scan for grain only. Light the unlit tint once below,
+      // without inheriting the green-yellow cast of the printed samples.
+      scan=tint+dot(scan-tint,vec3(.2126,.7152,.0722));
+    }
+    float fibre=noise(q*vec2(1370.,165.))-.5;
+    float pore=noise(q*vec2(2320.,1880.))-.5;
+    return mix(tint,scan,.76)+.042*fibre+.018*pore;
+  }
   float occupied(vec3 p, float level) {
     return textureLod(field,(p+origin)/size,level).r;
   }
@@ -155,12 +269,70 @@ const fragmentShader = /* glsl */ `
     return (noise(q*vec2(6.,190.))-.5)*.22 + (noise(q*vec2(3.,33.))-.5)*.25
          + (noise(q*vec2(22.,480.))-.5)*.12;
   }
+  // One long board or four tile faces per cell. Gradients come from
+  // continuous plan coordinates so a seam never samples a neighbouring cell.
+  vec3 floorScan(vec2 st,vec2 continuous,vec2 extent,float faces,float face) {
+    if (!floorsReady || cellId<0.) return tint;
+    vec2 grid=vec2(${details.floors.columns}.*faces,${details.floors.rows}.);
+    float id=floor(cellId+.5)*faces+face;
+    vec2 slot=vec2(mod(id,grid.x),floor(id/grid.x));
+    vec2 pixels=vec2(textureSize(floors,0))/grid;
+    vec2 padding=vec2(12.)/pixels;
+    vec2 uv=(slot+mix(padding,1.-padding,st))/grid;
+    vec2 dx=dFdx(continuous)*extent, dy=dFdy(continuous)*extent;
+    float footprint=max(length(dx*pixels),length(dy*pixels));
+    vec2 scale=(1.-2.*padding)/grid*min(1.,8./max(.001,footprint));
+    vec3 scan=textureGrad(floors,uv,dx*scale,dy*scale).rgb;
+    return mix(scan,tint,smoothstep(9.,23.,footprint));
+  }
+  vec3 floorBoards(vec2 q,bool wide) {
+    vec2 span=(wide?vec2(${boardSize.wideOak[1]}.,${boardSize.wideOak[0]}.)
+                   :vec2(${boardSize.oak[1]}.,${boardSize.oak[0]}.))*.001;
+    float row=floor(q.y/span.y);
+    vec2 at=q-vec2(mod(row,3.)*span.x/3.,0.);
+    vec2 plank=floor(at/span);
+    vec2 uv=fract(at/span);
+    float a=textureLod(grain,(plank+.5)/256.,0.).r;
+    float b=textureLod(grain,(plank+vec2(37.5,83.5))/256.,0.).r;
+    // A different strip of the same board for each plank. Flip length
+    // and width independently without mirroring within a plank.
+    float c=textureLod(grain,(plank+vec2(13.5,67.5))/256.,0.).r;
+    vec2 signs=step(vec2(.5),vec2(a,b));
+    vec2 crop=vec2(.58+.39*c,wide?.35:.31);
+    vec2 shift=fract(vec2(b*5.31,a*3.67))*(1.-crop);
+    vec2 strip=shift+mix(uv,1.-uv,signs)*crop;
+    vec3 scan=floorScan(strip,q/span,crop,1.,0.);
+    float relief=clamp(dot(scan-tint,vec3(.2126,.7152,.0722)),-.14,.14);
+    vec3 wood=tint+relief*(wide?.72:.69);
+    float seam=joint(at,span,.0011,fwidth(q));
+    return wood*(.975+.104*(a-.5)+.15*grainLines(q)-.24*seam);
+  }
+  vec3 floorPaving(vec2 q,int k) {
+    vec2 span=moduleSize(k);
+    vec2 at=q/span;
+    vec2 piece=floor(at);
+    float variant=textureLod(grain,(piece+.5)/256.,0.).r;
+    vec2 st=fract(at);
+    if (fract(variant*4.)>.5) st=1.-st;
+    vec3 scan=floorScan(st,at,vec2(1.),4.,min(3.,floor(variant*4.)));
+    bool entry=k==${finish.entryTile};
+    bool bath=k==${finish.bathTile};
+    vec3 tile=mix(tint,scan,entry?.86:.72)*(.988+.024*variant);
+    // Keep the bathroom's warmer illumination and use pale grout on
+    // service balconies, as in the model homes.
+    if (bath) tile*=vec3(.954,.787,.661);
+    float jointLine=joint(q,span,entry?.0015:.0019);
+    vec3 grout=entry?tile*.76:mix(tile,vec3(.84,.81,.76),bath?.35:.62);
+    return mix(tile,grout,jointLine);
+  }
   float stone(vec2 uv) {
     float v = noise(uv*1.9)*.58 + noise(uv*7.)*.24 + noise(uv*24.)*.12 + noise(uv*100.)*.06;
     return .91 + v*.18 - .14*smoothstep(.46,.5,v)*(1.-smoothstep(.5,.54,v));
   }
   float falloff(vec3 d) { return 1./(1.+dot(d,d)); }
   void main() {
+    // Open the painted outer panes onto the scenery behind them.
+    if (seeThrough && kind>6.5 && kind<7.5) discard;
     vec3 n = normalize(N);
     vec3 eye = normalize(viewDir);
     vec3 p = pos;
@@ -170,18 +342,87 @@ const fragmentShader = /* glsl */ `
     float luster = .0;
     int k = int(kind+.5);
     if (cellId>=0. && k==0) base=product(uv);
-    if (k==11) {
-      base=product(uv/vec2(.29,.124));
-    } else if (k==12) {
-      base=product(uv/vec2(1.12,.48));
+    if (k==${finish.wall}) {
+      base=paper(uv);
+    } else if (k==${finish.leaf}) {
+      base=film(frontUV,true);
+      // The 50 mm shadow grid is coarser than the clearance under a grip.
+      // Keep these small contact shadows attached to the moving panel.
+      if (edges.x+edges.y>0.) {
+        vec2 lock=vec2(edges.y-82.,1000.*y-955.);
+        float rose=1.-smoothstep(25.,49.,length(lock+vec2(0.,3.)));
+        float grip=length(vec2(max(abs(lock.x-45.)-43.,0.),lock.y+29.));
+        float bevel=1.-smoothstep(0.,22.,min(edges.x,edges.y));
+        base*=1.-.29*rose-.105*(1.-smoothstep(0.,38.,grip))-.16*bevel;
+      }
       luster=.045;
+    } else if (k==${finish.stile} || k==${finish.doorFilm}) {
+      vec2 grainUV=k==${finish.stile}?uv:uv.yx;
+      base=film(grainUV/vec2(1.15,2.5),true);
+      luster=.045;
+    } else if (k==${finish.entryDoor}) {
+      base*=1.+.36*grainLines(uv.yx)+.065*(noise(uv*420.)-.5);
+      luster=.032;
+    } else if (k==${finish.satin}) {
+      // Broad window reflection and a fine brushed highlight on satin nickel.
+      vec3 r=reflect(-eye,n);
+      float band=dot(r,vec3(.24,.94,.24));
+      base*=.53+.48*smoothstep(-.4,.4,band)+.52*exp(-44.*(band-.27)*(band-.27));
+      base+=vec3(.22)*pow(1.-abs(dot(eye,n)),3.);
+      luster=.22;
+    } else if (k==${finish.shelfX} || k==${finish.shelfZ}) {
+      // The scan grain runs along its second coordinate. Rotate the top
+      // with each return of an L or U, including in a mirrored unit.
+      vec2 board=abs(n.y)>.65?(k==${finish.shelfX}?p.zx:p.xz):uv.yx;
+      base=film(board/vec2(1.15,2.5),true);
+      luster=.045;
+    } else if (k==${finish.vanityStone}) {
+      // The top, front edge and mirror upstand share the long Z axis.
+      vec2 slab=abs(n.y)>.65?p.zx:uv;
+      vec3 scan=panelPhoto(slab/vec2(.82,.32));
+      vec3 flecks=panelPhoto(slab/vec2(.51,.19)+vec2(.23,.56));
+      base=mix(scan,flecks,.36)*vec3(1.,1.006,1.04)+.035*(noise(slab*850.)-.5);
+      luster=.11;
+    } else if (k==${finish.smoothPET}) {
+      // Retain the solid-colour PET without magnifying the print screen.
+      base=mix(tint,product(uv/vec2(.85,.38)),.08);
+      luster=.05;
+    } else if (k==${finish.sheet}) {
+      // LPM cabinet doors have upright wood grain. Do not send the PET
+      // or melamine samples through the PVC door-film lookup.
+      base=panelId>=0.?panelPhoto(uv.yx/vec2(1.42,.71)):product(uv/vec2(1.12,.48));
+      luster=.045;
+    } else if (k==${finish.backing}) {
+      // Two small fabric swatches show a close-up of the weave.
+      base=panelId>=0.?panelPhoto(uv.yx/vec2(2.25,1.12)):
+        mix(tint,product(uv/vec2(.32,.14)),.37);
+      luster=.032;
+    } else if (k==${finish.windowPVC}) {
+      // Window films have a very low contrast under diffuse light. Keep
+      // the colour of the film independent of the scan and of the room.
+      // Negative values mark the unwrapped back of the frame.
+      if (photoId>=0.) base=mix(tint,film(frontUV,true),.32*min(1.,1.+edges.x));
+      float grazing=pow(max(0.,1.-abs(dot(eye,n))),4.);
+      base+=vec3(.055)*grazing;
+      // Local to the room-facing stile. The grip moves with its shadow.
+      if (edges.x>0.) {
+        float dx=abs(edges.x-.5);
+        float grip=length(vec2(dx,max(abs(edges.y+.12)-.82,0.)));
+        float plate=length(vec2(max(dx-.21,0.),max(abs(edges.y-.55)-.34,0.)));
+        base*=1.-.19*(1.-smoothstep(.0,.45,grip))-.31*(1.-smoothstep(.0,.16,plate));
+      }
+      luster=.075;
     } else if (k==13) {
       base*=1.-.095*joint(uv,vec2(.6,1.2),.003);
       luster=.09;
     } else if (k==${finish.wallPanel}) {
-      base=product(uv.yx/vec2(1.28,.55));
+      base=film(uv/vec2(1.15,2.5),true);
       base*=1.-.31*joint(uv,vec2(.91,2.8),.002);
       luster=.065;
+    } else if (k==${finish.applianceGlass}) {
+      vec3 r=reflect(-eye,n);
+      base+=.044*exp(-14.*pow(abs(r.y+.22*r.x),2.));
+      luster=.19;
     } else if (k==${finish.cabinetGlass}) {
       // A broad highlight moves with the viewer on the glass doors.
       vec3 r=reflect(-eye,n);
@@ -190,42 +431,40 @@ const fragmentShader = /* glsl */ `
       base=product(uv/vec2(2.2,.94))*(.58+.23*sky)+vec3(.14,.15,.16)*band;
       if (bronzeGlass) base=base*vec3(.30,.235,.186)+vec3(.054,.043,.028)*band;
       luster=.29;
-    } else if (k==${finish.screen}) {
-      base=sampleProduct(frontUV,min(fwidth(frontUV),vec2(.015,.032)));
-    } else if (k>=${finish.entryTile}) {
+    } else if (k==${finish.entryTile} || k==${finish.bathTile} || k==${finish.balconyTile}) {
+      base=floorPaving(p.xz,k);
+      luster=.07;
+    } else if (k>=${finish.bathWide}) {
       vec2 span=moduleSize(k);
       bool splash=k==${finish.backsplash} || (k>=${finish.kitchen1000} && k<=${finish.kitchen1200});
       bool slab=k>=${finish.slab1000};
       vec2 at=splash?uv-vec2(0.,.908):uv;
       vec2 piece=floor(at/span);
-      // Vary the vein position between tiles, without blurring their joints.
-      vec2 st=uv/(slab?vec2(2.7,1.16):vec2(1.18,.52));
+      // One clean face per module. Flip the long side for upright tiles
+      // and sample slightly different portions on neighbouring pieces.
+      vec2 st=at/span;
+      if (span.y>span.x) st=st.yx;
       float variation=textureLod(grain,(piece+.5)/256.,0.).r;
-      base=sampleProduct(st+vec2(variation,variation*.61),fwidth(st));
+      base=panelPhoto(st+vec2(variation,variation*.61)*.36);
       base*=.982+.036*variation;
       float seam=slab?.0015:.0025;
-      base*=1.-(slab?.27:.36)*joint(at,span,seam)+.055*joint(at-.003,span,seam);
+      bool bath=k==${finish.bathWide} || k==${finish.bathTall};
+      if (bath) {
+        // Soften the scan grain and warm the tile under the bathroom light.
+        base=mix(tint,base,.60)*vec3(.90,.82,.76);
+      }
+      float jointTone=bath?.11:(slab?-.27:-.36);
+      base*=1.+jointTone*joint(at,span,seam)+.055*joint(at-.003,span,seam);
       luster=slab?.14:.08;
-    } else if (k==1 || k==${finish.wideOak}) {
-      vec2 q=p.zx;
-      // Paid wide flooring, catalogue p. 41. The base module is estimated.
-      bool wide=k==${finish.wideOak};
-      vec2 span=wide?vec2(1.215,.161):vec2(.9,.095);
-      float row=floor(q.y/span.y);
-      vec2 stagger=vec2(row*span.x*.352,0.);
-      vec2 tile=floor((q+stagger)/span);
-      vec2 scale=vec2(.82,.26)/span;
-      base=sampleProduct((q+stagger)*scale+vec2(0.,row*.671),fwidth(q)*scale);
-      float tone=textureLod(grain,(tile+.5)/256.,0.).r;
-      float seam=joint(q+stagger,span,.0016,fwidth(q));
-      base *= .945+.11*tone+.24*grainLines(q)-.27*seam;
+    } else if (k==${finish.oak} || k==${finish.wideOak}) {
+      base=floorBoards(p.xz,k==${finish.wideOak});
       luster=.06;
     } else if (k==2) {
       base *= 1.+grainLines(uv)*1.6;
       luster=.055;
-    } else if (k==3 || k==10) {
+    } else if (k==${finish.linen}) {
       base *= .8+.4*noise(uv*565.)+.09*(noise(uv*45.)-.5);
-      base += k==10 ? vec3(0.) : vec3(.053)*pow(1.-abs(dot(eye,n)),3.);
+      base += vec3(.053)*pow(1.-abs(dot(eye,n)),3.);
     } else if (k==5) {
       base = cellId<0. ? base*stone(uv) : product(uv/vec2(.84,.36));
       luster=.12;
@@ -257,14 +496,13 @@ const fragmentShader = /* glsl */ `
         day=max(day,falloff(vec3((x-w.x)/w.z,(z-w.y)*.58,(y-1.25)*.65)));
       }
     }
-    vec3 light = vec3(.87,.825,.77) * (.91+.19*n.y+.075*n.x+.04*n.z);
-    light += vec3(.27,.31,.36)*day*(1.+n.z*sign(z-5.)*.6);
-    if (!shell) light += vec3(.06,.065,.07)*max(.0,z-(tower?12.:7.))*max(0.,n.y);
-    float living = smoothstep(5.68,6.7,z)*(1.-smoothstep(front-.12,front,z));
-    float rim = min(abs(x-6.17),abs(x-10.33));
-    float strip = living*exp(-6.*abs(2.38-y)-4.*rim);
-    float cove = max(abs(x-8.25)-1.54,abs(z-(front+6.47)*.5)-(front-7.28)*.5);
-    float led = exp(-13.*abs(cove)-8.*abs(2.43-y));
+    // Neutral daylight bounce lifts interior walls and ceilings. Retain
+    // orientation and contact shadows, and leave headroom by the glazing.
+    vec3 light = vec3(.95,.942,.93) * (.97+.07*n.y+.068*n.x+.038*n.z);
+    light += vec3(.23,.255,.29)*day*(1.+n.z*sign(z-5.)*.55);
+    // The 113 mirror light washes the ledge and its stone upstand.
+    if (k==${finish.vanityStone}) light+=vec3(.58,.56,.54)*(.63+.37*max(n.y,0.));
+    if (!shell) light += vec3(.021,.023,.025)*max(.0,z-(tower?12.:7.))*max(0.,n.y);
     float rearRun = front>9. ? smoothstep(6.55,6.67,x)*(1.-smoothstep(9.36,9.48,x))
       *(1.-smoothstep(.0,.36,z-.22)) : 0.;
     // Fade before the end face. A hard cutoff at z=3 flickered across
@@ -272,31 +510,73 @@ const fragmentShader = /* glsl */ `
     vec2 run = front>9. ? vec2(.56,3.) : vec2(2.25,5.16);
     float sideRun = smoothstep(run.x,run.x+.12,z)*(1.-smoothstep(run.y-.18,run.y,z));
     float task = exp(-5.*abs(y-1.47))*(rearRun+sideRun*(1.-smoothstep(.0,.47,abs(x-6.85))));
-    float lamp = falloff(vec3((x-6.54)*3.7,(z-front+.55)*3.7,(y-1.54)*3.5));
     if (cabinetLight) light += vec3(1.,.84,.61)*task*1.1;
-    for (int i=0;i<2;i++) {
-      vec4 c=recess[i];
-      if (c.z==0.) break;
-      vec2 edge=abs(p.xz-c.xy)-c.zw;
-      float dist=max(edge.x,edge.y);
-      if (dist<.86) {
-        float rimGlow=exp(-6.*abs(dist)-6.*abs(2.41-y));
-        light+=vec3(1.,.86,.67)*(1.1*rimGlow+.18*exp(-3.*max(0.,dist)));
+    if (coveLight) {
+      // The tape faces up behind a lip. The bright band belongs to the
+      // raised plane, with a much softer wash under the surrounding soffit.
+      for (int i=0;i<2;i++) {
+        vec4 c=recess[i];
+        if (c.z==0.) break;
+        vec2 edge=abs(p.xz-c.xy)-c.zw;
+        float dist=max(edge.x,edge.y);
+        if (dist>.95) continue;
+        float bounce=smoothstep(0.,.07,y-ceilingY)*exp(-6.4*abs(dist+.065));
+        light+=vec3(.80,.91,1.)*(2.05*bounce+.12*smoothstep(0.,.08,y-ceilingY));
+        light+=vec3(1.,.89,.74)*.10*exp(-3.*max(0.,dist));
+      }
+      if (y>1.35) for (int i=0;i<8;i++) {
+        vec4 run=boxStrip[i];
+        if (run.z==0. && run.w==0.) break;
+        float d=length(clamp(p.xz,run.xy,run.zw)-p.xz);
+        light+=vec3(1.,.83,.63)*1.5*exp(-9.*d-6.*abs(y-ceilingY+.02));
       }
     }
-    if (y>.81 && y<1.60) for (int i=0;i<6;i++) {
-      if (i>=stripCount) break;
-      vec4 u=kitchenStrip[i];
-      vec2 v=clamp(p.xz,u.xy,u.zw)-p.xz;
-      light+=vec3(1.,.84,.63)*1.14*exp(-4.*length(v)-3.4*abs(1.42-y));
+    // The upper tape faces the ceiling. Use the nearest lit run so
+    // corners do not get twice the light and the hood stays clear.
+    if (stripCount>0 && (y>cabinetTop || (y>.81 && y<1.47))) {
+      float distance2=1.;
+      for (int i=0;i<6;i++) {
+        if (i>=stripCount) break;
+        vec4 u=kitchenStrip[i];
+        vec2 v=clamp(p.xz,u.xy,u.zw)-p.xz;
+        distance2=min(distance2,dot(v,v));
+      }
+      if (y>cabinetTop) {
+        float gap=ceilingY-cabinetTop;
+        float spread=.15+.42*gap;
+        float wash=exp(-distance2/(spread*spread))*smoothstep(0.,gap,y-cabinetTop);
+        // The wall catches softer reflected light than the ceiling.
+        float bounce=k==${finish.metal} ? .08 : .38;
+        light+=vec3(1.,.93,.82)*wash*max(-n.y,bounce)*4.8;
+      } else {
+        float d=sqrt(distance2);
+        float task=exp(-4.*d-3.4*abs(1.42-y))*(1.-smoothstep(.45,.8,d))
+          *smoothstep(.81,.91,y)*(1.-smoothstep(1.45,1.47,y));
+        light+=vec3(1.,.84,.63)*1.14*task;
+      }
+    }
+    // Warm white indirect mode. Limit the spill to the tiled recess
+    // between the stone ledge and the underside of the mirror cabinet.
+    if (vanityOn && y>1.0 && y<1.32) for (int i=0;i<4;i++) {
+      vec4 run=vanityStrip[i];
+      if (run.z==0.) break;
+      // Signed half sizes encode which side of the wall faces the room.
+      vec2 delta=p.xz-run.xy;
+      vec2 halfSize=abs(run.zw);
+      float depth=halfSize.x<halfSize.y?delta.x*sign(run.z):delta.y*sign(run.w);
+      if (depth<-.125) continue;
+      float d=length(max(abs(delta)-halfSize,vec2(0.)));
+      light+=vec3(1.,.80,.59)*2.6*exp(-7.*d-6.*abs(1.29-y))*smoothstep(1.,1.06,y);
     }
     if (displayOn) {
       vec2 uvCase = displayVertical ? p.zx : p.xz;
       float side = abs(uvCase.x-displayRun.x);
-      float back = abs(uvCase.y-displayRun.y);
-      if (side<displayRun.z+.18 && back<.68 && y>.67 && y<2.39) {
+      // The lit niche faces positive X or Z. Its stone backing is 70 mm
+      // behind the strip and separates it from the pantry in the next room.
+      float depth = uvCase.y-displayRun.y;
+      if (side<displayRun.z+.18 && depth>-.07 && depth<.68 && y>.67 && y<2.39) {
         float band = max(0.,side-displayRun.z+.035);
-        float span = exp(-band*18.-back*4.);
+        float span = exp(-band*18.-abs(depth)*4.);
         float gap = abs(y-1.50);
         if (displayStyle==0) gap=min(gap,min(abs(y-1.87),abs(y-2.30)));
         else {
@@ -307,57 +587,100 @@ const fragmentShader = /* glsl */ `
           * smoothstep(.67,.86,y)*(1.-smoothstep(2.31,2.39,y));
       }
     }
-    if (floorLamp) light += vec3(1.,.81,.56)*lamp*1.55;
-    if (bedsideScale>0.) {
-      vec3 bulb=vec3(14.137-.287*bedsideScale, .84*bedsideScale,5.72);
-      light += vec3(1.,.81,.56)*falloff((pos-bulb)*3.)*1.42;
-    }
-    if (headLight) {
-      float head = exp(-5.*abs(x-14.1)-6.*abs(y-2.16))*step(5.36,z)*step(z,8.56);
-      light += vec3(1.,.81,.56)*head;
-    }
-    if (coveLight) {
-      light += vec3(1.,.84,.61)*strip*1.2;
-      light += vec3(.89,.94,1.)*led*2.;
-      if (y>2.49) light+=vec3(.62,.64,.72);
-    }
     float spec = pow(max(dot(reflect(-eye,n),normalize(vec3(.12,.43,.9))),0.),7.);
     vec3 lit = (base*light+vec3(.03+spec)*luster)*ao(n);
-    if (coveLight && y>2.49) lit += vec3(.32,.31,.30);
-    if (k==6) lit=base*1.24;
-    if (k==${finish.screen}) lit=base*.87+vec3(.012)*pow(1.-abs(dot(eye,n)),2.);
-    // A little exposure headroom keeps the grain in the light worktops.
-    if (k!=6) lit=min(lit,vec3(.81))+.19*(1.-exp(-max(lit-.81,vec3(0.))/.19));
+    // Housings are thinner than a 50 mm cell of the occupancy field.
+    // Only shade the finished wall surface immediately behind each one.
+    #if CONTROL_COUNT > 0
+    if (controlsOn && y>1.1 && y<1.62 && abs(n.y)<.01) {
+      for (int i=0;i<CONTROL_COUNT;i++) {
+        vec3 delta=abs(p-controlCenter[i]);
+        if (any(greaterThan(delta,controlHalf[i]+.05)) || dot(delta,abs(n))>.001) continue;
+        vec3 gap=max(delta-controlHalf[i],vec3(0.));
+        lit*=1.-.55*exp(-length(gap)*134.);
+        break;
+      }
+    }
+    #endif
+    if (k==6) lit=base*6.;
+    if (k==${finish.deviceGlass}) {
+      // The display emits its own light. A soft highlight moves across both
+      // the black border and the illuminated markings as the viewer passes.
+      vec3 r=reflect(-eye,n);
+      float edge=pow(1.-abs(dot(eye,n)),4.);
+      float band=r.y+.36*(r.x+r.z)+.13;
+      float sky=.002+.018*exp(-20.*band*band)+.16*edge;
+      lit=base*(1.-.55*edge)+sky*vec3(.82,.91,1.);
+    }
     if (k==7) {
       float haze = smoothstep(.06,1.94,y);
-      lit = mix(vec3(.64,.73,.72),vec3(1.,1.04,1.07),haze);
+      lit = mix(vec3(.64,.73,.72),vec3(2.,2.06,2.1),haze);
       lit *= (.82+.18*ao(n));
     }
     gl_FragColor = vec4(lit,1.);
+    ${toneMap}
     #include <colorspace_fragment>
+    #include <dithering_fragment>
   }
 `
 
-export function surfaceMaterial(plan,onReady) {
+// The photographs and grain are the same for every plan and option. The
+// viewer loads them once and owns them. Each material refers to the same
+// uniform objects, so a sheet that arrives late reaches all of them.
+export function finishSheets(onReady) {
+  const uniforms={
+    samples:{value:null}, samplesReady:{value:false},
+    films:{value:null}, filmsReady:{value:false},
+    papers:{value:null}, papersReady:{value:false},
+    floors:{value:null}, floorsReady:{value:false},
+    panels:{value:null}, panelsReady:{value:false},
+    grain:{value:noiseMap()},
+    seeThrough:{value:false},
+  }
+  let disposed=false
+  if (typeof document!=='undefined') {
+    const loader=photoLoader()
+    function load(name,url,{width,height}) {
+      loader.load(url,texture=>{
+        if (disposed) return texture.dispose()
+        // Never interpret a cached sheet using another layout. Its own
+        // product tints remain available if a photo is missing or stale.
+        if (texture.image.width!==width || texture.image.height!==height) {
+          texture.dispose()
+          return
+        }
+        texture.colorSpace=SRGBColorSpace
+        texture.flipY=false
+        // Floors and long walls are mostly seen at a glancing angle.
+        if (name!=='samples') texture.anisotropy=8
+        uniforms[name].value=texture
+        uniforms[name+'Ready'].value=true
+        onReady?.()
+      })
+    }
+    load('floors',floorURL,details.floors)
+    load('samples',finishURL,{width:atlas.columns*384,height:atlas.rows*160})
+    load('films',new URL('./door-films.jpg',import.meta.url).href,details.films)
+    load('papers',new URL('./wallpapers.jpg',import.meta.url).href,details.papers)
+    load('panels',panelURL,details.panels)
+  }
+  return {uniforms,dispose() {
+    disposed=true
+    for (const name of ['samples','films','papers','floors','panels','grain']) uniforms[name].value?.dispose()
+  }}
+}
+
+export function surfaceMaterial(plan,sheets,boxLights=[],kitchenLights,controls=[]) {
   const tower=plan.key==='84B'
   const display=plan.fittings.find(f=>f.display)?.display
   const recess=[new Vector4(0,0,0,0),new Vector4(0,0,0,0)]
-  const kitchenStrip=Array.from({length:6},()=>new Vector4())
-  const coves=plan.installation?.ceiling.filter(c=>c.kind==='cove')??[]
-  coves.forEach(({x,z,w,d},i)=>recess[i].set(x,z,w/2,d/2).multiplyScalar(.001))
-  const upper=plan.selection?.kitchen && (!plan.spec?.terraces || plan.key==='152')
-    ? plan.fittings.filter(f=>f.item[0]==='counter' && f.item[5]==='wall').slice(0,6):[]
-  upper.forEach(({item:[,x,z,w,d,,front]},i)=>{
-    const side=front==='left'||front==='right'||(!front && d>w)
-    if (side) {
-      const a=front==='left'?x+w-350:x+350
-      kitchenStrip[i].set(a,z,a,z+d)
-    } else {
-      const b=front==='up'?z+d-350:z+350
-      kitchenStrip[i].set(x,b,x+w,b)
-    }
-    kitchenStrip[i].multiplyScalar(.001)
+  const boxStrip=Array.from({length:8},(_,i)=>new Vector4(...(boxLights[i]??[0,0,0,0])).multiplyScalar(.001))
+  const kitchenStrip=Array.from({length:6},(_,i)=>new Vector4(...(kitchenLights?.strips[i]??[0,0,0,0])).multiplyScalar(.001))
+  const vanityStrip=Array.from({length:4},()=>new Vector4())
+  plan.installation.ceiling.filter(c=>c.kind==='sensor').forEach(({x,z,w,d,side},i)=>{
+    vanityStrip[i].set(x,z,side*w/2,side*d/2).multiplyScalar(.001)
   })
+  plan.installation.ceiling.filter(isTray).forEach(({x,z,w,d},i)=>recess[i].set(x,z,w/2,d/2).multiplyScalar(.001))
   const displayRun=new Vector3()
   if (display) {
     const {start,length,left,right,front,depth}=display
@@ -375,44 +698,38 @@ export function surfaceMaterial(plan,onReady) {
   const spacing=shell ? [Math.max(cell,Math.ceil((plan.width+900)/512)),cell,cell] : [cell,cell,cell]
   const dims=shell ? [Math.ceil((plan.width+900)/spacing[0]),64,Math.ceil((plan.height+900)/cell)]
     : tower?[232,64,328]:[304,64,224]
-  const field = occupancy(dims,spacing), grain = noiseMap()
+  const field = occupancy(dims,spacing)
+  const controlCenter=[],controlHalf=[]
+  for (const {face:{vertical,axis,side},device,u,offset} of controls) {
+    const wall=axis+side*offset,half=device.width/2-2
+    controlCenter.push(new Vector3(vertical?wall:u,device.elevation-4,vertical?u:wall).multiplyScalar(.001))
+    controlHalf.push(new Vector3(vertical?0:half,device.height/2-2,vertical?half:0).multiplyScalar(.001))
+  }
   const material = new ShaderMaterial({
-    vertexColors:true, vertexShader, fragmentShader,
+    vertexColors:true, dithering:true, vertexShader, fragmentShader,
+    defines:{CONTROL_COUNT:controls.length},
     uniforms:{
-      samples:{value:null}, samplesReady:{value:false},
-      grain:{ value:grain }, field:{ value:field.texture },
+      controlsOn:{value:false},controlCenter:{value:controlCenter},controlHalf:{value:controlHalf},
+      ...sheets.uniforms, field:{ value:field.texture },
       size:{value:new Vector3(...dims.map((n,i)=>n*spacing[i]/1000))},
       origin:{value:new Vector3(...offset).multiplyScalar(.001)},
       shell:{value:shell},windows:{value:windows},windowCount:{value:windowCount},
       tower:{value:tower}, planWidth:{value:plan.width/1000},
       front:{value:tower?(plan.expanded?15.25:13.81):(plan.expanded?10.05:8.54)},
-      coveLight:{value:false}, cabinetLight:{value:false}, floorLamp:{value:false},
-      recess:{value:recess},kitchenStrip:{value:kitchenStrip},stripCount:{value:upper.length},
+      coveLight:{value:false}, cabinetLight:{value:false},
+      ceilingY:{value:ceilingHeightFor(plan)*.001},
+      recess:{value:recess},boxStrip:{value:boxStrip},kitchenStrip:{value:kitchenStrip},
+      stripCount:{value:0},cabinetTop:{value:(kitchenLights?.top??0)*.001},
+      vanityStrip:{value:vanityStrip},vanityOn:{value:false},
       bronzeGlass:{value:['99','113'].includes(plan.key)},
       displayOn:{value:false},displayRun:{value:displayRun},displayVertical:{value:!!display?.vertical},
       displayStyle:{value:['open','glass','flap'].indexOf(display?.style)},
-      headLight:{value:false}, bedsideScale:{value:0},
       reflection:{value:plan.mirrored?1:0},
     },
   })
-  let disposed=false
-  if (typeof document!=='undefined') {
-    const url=new URL('./finishes.jpg',import.meta.url)
-    new TextureLoader().load(url.href,texture=>{
-      if (disposed) return texture.dispose()
-      texture.colorSpace=SRGBColorSpace
-      texture.flipY=false
-      material.uniforms.samples.value=texture
-      material.uniforms.samplesReady.value=true
-      onReady?.()
-    })
-  }
   return {
-    material, update:field.update,
+    material, update:field.update, blocked:field.blocked,
     dispose() {
-      disposed=true
-      material.uniforms.samples.value?.dispose()
-      grain.dispose()
       field.texture.dispose()
       material.dispose()
     },

@@ -18,7 +18,7 @@ import { RoomReport } from './RoomReport.jsx'
 import { SocketLayer } from './SocketLayer.jsx'
 import { serviceOverlay } from './floorRegions.js'
 import { CadPlan } from './CadPlan.jsx'
-import { TracedPlan } from './TracedPlan.jsx'
+import { OpeningSymbols, TracedPlan } from './TracedPlan.jsx'
 import { defaultLayers, distance, format, visibleSymbols } from './model.js'
 import { useDrawing } from './useDrawing.js'
 import './plan.css'
@@ -39,8 +39,8 @@ const architectural = {
   labels: ['공간 이름', Type], roomAreas: ['공간별 면적', SquareDashed, '벽 안쪽 추정 면적 · ㎡와 평'],
   roomSizes: ['내부 치수', MoveDiagonal2, '최대 가로 × 세로 mm · 추정'],
   dimensions: ['치수선', ArrowLeftRight], fixtures: ['가구·설비', Sofa], structure: ['벽체 구분', BrickWall],
-  ceiling: ['선택 조명·천장 설비', Grid2X2, '조명은 황색, 환기와 욕실팬은 청록색, 에어컨은 청색 · 위치 추정'],
-  windows: ['창호 크기·방향', Grid2X2, '폭 × 높이 mm · ↔ 방향 추정'],
+  ceiling: ['우물천장·조명·천장 설비', Grid2X2, '우물천장은 회색 점선, 선택 조명은 황색, 환기와 욕실팬은 청록색, 에어컨은 청색 · 위치 추정'],
+  windows: ['창호 크기·방향', Grid2X2, '폭 × 높이 mm · 하단은 창짝 폭 추정'],
   swings: ['문 개폐 반경', DoorOpen, 'R 반경 mm · 여닫이문 추정'],
   shafts: ['배관·설비 공간', Pipette, 'PS 배관 · TPS/EPS 통신·전기 · 빗금은 용도 미확인'],
   exclusive: ['전용면적 경계', SquareDashed, '기본형 외벽 내부선 추정 · 발코니 산입분 별도'],
@@ -54,7 +54,7 @@ function LayerPanel({ layers, setLayers, plan, showReport }) {
     return Object.entries(group).map(([key, [name, Icon, note]]) => {
       const locked = hasOriginal(plan) && layers.original && ['fixtures', 'structure', 'windows', 'swings','ceiling'].includes(key)
       const disabled = Boolean(key === 'structure' && !expanded && plan.spec) || locked ||
-        (!expanded && (key in electrical || key==='ceiling')) || (key === 'original' && !hasOriginal(plan))
+        (!expanded && key in electrical) || (key === 'original' && !hasOriginal(plan))
       const enabled = layers[key] && !disabled
       return <Fragment key={key}>
         <LayerToggle {...{name,enabled,disabled}}
@@ -67,7 +67,7 @@ function LayerPanel({ layers, setLayers, plan, showReport }) {
             <svg width="18" height="18" viewBox="-10 -10 20 20"><Socket type={key} /></svg>}
           {name}{expanded && !!counts[key] && <small>{counts[key]}</small>}
         </LayerToggle>
-        {enabled && note && Icon && <div className="layer-note">{plan.spec && key === 'windows' ? '주요 창 폭 mm · 이동축 추정' : note}</div>}
+        {enabled && note && Icon && <div className="layer-note">{note}</div>}
         {enabled && key === 'structure' && <div className="layer-key">
           <span>{plan.spec?'주요 벽 추정':'구조벽'}</span><span>{plan.spec?'칸막이 추정':'비구조 추정'}</span>{!expanded && <span>구도면 벽</span>}<span>미분류</span>
         </div>}
@@ -108,7 +108,7 @@ function SourceInfo({ unit, basis, floorAreas, expanded, plan, address, wall, on
         {plan.key === '197' && <p>210동 PH3은 건축도에 198㎡형으로 적혀 있습니다. 213동 PH3 및 분양 세대정보와 대조해 197-P로 연결했습니다.</p>}
         <p>{plan.key === '197' ? '비확장형 원도가 없어 192-P의 공통 구간에서 발코니와 주방 벽을 추정했습니다. 침실 4 옆 발코니는 분양 평면도의 점선을 참고해 추정했습니다.' :
           plan.key === '171' ? '비확장형은 171 구도면을 참고해 발코니 경계와 주방 벽을 재구성했습니다.' :
-          '비확장형은 타입별 기본형 도면을 사용했습니다.'} 면적은 벽과 창틀 안쪽의 바닥 윤곽을 따릅니다. 문턱은 문 중심선에서 나누고 개방된 공간의 경계는 추정했습니다. 창 표시와 문 반경은 주요 개구부 추정치입니다.</p>
+          '비확장형은 타입별 기본형 도면을 사용했습니다.'} 면적은 벽과 창틀 안쪽의 바닥 윤곽을 따릅니다. 문턱은 문 중심선에서 나누고 개방된 공간의 경계는 추정했습니다. 문 반경은 추정치입니다.</p>
         {spec.terraces && <p>옥외 테라스는 총 면적 및 서비스 면적 집계에서 제외했습니다.</p>}
         <p>{plan.electrical ? '수정 설치 예정도에서 판독한 기호를 표시합니다. 전기 구성과 설치 높이는 84B 구도면 범례를 참조한 추정치입니다.' : '수정 콘센트 설치 예정도가 없어 전기 위치와 수량을 제공하지 않습니다.'}</p>
       </> : <>
@@ -123,11 +123,17 @@ function SourceInfo({ unit, basis, floorAreas, expanded, plan, address, wall, on
       {!spec && <><h3>비확장형 및 전기 기호</h3>
       <p>비확장형은 84B 구도면 A1-1207의 알파룸·주방·발코니를 기준으로 재구성했습니다. 실제 시공과 차이가 있을 수 있습니다.</p>
       <p>벽체 색은 구조도에서 확인한 벽과 비구조로 추정한 칸막이, 구도면의 발코니 벽을 구분합니다. 회색은 미분류입니다. 이 정보로 철거 여부를 판단할 수 없습니다.</p>
-      <p>창호는 A1-1207·1208의 폭 × 높이(mm)입니다. ↔는 미닫이 이동축 추정이며 개별 창짝의 열림 방향은 미확인입니다. AG는 실외기실 그릴입니다. 문 반경은 여닫이문 규격을 참고한 추정치입니다.</p>
+      <p>문 반경은 여닫이문 규격을 참고한 추정치입니다.</p>
       <p>PS는 배관, TPS/EPS는 통신·전기용 공간입니다. 빗금 구역은 용도가 명시되지 않아 AD로 특정하지 않았습니다.</p>
       <p>확장형 콘센트 설치 예정도에서 빨간 기호 8개와 검은 박스·원형 기호를 구분했습니다. 주방 외벽 쪽 일반 콘센트 1곳은 수정도에 벽 바깥으로 그려져 정확한 설치 지점이 미확인입니다.</p>
       <p>기호에 마우스를 올리거나 이동 모드에서 터치하면 용도와 구성을 볼 수 있습니다. 단자 수와 높이는 84B 구도면 EP-B1-015 전열설비 범례와 대조한 추정값입니다. 통신 레이어를 함께 켜면 같은 박스의 단자는 한곳에 모아 표시합니다.</p>
       </>}
+      <h3>창호 크기와 분할</h3>
+      <p>창호 레이어의 첫 줄은 도면상 폭 × 높이(mm)입니다. 큰 창 아래 숫자는 창틀 중심선 기준으로 나눈 폭입니다. 실제 유리는 창틀 두께만큼 더 좁습니다.</p>
+      <p>↔는 미닫이 이동축을 추정한 표시입니다. PW는 창호, AG는 실외기실 그릴입니다. 개별 창짝의 열림 방향, 층별 설치 치수와 옵션 창호 분할은 현장에서 달라질 수 있습니다.</p>
+      {plan.key==='197' && <p>197-P 창 높이는 192-P의 공통 구간과 펜트하우스 단면을 참고한 추정값입니다.</p>}
+      <h3>문 여닫기</h3>
+      <p>기본 평면의 이동 모드에서 문을 누르면 닫히고, 닫힌 문을 누르면 열립니다. 양개문은 양쪽이 함께 움직입니다.</p>
       <h3>줄자 사용법</h3>
       <p>이동과 줄자 모드에서 측정선이나 숫자를 끌면 선 전체가 이동합니다. 끝점을 끌면 길이가 바뀝니다. 선을 선택한 뒤 하단의 선택 삭제 버튼이나 Delete 키로 지울 수 있습니다.</p>
       <p>두 점을 누르거나 드래그하세요. Shift로 수평·수직을 맞추고 Esc로 취소합니다. 치수선 눈금에 자동으로 맞춰지며 Alt를 누르면 해제됩니다. 시공·가구 주문 전에는 현장에서 실측하세요.</p>
@@ -143,7 +149,7 @@ function ScaleBar({ scale }) {
   </div>
 }
 
-export function PlanViewer({ active, unit, home, expansion, options }) {
+export function PlanViewer({ active, unit, home, expansion, options, toggledDoors, toggleDoor }) {
   const localExpansion = useState(true)
   const [expanded, setExpanded] = expansion ?? localExpansion
   const [paidSelection,change] = options
@@ -162,7 +168,7 @@ export function PlanViewer({ active, unit, home, expansion, options }) {
   const [open, setOpen] = useState(false)
   const { canvasProps, scale, zoom, changeZoom, ruler, setRuler, draft, measurements, remove,
     selected, preview, deleteSelected } =
-    useDrawing({ active, dimensions: layers.dimensions, plan, address })
+    useDrawing({ active, dimensions: layers.dimensions, plan, address, toggleDoor })
   const appliedLayout=!!Object.keys(plan.paid).length || !!plan.selection.wardrobeMove
   useEffect(() => {
     setLayers(current=>({...current,original:false,
@@ -176,6 +182,7 @@ export function PlanViewer({ active, unit, home, expansion, options }) {
   const origin=`translate(${plan.mirrored?dx:-dx} ${-dy})`
   const reflection=plan.mirrored ? `translate(${plan.width} 0) scale(-1 1)` : ''
   const [cx,cy]=drawingDatum(plan.key,expanded)
+  const original=layers.original && hasOriginal(plan)
   return <div className="plan-view" data-wide={!!plan.spec} data-paid={paidOpen}
     onPointerDown={e=>{
       if (open && !e.target.closest('.plan-layers')) setOpen(false)
@@ -204,15 +211,17 @@ export function PlanViewer({ active, unit, home, expansion, options }) {
       <svg {...canvasProps} className="drawing" aria-label={`${address} ${home.typeId} ${expanded ? '확장형' : '비확장형 추정'} 평면도`}
         data-ruler={ruler} data-scale-basis="source">
         <g transform={origin+' '+reflection}>
-        {layers.original && hasOriginal(plan)
+        {original
           ? <g transform={`translate(${dx-cx} ${dy-cy})`}><CadPlan plan={plan} wall={wall} /></g>
           : <TracedPlan {...{plan,layers}}/>}
         {layers.service && <ServiceLayer plan={plan} />}
         {layers.shafts && <ShaftLayer plan={plan} />}
-        {expanded && !(layers.original && hasOriginal(plan)) && <OptionSymbols plan={plan} fixtures={layers.fixtures} ceiling={layers.ceiling}/>}
+        {!original && <OptionSymbols plan={plan} fixtures={layers.fixtures} ceiling={layers.ceiling}/>}
         </g>
         {layers.exclusive && <ExclusiveLayer basis={basis} reflection={reflection} />}
-        <g transform={origin}><RoomNames {...{ plan, rooms, scale }} labels={layers.labels} roomAreas={layers.roomAreas} roomSizes={layers.roomSizes} /></g>
+        <g transform={origin}><RoomNames {...{ plan, rooms, scale }} labels={layers.labels} roomAreas={layers.roomAreas}
+          roomSizes={layers.roomSizes} ceiling={layers.ceiling && !original} /></g>
+        {!original && <g transform={origin+' '+reflection}><OpeningSymbols {...{plan,layers,toggledDoors,ruler}}/></g>}
         {layers.dimensions && <Dimensions plan={plan} scale={scale} />}
         {expanded && <g transform={origin}><SocketLayer key={address} {...{ layers, scale, ruler, plan }} drawing={!!draft || !!preview} /></g>}
         {measurements.map((line, i) => i !== selected &&
