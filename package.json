@@ -6,6 +6,7 @@
     "dev": "npm run dev -w frontend",
     "build": "npm run build -w frontend",
     "test": "node --test",
-    "test:visual": "npm run test:visual -w frontend --"
+    "test:visual": "npm run test:visual -w frontend --",
+    "compare": "node tools/compare_models.mjs"
   }
 }

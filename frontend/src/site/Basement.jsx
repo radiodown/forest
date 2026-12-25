@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { parkingSymbols } from './parkingSymbols.js'
 import { boundary } from './Ground.jsx'
-import { rampRows } from './site.js'
+import { ramps } from './facilityData.js'
 
 export const stallColors = {
   normal: '#dae4ec', wide: '#dae4ec', parallel: '#dae4ec', family: '#e0ccf3',
@@ -84,7 +84,7 @@ export const Basement = memo(function Basement({ floor, cad }) {
         <path key={name} data-parking={name} d={cad[name]} fill={color}/>)}
       <path d={cad.columns} fill="#708797" stroke="none"/>
     </g>
-    {rampRows.map(([,x,y],i)=>
+    {ramps.map(([,x,y],i)=>
       <g key={i} transform={'translate('+x+' '+y+')'}>
         <rect x="-5" y="-15" width="10" height="30" fill="#a4b8cf" stroke="#516c84" strokeWidth=".5"/>
         <path fill="none" stroke="#fff" strokeWidth=".8" d="M-2.4 13V-12l-1.7 2M2.4-13V12L4 10"/>

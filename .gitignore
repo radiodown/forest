@@ -8,3 +8,4 @@ tmp/pdfs/site-deps/
 __pycache__/
 tmp/visual/
 tmp/surroundings/
+tmp/models.json

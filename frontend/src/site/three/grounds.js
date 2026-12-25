@@ -2,6 +2,7 @@ import {
   CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
   ShapeGeometry, SRGBColorSpace,
 } from 'three'
+import { clearings, outdoorNamed, playPads, plays, workouts } from '../facilityData.js'
 import { boundary, estate, trails, trees, walks } from '../landscape.js'
 import { metres, nearest } from '../siteMetrics.js'
 import cad from '../cad/amenities.json' with { type:'json' }
@@ -10,15 +11,16 @@ import { toPlan } from './geometry.js'
 import { details, stone, trim } from './details.js'
 import { entrances } from './entrances.js'
 import { frontages } from './frontages.js'
-import { exercise, playAreas, reserves, siteFixtures } from './fixtures.js'
+import { reserves, siteFixtures } from './fixtures.js'
 import { noise } from './materials.js'
-import { daycarePlots, gardenArea, parks, playPads, shelters } from './parks.js'
+import { daycarePlots, gardenArea, parks, shelters } from './parks.js'
 import { corner, courts, gardenShape, level, lightwell, plaza, podium } from './places.js'
 import { plazas } from './plazas.js'
 import { scaleModels } from './scaleModels.js'
 
 const lawn = '#92b175'
 const path = '#e6dfd1'
+const padColors = ['#e7bd87','#d98962','#f3ac6f']
 const left = 15, top = 179, width = 1024, depth = 512
 
 function gardenMap() {
@@ -51,20 +53,21 @@ function gardenMap() {
   paint(estate,'#9bbe63','#d3d3c7',5.5)
   paint('M451 370L446 399L440 420L431 453 M484 408L468 407L444 400 M424 469L445 485L463 479',null,path,8)
   paint('M370 409Q358 379 387 377L414 387 M381 425Q393 439 427 442 M496 409Q519 462 453 453',null,'#618c53',7)
+  const {at:[artX,artY],areas:[[,,artWidth,artHeight]]} = outdoorNamed('아트필드')
   const art = new Path2D()
-  art.ellipse(250,421,30,21,0,0,Math.PI*2)
+  art.ellipse(artX,artY,artWidth,artHeight,0,0,Math.PI*2)
   paint(art,'#96bb68',path,4)
-  for (const [x,y] of exercise) {
+  for (const {at:[x,y],areas:[[,,rx,ry]]} of workouts) {
     const court = new Path2D()
-    court.ellipse(x,y,10,7,0,0,2*Math.PI)
+    court.ellipse(x,y,rx,ry,0,0,2*Math.PI)
     paint(court,'#c7ad82',path,1.8)
   }
-  for (const [x,y,k] of playAreas) {
-    for (const [u,v,r,fill] of playPads) {
+  for (const {at:[x,y],scale:k} of plays) {
+    playPads.forEach(([u,v,r],i)=>{
       const circle = new Path2D()
       circle.arc(x+u*k,y+v*k,r*k,0,Math.PI*2)
-      paint(circle,fill,path,.9)
-    }
+      paint(circle,padColors[i],path,.9)
+    })
   }
   // Preserve an unobstructed view into the cutouts. This reserve also
   // prevents crowns growing through the glazing, kerbs and street furniture.
@@ -91,22 +94,9 @@ function gardenMap() {
   }
   const random = noise(309)
   function plantable(x,y) {
-    return inGrass(x,y) && !(
-      (x>=375 && x<=486 && y>=385 && y<=441) ||
-      (x>=700 && x<=753 && y>=451 && y<=495) ||
-      (x>=392 && x<=507 && y>=590) ||
-      (x>=454 && x<=483 && y>=542) || (x>=478 && x<=509 && y>=580) ||
-      (x>=460 && x<=493 && y>=365 && y<=416) ||
-      (x>=565 && x<=617 && y>=445 && y<=467) ||
-      (x>=804 && x<=846 && y>=521 && y<=543) ||
-      (x>=568 && x<=595 && y>=311 && y<=333) ||
-      (x>=388 && x<=414 && y>=325 && y<=352) ||
-      (x>=538 && x<=558 && y>=336 && y<=354) ||
-      (x>=586 && x<=595 && y>=575) || (x>=486 && x<=496 && y>=365 && y<=379) ||
-      (x>=243 && x<=261 && y>=565 && y<=580) || (x>=450 && x<=465 && y>=316 && y<=335) ||
-      (x>=817 && x<=878 && y>=408 && y<=435) ||
-      shelters.some(([u,v])=>(x-u)**2+(y-v)**2<54) ||
-      ((x-250)**2/32**2+(y-421)**2/23**2<1))
+    return inGrass(x,y) && !clearings.some(([left,top,right,bottom])=>x>=left && x<=right && y>=top && y<=bottom) &&
+      !shelters.some(([u,v])=>(x-u)**2+(y-v)**2<54) &&
+      (x-artX)**2/(artWidth+2)**2+(y-artY)**2/(artHeight+2)**2>=1
   }
   // Keep crowns off the facades, so that they neither grow through a wall
   // nor fill the windows of the lower floors.

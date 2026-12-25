@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Neighborhood } from './Neighborhood.jsx'
 
+import { outdoorNamed, playPads, plays, workouts } from './facilityData.js'
 import { boundary, walks, trails, trees, roads, estate, westPond, eastPond } from './landscape.js'
 export { boundary }
 
@@ -15,11 +16,13 @@ for (const {cx,cy,r,species} of trees) {
   treePaths[species] += 'M'+(cx-r).toFixed(1)+' '+cy+'a'+r+' '+r+' 0 1 0 '+(2*r)+' 0a'+r+' '+r+' 0 1 0 -'+(2*r)+' 0'
 }
 
-function Play({x,y,scale=1}) {
-  return <g transform={'translate('+x+' '+y+') scale('+scale+')'} stroke="#fff7e6" strokeWidth="1">
-    <circle cx="-6" cy="3" r="13" fill="#f7c98f"/>
-    <circle cx="6" cy="-2" r="11" fill="#e9986e"/>
-    <circle cx="-2" cy="-7" r="8" fill="#f5b779"/>
+const padColors = ['#f7c98f','#e9986e','#f5b779']
+const art = outdoorNamed('아트필드')
+const [[,,artWidth,artHeight]] = art.areas
+
+function Play({at,scale}) {
+  return <g transform={'translate('+at.join(' ')+') scale('+scale+')'} stroke="#fff7e6" strokeWidth="1">
+    {playPads.map(([x,y,r],i)=><circle key={i} cx={x} cy={y} r={r} fill={padColors[i]}/>)}
     <circle cx="6" cy="-2" r="6" fill="none"/>
     <circle cx="-9" cy="5" r="6" fill="none"/>
   </g>
@@ -42,14 +45,13 @@ export const Ground = memo(function Ground({clip,appendix,showPlaces}) {
       <path d={westPond} fill="#70b7cb"/>
       <path d={eastPond} fill="#75bfd1" stroke="#fff" strokeWidth="1"/>
       <path d="M191 463H220V493H191ZM463 373H487V391H463Z" fill="#e9dbc1" stroke="#fff"/>
-      <ellipse cx="250" cy="421" rx="30" ry="21" fill="#bedf85" stroke="#fff" strokeWidth="3"/>
-      <ellipse cx="250" cy="421" rx="33" ry="24" fill="none" stroke="#9fbf7e" strokeWidth="1.8"/>
+      <ellipse cx={art.at[0]} cy={art.at[1]} rx={artWidth} ry={artHeight} fill="#bedf85" stroke="#fff" strokeWidth="3"/>
+      <ellipse cx={art.at[0]} cy={art.at[1]} rx={artWidth+3} ry={artHeight+3} fill="none" stroke="#9fbf7e" strokeWidth="1.8"/>
       <g fill="#badacb" stroke="#f9fff5" strokeWidth="2">
-        <rect x="314" y="344" width="38" height="17" rx="8"/>
-        <rect x="497" y="540" width="42" height="20" rx="8"/>
-        <rect x="711" y="540" width="42" height="20" rx="8"/>
+        {workouts.map(({name,at,mapPad:[x,y,width,height]})=>
+          <rect key={name} x={at[0]+x} y={at[1]+y} width={width} height={height} rx="8"/>)}
       </g>
-      <Play x={316} y={532}/><Play x={633} y={407}/><Play x={847} y={551}/><Play x={580} y={404} scale={.64}/>
+      {plays.map(({name,at,scale})=><Play key={name} at={at} scale={scale}/>)}
       {treePaths.map((d,i)=><path key={i} d={d} fill={['#b6d5ac','#99c5a1','#7cb295','#619d80'][i]} fillOpacity=".78" stroke="#eaf2da" strokeWidth=".38"/>)}
       <path d={roads} fill="none" stroke="#fff" strokeWidth="23" strokeLinejoin="round"/>
       <path d={roads} fill="none" stroke="#c1caca" strokeWidth="17" strokeLinejoin="round"/>

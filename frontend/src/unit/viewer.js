@@ -81,7 +81,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     sample(x,y) {
       const camera=inside?indoor:outside
       shiftProjection(camera,x,y,canvas.width,canvas.height)
-      panes?.update(model,inside && indoor,eye,!!picture)
+      panes?.update(model,inside && indoor,eye,!!standpoint)
       renderer.render(scene,camera)
       camera.updateProjectionMatrix()
     },
@@ -99,10 +99,11 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
 
   // What the windows look onto. The site model is only loaded on the first
   // step inside. Until then, or if that fails, the outer panes keep their
-  // paint. The picture belongs to the place that it was drawn from, so draw
-  // it again wherever the visitor comes to rest, and on the way there if
-  // this device is quick enough.
-  let scenery=null, picture=null, standpoint=null, drawing=false, swift=false
+  // paint. The picture belongs to the place that it was drawn from. It can
+  // follow the visitor for a step or two before close trees fray, so draw it
+  // again wherever they come to rest, and on the way there if this device is
+  // quick enough.
+  let scenery=null, standpoint=null, drawing=false, swift=false
   let sceneryAsked=false, disposed=false
   const near=60, stride=700
   async function openWindows() {
@@ -119,7 +120,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
         if (!scenery) return
       }
       if (!await lookOut(0)) return
-      scene.add(scenery.building)
+      scene.add(scenery.building,scenery.backdrop)
       indoor.far=200000
       indoor.updateProjectionMatrix()
       ui.scenery?.('ready')
@@ -137,11 +138,10 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     drawing=true
     canvas.dataset.scenery='loading'
     try {
-      const drawn=await scenery.draw(from)
-      if (!drawn) return
-      picture=drawn
+      if (!await scenery.draw(from)) return
+      // The first picture compiles the shaders. It says nothing about the pace.
+      swift=!standpoint || performance.now()-began<250
       standpoint=from
-      swift=performance.now()-began<250
     } finally { drawing=false }
     if (strayed()<=near) canvas.dataset.scenery='ready'
     refiner.load()
@@ -391,12 +391,13 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     previous=now
     refiner.begin(now)
     moveCamera(elapsed)
-    sheets.uniforms.seeThrough.value=inside && !!picture
-    model.lookThrough(inside && !!picture)
-    if (scenery) scenery.building.visible=inside
+    sheets.uniforms.seeThrough.value=inside && !!standpoint
+    model.lookThrough(inside && !!standpoint)
+    if (scenery) scenery.building.visible=scenery.backdrop.visible=inside
     if (inside) {
-      scene.background=picture ?? daylight
+      scene.background=daylight
       indoor.position.copy(world(eye.x,eye.y,eye.z))
+      scenery?.follow(indoor.position)
       indoor.rotation.set(eye.pitch,-eye.yaw*sign,0,'YXZ')
       nearby=nearbySash(model.sashes,eye,roomAt(plan,eye.x,eye.z))
       if (!nearby) nearby=nearbyDoor(model.doors,eye,focus)
@@ -405,7 +406,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
       nearby=null
       scene.background=null
     }
-    panes?.update(model,inside && indoor,eye,!!picture)
+    panes?.update(model,inside && indoor,eye,!!standpoint)
     renderer.render(scene,inside?indoor:outside)
     for (const old of retired.splice(0)) old.dispose()
     if (!inside) {
@@ -417,7 +418,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     }
     ui.status(inside,focus,nearby?.isOpen,socket,!!nearby?.opening)
     if (inside && !sceneryAsked) openWindows()
-    else if (inside && picture)
+    else if (inside && standpoint)
       lookOut(!keys.size && !stick.x && !stick.z ? near : swift ? stride : Infinity).catch(console.error)
     // A picture that is about to change is not worth refining.
     if (!drawing) refiner.end(now)

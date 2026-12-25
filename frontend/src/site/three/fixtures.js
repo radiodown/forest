@@ -1,6 +1,7 @@
 import { amenities } from '../amenities.js'
 import cad from '../cad/amenities.json' with {type:'json'}
 import fixtures from '../cad/fixtures.json' with {type:'json'}
+import { workouts } from '../facilityData.js'
 import { edge, rectangle } from './geometry.js'
 import { metal, stone, trim, wood } from './details.js'
 import { arc } from './places.js'
@@ -9,8 +10,6 @@ import { arc } from './places.js'
 const {bins,inlet,outlet} = fixtures
 const racks = cad.G.racks
 export const reserves = [...bins,...[...inlet,...outlet,...racks].map(r=>rectangle(...r))]
-export const exercise = [[344,350],[525.5,549.5],[732.5,550]]
-export const playAreas = [[315,533,1],[635,406,1],[847,551,1],[581,405,.64]]
 
 function along([x,z,r,b]) {
   const ring = rectangle(x,z,r,b), i = b-z>r-x ? 0 : 1
@@ -106,9 +105,6 @@ function workout(m,[x,z]) {
   m.hedge([x-6,z+5.9],[x+6,z+5.9],0,.71,true)
 }
 
-export const playName = i=>i===3 ? '유아놀이터' : '어린이놀이터 '+(i+1)
-export const workoutName = i=>'주민운동시설 '+(i+1)
-
 export function siteFixtures(m) {
   for (const [category,items,draw] of [
     ['inlet',inlet,louvre],['outlet',outlet,louvre],['bins',bins,shelter],['racks',racks,bicycles],
@@ -116,5 +112,5 @@ export function siteFixtures(m) {
     const labels = amenities.filter(a=>a.floor==='G' && a.category===category)
     items.forEach((item,i)=>m.facility(labels[i].name,()=>draw(m,item)))
   }
-  exercise.forEach((point,i)=>m.facility(workoutName(i),()=>workout(m,point)))
+  for (const {name,at} of workouts) m.facility(name,()=>workout(m,at))
 }

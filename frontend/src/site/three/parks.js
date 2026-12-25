@@ -1,9 +1,9 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
+import { outdoor, outdoorNamed, plays, shift, workouts } from '../facilityData.js'
 import { edge, rectangle } from './geometry.js'
 import { arc, between } from './places.js'
 import { metal, stone, trim, wood } from './details.js'
 import { cafe } from './plazas.js'
-import { exercise, playAreas, playName, workoutName } from './fixtures.js'
 
 function curve(nodes,n) {
   return new CatmullRomCurve3(nodes.map(([x,z])=>new Vector3(x,0,z)))
@@ -135,17 +135,17 @@ function signature(m) {
   for (const [x,z] of [[384,383],[404,389],[446,444],[488,414]]) bench(m,[x,z],[x+3.35,z])
 }
 
-function art(m) {
+function art(m,{at:[cx,cz],areas:[[,,w,d]]}) {
   for (const [a,b] of [[5,65],[98,166],[190,252],[290,348]]) {
-    bed(m,arc(250,421,32,23,a,b,10),1.36,true)
-    const path = arc(250,421,27.8,18.7,a,b,26)
+    bed(m,arc(cx,cz,w+2,d+2,a,b,10),1.36,true)
+    const path = arc(cx,cz,w-2.2,d-2.3,a,b,26)
     for (const [x,z] of path) m.box(x-.085,z-.085,x+.085,z+.085,0,1.47+.67*Math.cos(x*.43),'#cfc5b0')
     const [x,z] = path[11]
     bench(m,[x-1.7,z],[x+1.7,z])
   }
   for (const k of [-1,1]) {
     const line = arc(0,0,4.7,3.3,0,360,48)
-    const point = ([u,v])=>[249+k*1.46+u*.82,420+u*.5+k*v*.4]
+    const point = ([u,v])=>[cx-1+k*1.46+u*.82,cz-1+u*.5+k*v*.4]
     for (let i=1;i<line.length;i++) {
       const a = line[i-1], b = line[i], h = 3.42+a[1]
       m.beam(point(a),point(b),h-.23,h+.23,.84,k>0?trim:'#bdbcb7',b[1]-a[1])
@@ -153,7 +153,9 @@ function art(m) {
   }
 }
 
-export const shelters = [[567,480],[582,488],[853,420]]
+const lawns = outdoor.filter(f=>f.category==='green' && f.areas)
+const withShelters = outdoor.filter(f=>f.shelters)
+export const shelters = withShelters.flatMap(f=>f.shelters.map(p=>shift(f.at,p)))
 
 function nature(m) {
   water(m,[[714,483],[705,477],[706,471],[717,466],[730,462],[735,456],[730,450],[722,451]],2.2)
@@ -172,9 +174,10 @@ function nature(m) {
 
 function neighborhood(m) {
   m.facility('네이처필드',()=>nature(m))
-  const field = x=>x<650 ? '커뮤니티필드' : x<800 ? '네이처필드' : '포레스트필드'
-  for (const [x,z,rx,rz] of [[715,483,20,15],[728,434,19,15],[850,421,23,14],
-    [835,412,10,8],[860,430,11,7],[563,477,9,10],[580,488,10,9],[592,473,9,8]]) m.facility(field(x),()=>{
+  // Planting draws on one random sequence. Another order changes every shrub.
+  const fields = ['네이처필드','포레스트필드','커뮤니티필드'].map(outdoorNamed)
+  for (const {name,at,loops} of fields) for (const [dx,dz,rx,rz] of loops) m.facility(name,()=>{
+    const [x,z] = shift(at,[dx,dz])
     const path = arc(x,z,rx,rz,0,360,32)
     ribbon(m,path,2.5,.049,trim,'paver')
     for (const a of [16,190]) {
@@ -187,7 +190,8 @@ function neighborhood(m) {
       if (shelters.every(([a,b])=>Math.hypot(a-u,b-v)>7)) m.tree([u,v],3.4,d<0?0:3)
     }
   })
-  for (const [cx,cz] of shelters) m.facility(field(cx),()=>{
+  for (const {name,at,shelters} of withShelters) for (const p of shelters) m.facility(name,()=>{
+    const [cx,cz] = shift(at,p)
     const roof = arc(cx,cz,4,4,0,360,14)
     m.solid(roof.slice(0,-1),.02,.12,stone,wood)
     m.solid(roof.slice(0,-1),2.91,3.17,trim,stone)
@@ -261,8 +265,7 @@ function daycare(m,plot,index) {
   }
 }
 
-function play(m,x,z,k,index) {
-  const colors = [['#d7863b','#539794'],['#89a74b','#da6953'],['#628aaa','#e0a344'],['#db796b','#81adac']][index]
+function play(m,{at:[x,z],scale:k,colors},index) {
   for (const d of [-1,1]) {
     const a = x+4*k*d
     m.box(a-1.7*k,z-1.7*k,a+1.7*k,z+1.7*k,1.62*k,1.88*k,wood)
@@ -311,25 +314,18 @@ function play(m,x,z,k,index) {
     m.solid(arc(...p,.63*k,.63*k,0,330,11),0,.37*k,wood,trim)
 }
 
-// Painted areas between play equipment and paths share the same hover
-// target as their raised geometry. The field boundaries are approximate.
-export const playPads = [[-6,3,13,'#e7bd87'],[6,-2,11,'#d98962'],[-2,-7,8,'#f3ac6f']]
+// Painted areas and lawns share the hover target of the raised geometry on
+// them. The field boundaries are approximate.
 export function gardenArea(x,z) {
-  const inside = (u,v,a,b)=>((x-u)/a)**2+((z-v)/b)**2<=1
-  for (const [i,[u,v,k]] of playAreas.entries())
-    if (playPads.some(([dx,dz,r])=>inside(u+dx*k,v+dz*k,r*k,r*k))) return playName(i)
-  for (const [i,[u,v]] of exercise.entries()) if (inside(u,v,10,7)) return workoutName(i)
-  if (inside(250,421,30,21)) return '아트필드'
-  if (inside(435,412,65,39)) return '시그니처필드'
-  if (inside(576,483,26,19)) return '커뮤니티필드'
-  if (inside(724,474,32,26) || inside(728,434,19,15)) return '네이처필드'
-  if (inside(850,421,26,17)) return '포레스트필드'
+  return [...plays,...workouts,...lawns].find(({at,areas})=>
+    areas.some(([dx,dz,rx,rz])=>((x-at[0]-dx)/rx)**2+((z-at[1]-dz)/rz)**2<=1))?.name
 }
 
 export function parks(m) {
+  const artField = outdoorNamed('아트필드')
   m.facility('시그니처필드',()=>signature(m))
-  m.facility('아트필드',()=>art(m))
+  m.facility(artField.name,()=>art(m,artField))
   neighborhood(m)
   daycarePlots.forEach((plot,i)=>m.facility('어린이집 '+(i+1),()=>daycare(m,plot,i)))
-  playAreas.forEach(([x,z,k],i)=>m.facility(playName(i),()=>play(m,x,z,k,i)))
+  plays.forEach((f,i)=>m.facility(f.name,()=>play(m,f,i)))
 }

@@ -1,8 +1,9 @@
 import {
-  BackSide, BufferAttribute, CanvasTexture, Color, CubeCamera, DirectionalLight, FogExp2, Group, HemisphereLight,
-  LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, PCFShadowMap,
-  PlaneGeometry, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, TextureLoader,
-  WebGLCoordinateSystem, WebGLCubeRenderTarget, WebGLRenderTarget,
+  BackSide, BoxGeometry, BufferAttribute, CanvasTexture, Color, CubeCamera, CustomBlending, DepthTexture,
+  DirectionalLight, FogExp2, Group, HemisphereLight, LinearMipmapLinearFilter, MathUtils, MaxEquation, Mesh,
+  MeshBasicMaterial, MeshLambertMaterial, OneFactor, OrthographicCamera, PCFShadowMap, PlaneGeometry, RepeatWrapping,
+  SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, TextureLoader, Vector2, Vector3, WebGLCoordinateSystem,
+  WebGLCubeRenderTarget, WebGLRenderTarget, ZeroFactor,
 } from 'three'
 import { sunAt } from '../siteMetrics.js'
 import { homeStack } from '../../unit/stack.js'
@@ -154,11 +155,54 @@ function lightUp({geometry,material},kind,{strength,share}) {
   material.customProgramCacheKey = ()=>'lamps/'+kind
 }
 
+// The alpha of the cube map holds this many metres over the distance of what
+// it shows: 1 for anything as close as this, 0 for the sky.
+const closest = 3
+// The most that a pixel may move, as a slope. Trees by the window would tear
+// apart beyond that, while buildings can follow the visitor much further.
+const steepest = .15
+
+// The cube map as seen from anywhere near the point that it was drawn from.
+// A plain background would stand still while the visitor walks and then jump
+// with the next picture. Look up how far away each pixel is instead, and find
+// the place in the picture that shows the same spot. `from` is the way that
+// the visitor has walked since, in metres. Reflections use it as well, not the
+// place of their own camera, which can be many metres behind the glass. Draw
+// this after the rooms, so that only the pixels in the windows pay for it.
+function backdrop() {
+  const mesh = new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({
+    vertexShader:`varying vec3 ray;
+      void main() {
+        ray = position;
+        gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+        gl_Position.z = gl_Position.w;
+      }`,
+    fragmentShader:`uniform samplerCube image; uniform vec3 from; varying vec3 ray;
+      void main() {
+        vec3 to = normalize(ray), at = to;
+        float along = dot(from,to), aside = along*along-dot(from,from);
+        float nearest = ${steepest.toFixed(2)}/max(.001,length(from));
+        for (int i=0;i<4;i++) {
+          float near = min(nearest,textureLod(image,at,0.).a/${closest.toFixed(2)});
+          at = to+from*near/(sqrt(1.+aside*near*near)-along*near);
+        }
+        // Edges in the distance would otherwise pick a blurred mipmap.
+        gl_FragColor = vec4(textureGrad(image,at,dFdx(to),dFdy(to)).rgb,1.);
+        #include <colorspace_fragment>
+      }`,
+    uniforms:{image:{value:null},from:{value:new Vector3()}},
+    side:BackSide,depthWrite:false,toneMapped:false,
+  }))
+  mesh.frustumCulled = false
+  mesh.renderOrder = 1
+  return mesh
+}
+
 const pause = () => new Promise(requestAnimationFrame)
 
 // What surrounds a home, drawn into a cube map in the axes of its own plan:
-// +z leaves through the living-room window. The viewer then needs one
-// texture lookup instead of the site model. The models stay loaded until the
+// +z leaves through the living-room window. The viewer then needs a few
+// texture lookups instead of the site model. The models stay loaded until the
 // visitor leaves, because building them takes far longer than drawing: the
 // picture can then follow the visitor from window to window. The home's own
 // building is too close for a flat picture, so keep it apart, as meshes in
@@ -240,8 +284,16 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
   const copy = new Scene(), lens = new OrthographicCamera(-1,1,1,-1,0,1)
   const print = new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
     vertexShader:'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }',
-    fragmentShader:'uniform sampler2D image; varying vec2 at; void main() { gl_FragColor = texture2D(image,at); }',
-    uniforms:{image:{value:null}},depthTest:false,depthWrite:false,
+    fragmentShader:`uniform sampler2D image, depth; uniform vec2 range; varying vec2 at;
+      void main() {
+        float d = texture2D(depth,at).r, z = range.x*range.y/(range.y-d*(range.y-range.x));
+        float away = z*length(vec3(at*2.-1.,1.));
+        gl_FragColor = vec4(texture2D(image,at).rgb,d<1. ? min(1.,${closest.toFixed(2)}/away) : 0.);
+      }`,
+    uniforms:{image:{value:null},depth:{value:null},range:{value:new Vector2()}},depthTest:false,depthWrite:false,
+    // The last colour counts, with the closer of both distances.
+    blending:CustomBlending,blendSrc:OneFactor,blendDst:ZeroFactor,
+    blendEquationAlpha:MaxEquation,blendSrcAlpha:OneFactor,blendDstAlpha:OneFactor,
   }))
   print.frustumCulled = false
   copy.add(print)
@@ -249,21 +301,23 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
   // range of depths: leaves by the window and hills beyond the river. The
   // land outside starts some 5 m below the lowest windows on the edge. Turn
   // the cameras instead of the site, so that its shadows stay valid.
-  const cubes = [[3,18000],[.3,1500]].map(([start,end])=>{
+  const ranges = [[3,18000],[.3,1500]]
+  const cubes = ranges.map(([start,end])=>{
     const cube = new CubeCamera(start,end,null)
     cube.coordinateSystem = WebGLCoordinateSystem
     cube.updateCoordinateSystem()
     cube.rotation.y = Math.atan2(normal[0],normal[1])
     return cube
   })
+  const view = backdrop(), origin = new Vector3()
   let target = null, shaded = false, disposed = false
 
   // The view from a point in viewer millimetres. Draws one side per frame
-  // into a second cube map and only then replaces the first, so that the
-  // windows never show half of each. Finish one call before the next.
-  // Resolves to null once the visitor has left.
-  async function draw({x,y,z}) {
-    const [u,v] = toSite([x/1000,z/1000])
+  // into a second cube map and only then replaces the first in the backdrop,
+  // so that the windows never show half of each. Finish one call before the
+  // next. Resolves to false once the visitor has left.
+  async function draw(from) {
+    const {x,y,z} = from, [u,v] = toSite([x/1000,z/1000])
     for (const cube of cubes) {
       cube.position.set(u,base+y/1000,v)
       cube.updateMatrixWorld()
@@ -273,27 +327,33 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
       colorSpace:SRGBColorSpace,generateMipmaps:true,minFilter:LinearMipmapLinearFilter,depthBuffer:false,
     })
     // Cube maps cannot be multisampled. Draw each side flat, then copy it.
-    const flat = new WebGLRenderTarget(size,size,{colorSpace:SRGBColorSpace,samples:4})
-    print.material.uniforms.image.value = flat.texture
+    const flat = new WebGLRenderTarget(size,size,{colorSpace:SRGBColorSpace,samples:4,
+      depthTexture:new DepthTexture(size,size)})
+    const {image,depth,range} = print.material.uniforms
+    image.value = flat.texture
+    depth.value = flat.depthTexture
     let done = false
     try {
       for (let side=0;side<6;side++) {
-        if (disposed) return null
+        if (disposed) return false
         const {autoClear} = renderer
         const {enabled,type,autoUpdate,needsUpdate} = renderer.shadowMap
         renderer.autoClear = false
         Object.assign(renderer.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:false,needsUpdate:!shaded})
         try {
-          renderer.setRenderTarget(flat)
-          renderer.clear()
-          renderer.render(far,cubes[0].children[side])
-          renderer.clearDepth()
-          renderer.render(near,cubes[1].children[side])
+          for (const [i,scene] of [far,near].entries()) {
+            renderer.setRenderTarget(flat)
+            if (i) renderer.clearDepth()
+            else renderer.clear()
+            renderer.render(scene,cubes[i].children[side])
+            // Mipmaps follow each copy, so only ask for them with the last one.
+            next.texture.generateMipmaps = side===5 && i===1
+            range.value.fromArray(ranges[i])
+            renderer.setRenderTarget(next,side)
+            if (!i) renderer.clear()
+            renderer.render(copy,lens)
+          }
           shaded = true
-          // Mipmaps follow each copy, so only ask for them with the last one.
-          next.texture.generateMipmaps = side===5
-          renderer.setRenderTarget(next,side)
-          renderer.render(copy,lens)
         } finally {
           renderer.setRenderTarget(null)
           renderer.autoClear = autoClear
@@ -301,22 +361,28 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
         }
         await pause()
       }
-      if (disposed) return null
+      if (disposed) return false
       done = true
+      view.material.uniforms.image.value = next.texture
+      origin.copy(from)
       target?.dispose()
       target = next
-      return next.texture
+      return true
     } finally {
       flat.dispose()
       if (!done) next.dispose()
     }
   }
+  // Call before each frame with the place of the visitor.
+  function follow(eye) {
+    view.material.uniforms.from.value.subVectors(eye,origin).divideScalar(1000)
+  }
   function close() {
     disposed = true
     target?.dispose()
-    for (const scene of [far,near,building,copy]) dispose(scene)
+    for (const scene of [far,near,building,copy,view]) dispose(scene)
   }
-  if (!cancelled()) return {building,draw,dispose:close}
+  if (!cancelled()) return {building,backdrop:view,draw,follow,dispose:close}
   close()
   return null
 }

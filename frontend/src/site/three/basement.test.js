@@ -11,7 +11,8 @@ import { basementShape, entryPoint, garage, ramps, structure } from './basement.
 import { zones } from './clubhouse.js'
 import { contains, toWorld } from './geometry.js'
 import { bayKinds, parking, paths } from './parking.js'
-import { exercise, playAreas, reserves } from './fixtures.js'
+import { reserves } from './fixtures.js'
+import { plays, workouts } from '../facilityData.js'
 
 test('지상 시설 도형의 수량과 기준점이 지상층 도면 표기와 맞는다',()=>{
   assert.equal(fixtures.inlet.length,20)
@@ -25,8 +26,8 @@ test('지상 시설 도형의 수량과 기준점이 지상층 도면 표기와 
       assert.ok(Math.hypot((x+r)/2-u,(z+b)/2-v)<12)
     })
   }
-  assert.equal(exercise.length,3)
-  assert.equal(playAreas.length,4)
+  assert.equal(workouts.length,3)
+  assert.equal(plays.length,4)
 })
 
 test('지상 4면, B1 2,267면, B2 2,684면의 주차 도형이 각각 단 하나의 면을 만든다',()=>{

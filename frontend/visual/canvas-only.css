@@ -2,3 +2,9 @@
 .unit-view > :not(.unit-canvas) { visibility: hidden !important; }
 .unit-view > :not(.unit-canvas) * { visibility: hidden !important; }
 .unit-canvas canvas { outline: none !important; box-shadow: none !important; }
+.complex-canvas > :not(canvas), .complex-stage > :not(.complex-canvas) { visibility: hidden !important; }
+.complex-canvas > :not(canvas) *, .complex-stage > :not(.complex-canvas) * { visibility: hidden !important; }
+.complex-canvas canvas { outline: none !important; box-shadow: none !important; }
+.site-stage > :not(.site-map), .site-stage > :not(.site-map) * { visibility: hidden !important; }
+.complex-view > :not(.complex-stage), .complex-view > :not(.complex-stage) * { visibility: hidden !important; }
+.site-tools, .site-tools * { visibility: hidden !important; }
