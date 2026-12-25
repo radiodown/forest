@@ -3,7 +3,7 @@
 // different 3D wall band once. Repeated floors reuse exactly the same model.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { placements } from '../backend/src/placements.js'
+import { placements } from '../frontend/src/complex/placements.js'
 import { getPlan } from '../frontend/src/plan/catalog.js'
 import { wallBlocks } from '../frontend/src/plan/wallBlocks.js'
 import { checkRegions } from '../frontend/src/plan/checkRegions.js'

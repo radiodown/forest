@@ -1,4 +1,4 @@
-﻿import complex from '../../../backend/src/complex.json' with {type:'json'}
+﻿import complex from '../../../frontend/src/complex/complex.json' with {type:'json'}
 import {getPlan} from '../../../frontend/src/plan/catalog.js'
 import {readFileSync} from 'node:fs'
 import {wallBlocks} from '../../../frontend/src/plan/wallBlocks.js'

@@ -49,7 +49,7 @@ export function FinishPanel({plan,layout,setLayout,close,watch,currentRoom}) {
       <button className="unit-reset" disabled={!count} onClick={()=>setLayout({...layout,finishes:{}})}>
         <RotateCcw size={13}/>기본 마감 복원
       </button>
-      <IconButton label="마감재 닫기" icon={X} size={17} onClick={close}/>
+      <IconButton label="마감재 닫기" text="닫기" icon={X} size={17} onClick={close}/>
     </header>
     <div className="unit-material-list">
       <p>타입별 마감재 리스트의 견본입니다. 유상 품목은 개별 비교용이며 실제 계약 조합과 다를 수 있습니다.</p>

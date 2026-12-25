@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { distance, zoomAt } from '../plan/model.js'
+import { mapStep, zoomKey } from '../zoom.js'
+import { distance, minZoom, maxZoom, stepZoom, zoomAt } from '../plan/model.js'
+import { neighborhoodBox, siteBox } from './site.js'
 
 const zero = { x: 0, y: 0 }
 const mid = (a,b) => ({ x:(a.x+b.x)/2, y:(a.y+b.y)/2 })
@@ -17,8 +19,10 @@ export function useMapView(box, point, frame) {
   const [x, y, w, h] = box
   const initial = { x:x+w/2, y:y+h/2, zoom:1 }
   const [view, setView] = useState(initial)
-  const fit = Math.min(size[0]/w, size[1]/h)
+  const fitBox = bounds => Math.min(size[0]/bounds[2],size[1]/bounds[3])
+  const fit = fitBox(box)
   const scale = view.zoom * fit
+  const labelZoom = box===neighborhoodBox ? scale/fitBox(siteBox) : view.zoom
   const width = size[0]/scale
   const height = size[1]/scale
 
@@ -35,13 +39,22 @@ export function useMapView(box, point, frame) {
   // or leaving the enlarged community plan fits its own drawing bounds.
   const ready = size[0] > 1
   const narrow = size[0] < 560 && w > 500
+  const lastBox = useRef(box)
   useLayoutEffect(() => {
     if (!ready) return
+    const last = lastBox.current
+    lastBox.current = box
+    if (last!==box && last[2]>500 && w>500 && view.zoom!==1 && !frame) {
+      setView({x:view.x,y:view.y,zoom:Math.min(maxZoom,Math.max(minZoom,view.zoom*fitBox(last)/fit))})
+      return
+    }
     if (!narrow) return setView(initial)
-    const zoom = Math.min(.99, size[1]/h)/fit
+    // Phones start close to the selected tower. Reset still fits the wider map.
+    const [left,top,span,depth] = siteBox
+    const zoom = Math.min(1.25, size[1]/depth)/fit
     const half = size[0]/(fit*zoom*2)
-    const cx = Math.min(x+w-half, Math.max(x+half, point?.[0] ?? initial.x))
-    setView({...initial, x:cx, zoom})
+    const cx = Math.min(left+span-half, Math.max(left+half, point?.[0] ?? initial.x))
+    setView({x:cx, y:top+depth/2, zoom})
   }, [box, ready, narrow])
 
   useLayoutEffect(() => {
@@ -74,13 +87,16 @@ export function useMapView(box, point, frame) {
     setView({x:(left+right)/2,y:(top+bottom)/2,zoom:Math.max(1,Math.min(z,narrow?9:4))})
   },[frameKey,ready,narrow,box])
 
-  function adjust(factor, start = zero, end = start) {
+  function zoomBy(factor) {
+    setView(current => factor ? stepZoom(current, factor) : initial)
+  }
+  function adjust(factor, start, end = start) {
     setView(current => {
-      if (!factor || current.zoom * factor <= 1) return initial
       const next = zoomAt(current, fit*current.zoom, start, factor, end)
-      // Allow the site edge to be centred but never lose the drawing.
-      next.x = Math.min(x+w, Math.max(x, next.x))
-      next.y = Math.min(y+h, Math.max(y, next.y))
+      // Let the neighbouring school and research parcels be centred at high zoom.
+      const margin = box===neighborhoodBox ? 180 : 0
+      next.x = Math.min(x+w+margin, Math.max(x-margin, next.x))
+      next.y = Math.min(y+h+margin, Math.max(y-margin, next.y))
       return next
     })
   }
@@ -125,15 +141,17 @@ export function useMapView(box, point, frame) {
     if (Object.hasOwn(moves,event.key)) {
       const [x,y] = moves[event.key]
       adjust(1,zero,{x,y})
-    } else if (['+','=','-','0','Home'].includes(event.key)) {
-      adjust(event.key === '-' ? .73 : event.key === '+' || event.key === '=' ? 1.38 : 0)
-    } else return
+    } else {
+      const factor = zoomKey(event, mapStep)
+      if (factor === undefined) return
+      zoomBy(factor)
+    }
     event.preventDefault()
   }
   return {
     zoom:view.zoom,
-    labelZoom:narrow ? Math.max(1,view.zoom/2.5) : view.zoom,
-    zoomBy:factor => adjust(factor),
+    labelZoom:narrow ? Math.max(1,labelZoom/2.5) : labelZoom,
+    zoomBy,
     locate:() => { if (point) setView({x:point[0], y:point[1], zoom:Math.max(2.6,view.zoom)}) },
     svgProps:{
       ref:svg, tabIndex:0, viewBox:[view.x-width/2,view.y-height/2,width,height].join(' '),

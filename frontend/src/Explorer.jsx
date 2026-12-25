@@ -9,9 +9,9 @@ import { hasModel } from './unit/types.js'
 import { categories, floors } from './site/site.js'
 
 export const modes = {
-  complex: { label: '단지 탐색', icon: Building2 },
-  types: { label: 'Type 별 3D', icon: LayoutDashboard },
-  plans: { label: 'Type 별 도면', icon: DraftingCompass },
+  complex: { label: '단지 탐색', text: '단지', icon: Building2 },
+  types: { label: '세대 3D', text: '세대 3D', icon: LayoutDashboard },
+  plans: { label: '세대 도면', text: '도면', icon: DraftingCompass },
   favorites: { label: '즐겨찾기', icon: Star },
 }
 
@@ -111,7 +111,7 @@ export function Explorer({ mode, complex, building, active, unit, place, onSelec
       <header>
         <h2>{modes[mode].label}</h2>
         {branches.length > 0 &&
-          <IconButton label={anyOpen ? '동 목록 모두 접기' : '동 목록 모두 펼치기'}
+          <IconButton text={anyOpen ? '모두 접기' : '모두 펼치기'} label={anyOpen ? '동 목록 모두 접기' : '동 목록 모두 펼치기'}
             icon={anyOpen ? ChevronsDownUp : ChevronsUpDown} size={17}
             onClick={() => {
               setRootOpen(true)

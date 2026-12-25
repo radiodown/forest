@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   constrain, distance, initialView, serviceZones, socketSpecs, squareMetres, symbols, toPlan,
-  translateMeasurement, xAxes, yAxes, zoomAt, socketCounts, visibleSymbols,
+  translateMeasurement, xAxes, yAxes, stepZoom, zoomAt, socketCounts, visibleSymbols,
 } from './model.js'
 import { getPlan } from './catalog.js'
 import { roomsFor } from './spaces.js'
@@ -38,14 +38,24 @@ test('216동 기준층 가로·세로 치수와 구간별 치수를 보존한다
   }
 })
 
-test('확대 한계와 두 손가락 이동에서도 기준점이 유지된다', () => {
+test('배율을 75%에서 1200%로 제한하고 두 손가락 이동에서도 기준점을 유지한다', () => {
   const from = { x: 100, y: -115 }
   const to = { x: -55, y: 46 }
-  for (const factor of [0.1, 1, 1.25, 20]) {
+  for (const [factor, expected] of [[0.1, 0.75], [0.8, 0.8], [1, 1], [1.25, 1.25], [20, 12]]) {
     const next = zoomAt(initialView, 0.04, from, factor, to)
     const anchor = toPlan(from, initialView, 0.04)
     assert.ok(distance(anchor, toPlan(to, next, 0.04 * next.zoom)) < 1e-8)
-    assert.ok(next.zoom >= 0.5 && next.zoom <= 12)
+    assert.equal(next.zoom, expected)
+  }
+})
+
+test('버튼으로 배율 한계에 도달한 뒤 반대로 한 번 누르면 이전 배율과 중심이 복원된다', () => {
+  for (const [zoom, factor, limit] of [[1, 1 / 1.4, 0.75], [11, 1.25, 12]]) {
+    const view = { x: 57, y: -32, zoom }
+    const edge = stepZoom(view, factor)
+    assert.equal(edge.zoom, limit)
+    assert.equal(stepZoom(edge, factor), edge)
+    assert.deepEqual(stepZoom(edge, 1 / factor), view)
   }
 })
 

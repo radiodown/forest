@@ -1,5 +1,6 @@
 import { Path, Shape } from 'three'
 import { perimeter } from '../landscape.js'
+import { facilities } from '../site.js'
 import { toWorld } from './geometry.js'
 
 // A5-1019 / A5-1010. Plan coordinates in sheet points, finish levels
@@ -115,3 +116,25 @@ export const places = [
   {id:'court',level:'B2',name:'체육관·탁구장',point:[497,395],y:-9.2,yaw:14,polar:42,w:58,h:30},
   {id:'golf',level:'B2',name:'골프연습장',point:[500,363],y:-9.1,yaw:-14,polar:46,w:56,h:32},
 ]
+
+// Some camera positions have shorter names or look into B1 from outside.
+const planIds = {
+  sunken:'G-선큰', west:'G-소광장', lobby:'G-224동 동 출입구 2',
+  parking1:'B1-지하주차장 차량 출입구 1', parking2:'B1-지하주차장 차량 출입구 2', parking3:'B1-지하주차장 차량 출입구 3',
+  library:['B1-작은도서관','B1-다함께돌봄센터'], cafe:'B1-카페테리아', arcade:['B1-근린생활시설 2','B1-경로당'],
+  bikes:'G-224동 인근 자전거 보관소 (추정)', recycle:'G-224동 인근 분리수거장 (추정)',
+  fitness:'G-주민운동시설 1', play:'G-어린이놀이터 1', ramp:'B1-경사로 1', court:['B2-실내체육관','B2-탁구장'],
+}
+
+export function planFacility(place) {
+  if (!place || place.id===place.level?.toLowerCase()) return null
+  if (place.id==='storage') return {
+    id:place.id, name:place.name, floor:place.level, category:'life',
+    note:'도면상 3,241칸 · 호수별 배정 미표기',
+  }
+  const ids = planIds[place.id] ?? (place.level ?? 'G')+'-'+place.name
+  const matches = [ids].flat().map(id=>facilities.find(p=>p.id===id)).filter(Boolean)
+  if (!matches.length) return null
+  const note = matches.length===1 ? matches[0].note : matches.map(p=>p.name+' · '+p.note).join(' / ')
+  return {...matches[0],name:place.name,note}
+}

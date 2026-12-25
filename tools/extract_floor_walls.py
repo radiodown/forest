@@ -12,7 +12,7 @@ from extract_plans import FLOORS, floor
 CACHE = Path("tmp/pdfs/floor-cache")
 CACHE.mkdir(exist_ok=True, parents=True)
 STACKS = json.loads(subprocess.check_output(['node','--input-type=module','-e',
-    "import { placements } from './backend/src/placements.js'; console.log(JSON.stringify(placements))"]))
+    "import { placements } from './frontend/src/complex/placements.js'; console.log(JSON.stringify(placements))"]))
 SCALE = 25.4*300/72
 REFS = FLOORS
 

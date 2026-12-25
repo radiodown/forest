@@ -1,4 +1,5 @@
 import { Moon, Sun } from 'lucide-react'
+import { MapCredit } from './Controls.jsx'
 
 const themes = [
   { id: 'dark', name: '다크', icon: Moon },
@@ -16,7 +17,7 @@ function ThemePreview({ theme }) {
   )
 }
 
-export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact, setCompact }) {
+export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact, setCompact, iconButtons, setIconButtons }) {
   return (
     <div className="settings-panel">
       <h1>화면 설정</h1>
@@ -35,15 +36,22 @@ export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact,
           ))}
         </div>
       </fieldset>
+      <h2>버튼</h2>
+      <label className="setting-row">
+        <span>아이콘으로 표시</span>
+        <input type="checkbox" role="switch" checked={iconButtons} onChange={event => setIconButtons(event.target.checked)} />
+      </label>
       <h2>사이드바</h2>
       <label className="setting-row">
-        <span>선택 정보 표시<small>선택한 항목의 세부 정보를 사이드바 아래에 표시합니다.</small></span>
+        <span>선택 정보 표시</span>
         <input type="checkbox" role="switch" checked={showInfo} onChange={event => setShowInfo(event.target.checked)} />
       </label>
       <label className="setting-row">
-        <span>목록 간격 좁게<small>탐색 목록의 줄 간격을 줄여 더 많은 항목을 표시합니다.</small></span>
+        <span>목록 간격 좁게</span>
         <input type="checkbox" role="switch" checked={compact} onChange={event => setCompact(event.target.checked)} />
       </label>
+      <h2>데이터 출처</h2>
+      <p>주변 건물·도로 <MapCredit /></p>
     </div>
   )
 }

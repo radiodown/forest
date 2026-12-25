@@ -1,3 +1,4 @@
+import { unitStep, watchZoomLimit } from '../zoom.js'
 import { usesPlanProfile, windowSeat } from './types.js'
 import { ceilingHeightFor, isTray } from '../plan/ceilingLayout.js'
 import { doorClosed } from '../plan/doors.js'
@@ -15,8 +16,7 @@ import { clearAt, move, raise, nearbyDoor, nearbySash, roomAt, planViews, kitche
 
 const clamp = (n,a,b)=>Math.min(b,Math.max(a,n))
 const deg = Math.PI/180
-const maxCeilingFov=134
-const maxCabinetFov=126
+export const minFov=35, maxFov=105
 const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']
 const detailView=name=>name.endsWith('우물천장') || name.endsWith('손잡이') || name.endsWith('문') || name==='주방 상부장'
 const daylight = new Color('#e8f2f6')
@@ -157,22 +157,33 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     return true
   }
 
-  function indoorProjection(room) {
+  // A manual vertical angle applies to every indoor view until automatic framing resumes.
+  let manualFov=lastView.fov
+  function autoFov(room) {
     const aspect=indoor.aspect
     const normal=clamp(99-18*aspect,57,91)
     // Fit the entrance track from the opposite side of a narrow hallway.
-    function entryFov([x,z,tx,tz]) {
-      const fit=ceilingHeightFor(plan)*.54/Math.hypot(tx-x,tz-z)
-      return clamp(2*Math.atan(Math.max(fit,1.52/aspect))/deg,96,132)
+    function entryFov([x,z,tx,tz,,,trackLength]) {
+      const height=Math.max(ceilingHeightFor(plan),trackLength/aspect)
+      return Math.max(96,2*Math.atan(height*.54/Math.hypot(tx-x,tz-z))/deg)
     }
     // Keep both sides of the sink window in view on portrait screens.
-    indoor.fov=room.endsWith('우물천장')?clamp(2*Math.atan(1.15/aspect)/deg,65,maxCeilingFov):
-      room==='주방 상부장'?clamp(2*Math.atan(.96/aspect)/deg,normal,maxCabinetFov):
+    return room.endsWith('우물천장')?Math.max(65,2*Math.atan(1.15/aspect)/deg):
+      room==='주방 상부장'?Math.max(normal,2*Math.atan(.96/aspect)/deg):
       room.endsWith('중문')?entryFov(poses[room]):
-      room.endsWith('유리문')?clamp(2*Math.atan(.8/aspect)/deg,73,112):
-      room.endsWith('손잡이')?clamp(2*Math.atan(.72/aspect)/deg,55,112):
+      room.endsWith('유리문')?Math.max(73,2*Math.atan(.8/aspect)/deg):
+      room.endsWith('손잡이')?Math.max(55,2*Math.atan(.72/aspect)/deg):
       room.startsWith('욕실')?clamp(107-14*aspect,76,92):normal
+  }
+  function indoorProjection() {
+    indoor.fov=clamp(manualFov ?? autoFov(focus),minFov,maxFov)
     indoor.updateProjectionMatrix()
+    ui.projection(indoor.fov,indoor.aspect,manualFov)
+  }
+  function setFov(value) {
+    manualFov=value==null ? null : clamp(Math.round(value),minFov,maxFov)
+    indoorProjection()
+    invalidate()
   }
   function resizeBuffer() {
     const ratio = Math.min(window.devicePixelRatio,2,Math.sqrt(2600000/(width*height)))
@@ -180,8 +191,12 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     renderer.setSize(width,height,false)
   }
   function resize() {
-    width = host.clientWidth || 1
-    height = host.clientHeight || 1
+    if (!host.clientWidth || !host.clientHeight) {
+      resetInput()
+      return
+    }
+    width = host.clientWidth
+    height = host.clientHeight
     const aspect = width/height
     resizeBuffer()
     const vertical = Math.max(overviewHeight*height/Math.max(height-155,height*.68),overviewWidth/aspect)
@@ -191,7 +206,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     outside.bottom = -vertical/2
     outside.updateProjectionMatrix()
     indoor.aspect = aspect
-    indoorProjection(focus)
+    indoorProjection()
     invalidate()
   }
   const observer = new ResizeObserver(resize)
@@ -229,12 +244,12 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
         const current=roomAt(plan,eye.x,eye.z)
         if (current && (current!==previousRoom || !poses[focus])) {
           focus=current
-          indoorProjection(focus)
+          indoorProjection()
         }
       }
       if (!poses[focus]) {
         focus=focus.startsWith('주방 ')?'주방':'거실'
-        indoorProjection(focus)
+        indoorProjection()
       } else if (inside && (focus.endsWith('손잡이') || focus.endsWith('문'))) place(focus)
     }
     applyLayers()
@@ -251,9 +266,8 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     if (!poses[name]) return
     socket=null
     resetInput()
-    if (name.startsWith('욕실') || focus.startsWith('욕실') ||
-        detailView(name) || detailView(focus)) indoorProjection(name)
     place(name)
+    indoorProjection()
     if (!inside) {
       inside=true
       orbit.enabled=false
@@ -329,20 +343,14 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
   }
   function reset() {
     if (inside) {
+      manualFov=null
       showRoom(focus)
-      resize()
     } else overview()
   }
   function zoom(factor) {
-    if (inside) {
-      indoor.fov=clamp(indoor.fov/factor,35,focus.endsWith('우물천장')?maxCeilingFov:
-        focus==='주방 상부장'?maxCabinetFov:focus.endsWith('중문')?132:
-        focus.endsWith('손잡이') || focus.endsWith('유리문')?112:focus.startsWith('욕실')?92:85)
-      indoor.updateProjectionMatrix()
-    } else {
-      outside.zoom=clamp(outside.zoom*factor,orbit.minZoom,orbit.maxZoom)
-      outside.updateProjectionMatrix()
-    }
+    if (inside) return setFov(indoor.fov/factor)
+    outside.zoom=clamp(outside.zoom*factor,orbit.minZoom,orbit.maxZoom)
+    outside.updateProjectionMatrix()
     invalidate()
   }
 
@@ -357,9 +365,10 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     const c=Math.cos(eye.yaw),s=Math.sin(eye.yaw)
     move(eye,c*dx*sign+s*forward,s*dx*sign-c*forward,model.obstacles,plan.frame.points)
     const current=roomAt(plan,eye.x,eye.z)
-    if (poses[current]) {
-      if (detailView(focus)) indoorProjection(current)
+    if (poses[current] && current!==focus) {
+      const leavingDetail=detailView(focus)
       focus=current
+      if (leavingDetail) indoorProjection()
     }
   }
   function usePanel(panel=nearby) {
@@ -398,7 +407,9 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     }
     invalidate()
   }
+  const updateZoomLimit = watchZoomLimit(outside, orbit, ui.zoomLimit)
   function draw(now) {
+    updateZoomLimit()
     frame=0
     const elapsed=previous ? Math.min(.085,(now-previous)/1000) : 1/60
     previous=now
@@ -494,18 +505,18 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     }
   })
   listen(window,'keydown',event=>{
-    if (event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey) return
+    if (!host.clientWidth || event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey) return
     const {code,target}=event
     const moving=moveKeys.includes(code)
     // The render loop handles held keys. Ignore repeats after losing focus.
     if (moving && event.repeat) return
     if (target!==canvas) {
-      if (!moving || target.isContentEditable || target.closest?.('input,textarea,select,dialog,[role="menu"]')) return
+      if (!moving || target.isContentEditable || target.closest?.('input:not([type="range"]),textarea,select,dialog,[role="menu"]')) return
       canvas.focus({preventScroll:true})
     }
     if (code==='Home') reset()
-    else if (code==='Equal'||code==='NumpadAdd') zoom(1.2)
-    else if (code==='Minus'||code==='NumpadSubtract') zoom(1/1.2)
+    else if (code==='Equal'||code==='NumpadAdd') zoom(unitStep)
+    else if (code==='Minus'||code==='NumpadSubtract') zoom(1/unitStep)
     else if (inside && code==='Escape') overview()
     else if (inside && code==='KeyF' && !event.repeat) usePanel()
     else if (moving || (inside && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(code))) {
@@ -531,7 +542,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
   if (lastView.inside) showRoom(initialRoom,false)
   else overview()
   return {
-    overview,showRoom,showSocket,zoom,reset,usePanel,
+    overview,showRoom,showSocket,zoom,setFov,reset,usePanel,
     configure,openWindows,
     steer(x,z) { stick.x=x; stick.z=z; invalidate() },
     dispose() {

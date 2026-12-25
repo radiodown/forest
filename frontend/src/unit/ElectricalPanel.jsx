@@ -35,7 +35,7 @@ export default function ElectricalPanel({plan,sockets,selected,locate,only,setOn
   return <section className="unit-panel unit-power" id="unit-power" aria-label="전기·통신 위치">
     <header>
       <h2>전기·통신 <small>{sockets.length}곳</small></h2>
-      <IconButton label="전기·통신 닫기" icon={X} size={17} onClick={close}/>
+      <IconButton label="전기·통신 닫기" text="닫기" icon={X} size={17} onClick={close}/>
     </header>
     <div className="unit-power-source">{powerSource(plan)}</div>
     <label><input type="checkbox" checked={only} onChange={e=>setOnly(e.target.checked)}/>가구와 가전 잠시 숨기기</label>

@@ -16,6 +16,8 @@ for (const [type,rooms] of Object.entries(views)) {
       if (message.type()==='error' || message.text().includes('THREE.')) problems.push(message.text())
     })
     await page.addInitScript(id=>{
+      // Match the 1082px canvas of the scene baselines regardless of the sidebar default.
+      localStorage.setItem('forest.sidebarWidths',JSON.stringify({desktop:300}))
       localStorage.setItem('forest.workspace',JSON.stringify({tabIds:['overview',id],activeId:id}))
     },'unit-'+type)
     await page.goto('/')

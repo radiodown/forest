@@ -71,17 +71,19 @@ export function SiteLayers({ layers, open, onOpenChange, floor, detail, onFloor,
       <div className="layer-section">{title}</div>
       {items.map(([key, name, Icon, levels, estimate])=>{
         const color = Object.values(symbols).find(s=>s[2]===key)?.[1]
-        const jump = !visible[key] && levels && !levels.split(' ').includes(floor)
+        const otherFloor = levels && !levels.split(' ').includes(floor)
+        const target = levels?.split(' ')[0]
+        const jump = !visible[key] && otherFloor
         return <LayerToggle key={key} name={name} enabled={visible[key]}
           title={name+(visible[key]?' 숨기기':jump?' 표시 · '+levels.split(' ')[0]+'로 이동':' 표시')}
           onClick={()=>toggle(key,levels)}>
           <Icon size={16} className={color && visible[key]?'site-color-icon':undefined}
             style={{'--mark':color}}/>{name}
           {estimate && <small className="site-approx">추정</small>}
-          {levels && <small>{levels.replace(' ','·')}</small>}
+          {levels && <small>{jump ? '→ '+target : otherFloor ? target+' 켜짐' : levels.replace(' ','·')}</small>}
         </LayerToggle>
       })}
     </div>)}
-    <div className="layer-note">G는 지상층입니다. 해당 층에서만 볼 수 있는 항목을 켜면 그 층으로 이동합니다. 점선 테두리는 추정 위치입니다.</div>
+    <details className="layer-note"><summary>표시 기준</summary>G는 지상층입니다. 화살표는 항목을 켤 때 이동할 층입니다. 점선 테두리는 추정 위치입니다.</details>
   </LayerMenu>
 }

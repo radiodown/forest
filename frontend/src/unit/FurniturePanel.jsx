@@ -9,16 +9,15 @@ export default function FurniturePanel({layout,setLayout,plan,close}) {
   const items=[...fixtureOptions(plan).filter(item=>!installed.has(item.id)),equipment]
   return <section className="unit-panel" id="unit-furniture" aria-label="가구와 옵션 설정">
     <header>
-      <h2>가구·옵션</h2>
-      <IconButton label="가구·옵션 닫기" icon={X} size={17} onClick={close}/>
+      <h2>가구 표시</h2>
+      <IconButton label="가구 표시 닫기" text="닫기" icon={X} size={17} onClick={close}/>
     </header>
     <div className="unit-presets" role="group" aria-label="표시 방식">
       {presets.map(([mode,label])=>{
         const choice=preset(mode,plan.key)
-        const active=(mode!=='basic'||!Object.keys(layout.finishes??{}).length) &&
-          items.every(({id})=>shown[id]===choice[id])
+        const active=items.every(({id})=>shown[id]===choice[id])
         return <button key={mode} aria-pressed={active}
-          onClick={()=>setLayout({...layout,shown:choice,finishes:mode==='basic'?undefined:layout.finishes})}>{label}</button>
+          onClick={()=>setLayout({...layout,shown:choice})}>{label}</button>
       })}
     </div>
     <div className="unit-item-tools">

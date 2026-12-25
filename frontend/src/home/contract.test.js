@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { placements } from '../../../backend/src/placements.js'
+import { placements } from '../complex/placements.js'
 import { optionQuote } from '../plan/optionsCatalog.js'
 import { initialWorkspace, myHomeTab, settingsTab, workspaceReducer, workspaceSnapshot } from '../workspace.js'
 import { contractFor, homesIn, restoreContract, viewerSettings } from './contract.js'

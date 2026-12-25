@@ -51,12 +51,11 @@ function markerPositions(items,r,blocks) {
   })
 }
 
-export function AmenityMarks({items,floor,onPlace,hit,place,zoom,showBuildings,places,detail}) {
+export function AmenityMarks({items,floor,onPlace,hit,place,zoom,scale:s,showBuildings,places,detail}) {
   const prefix=useId()
   if (!items.length) return null
   const t=detail ? .205 : 1
   const r=5.9*t/Math.max(1,zoom**.72)
-  const s=Math.max(.48,1/Math.sqrt(zoom))
   const blocks=places.map(p=>{
     const [dx,dy]=p.offset ?? [0,0]
     return [p.x+dx,p.y+dy,(p.label.length+1)*4.4*s*t,8*s*t]
@@ -98,9 +97,9 @@ export function AmenityMarks({items,floor,onPlace,hit,place,zoom,showBuildings,p
   </g>
 }
 
-function Pin({point:[x,y],color,r,label,below=false}) {
+function Pin({point:[x,y],color,r,label}) {
   const w=(label?.length??0)*7.1+11
-  const dy=below?21:-21
+  const dy=-21
   return <g transform={at(x,y)+' scale('+r+')'}>
     <circle r="5" stroke="white" strokeWidth="1.5" fill={color}/>
     <circle r="1.6" fill="white"/>
@@ -136,22 +135,38 @@ export function AnalysisDrawing({analysis:p,zoom}) {
     </g>
   }
 
-  const {mode,selected:s}=p
-  const path=mode==='view'?p.path:s.path
-  const start=path[0], end=path.at(-1)
+  return <g {...group}><Pin point={p.origin} color={dot} r={r}/></g>
+}
+
+export const outlookColors={front:blue,side:teal}
+
+export function OutlookDrawing({view,zoom}) {
+  const r=Math.max(.22,1/zoom**.77)
+  const gradient=useId()
+  const {origin:[x,y],edge,path,hit,sides,range}=view
+  const end=path[1]
   const d='M'+path.join('L')
-  const label=mode==='gap'?s.id+'동':p.hit?p.hit.id+'동':p.label
-  return <g {...group}>
-    {mode==='gap' && <path d={towers[s.id].outline} transform="scale(.01)" fill={blue} fillOpacity=".2"
-      stroke={blue} strokeWidth="130"/>}
-    {mode==='view' && <g transform={at(...start)+' rotate('+(p.direction[0]?0:90)+')'}>
-      <path d={'M0 0L'+Math.hypot(end[0]-start[0],end[1]-start[1])+' -14v28Z'} fill="#1357c5" fillOpacity=".15"/>
-    </g>}
-    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+  const sector='M'+view.origin+'L'+edge.join('L')+'Z'
+  return <g pointerEvents="none">
+    <defs>
+      <radialGradient id={gradient} gradientUnits="userSpaceOnUse" cx={x} cy={y} r={range/metres}>
+        <stop stopColor="#1876ed" stopOpacity=".46"/>
+        <stop offset="1" stopColor="#3599ff" stopOpacity=".15"/>
+      </radialGradient>
+    </defs>
+    <path d={sector} fill={'url(#'+gradient+')'} stroke={blue} strokeWidth={r*1.1}
+      strokeDasharray={4*r+' '+3*r} strokeLinejoin="round"/>
+    <g transform="scale(.01)" strokeLinejoin="round">
+      {sides.map(({id})=><path key={id} d={towers[id].outline} fill={teal} fillOpacity=".18"
+        stroke={teal} strokeWidth="125"/>)}
+      {hit && <path d={towers[hit.id].outline} fill={blue} fillOpacity=".26" stroke={blue} strokeWidth="155"/>}
+    </g>
+    <g fill="none" strokeLinecap="round">
       <path d={d} stroke="white" strokeWidth={r*5.4}/>
       <path d={d} stroke={blue} strokeWidth={r*3.1}/>
     </g>
-    <Pin point={start} color={dot} r={r} below={end[1]<=start[1]} label={p.storey*100+p.row.line+'호'}/>
-    <Pin point={end} color={blue} r={r} below={end[1]>start[1]} label={label}/>
+    {hit ? <Pin point={end} color={blue} r={r}/> :
+      <path transform={at(...end)+' rotate('+(view.direction[0]?0:90)+') scale('+r+')'}
+        d="M-8 -7L6 0L-8 7L-5 0Z" stroke="white" strokeWidth="1.5" fill={blue}/>}
   </g>
 }

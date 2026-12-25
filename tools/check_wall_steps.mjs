@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import complex from '../backend/src/complex.json' with {type:'json'}
+import complex from '../frontend/src/complex/complex.json' with {type:'json'}
 import {getPlan} from '../frontend/src/plan/catalog.js'
 import {optionSections} from '../frontend/src/plan/optionsCatalog.js'
 import {paidOptions} from '../frontend/src/plan/paidOptions.js'

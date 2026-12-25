@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import complex from '../../../backend/src/complex.json' with { type:'json' }
+import complex from '../complex/complex.json' with { type:'json' }
 import { indoorUnits } from './airPositions.js'
 import { getPlan } from './catalog.js'
 import { airInstallation, normalizeOptions, optionSections, optionSource } from './optionsCatalog.js'

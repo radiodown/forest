@@ -11,6 +11,8 @@ export const floors = {
 }
 
 export const siteBox = [96, 240, 863, 395]
+// Include the west crossing and the school parcels across from gate 1.
+export const neighborhoodBox = [12, 173, 1031, 628]
 export const parkingTypes = ['일반', '확장', '평행', '가족배려', '장애인전용', '전기차 완속', '전기차 과금형']
 export const parkingCount = floor => floors[floor].parking.reduce((sum, n) => sum + n, 0)
 
@@ -98,7 +100,7 @@ export const facilities = [
   ]),
   ...group('G', 'sports', [
     ['주민운동시설 1',332,351,'214·224동 사이', '운동시설 1'],
-    ['주민운동시설 2',526,550,'203·210동 사이', '운동시설 2',[-20,-2]],
+    ['주민운동시설 2',526,550,'203·210동 사이', '운동시설 2',[-20,-7]],
     ['주민운동시설 3',733,550,'204·205동 사이', '운동시설 3'],
   ]),
   ...group('G', 'life', [

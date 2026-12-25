@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Mesh, MeshLambertMaterial } from 'three'
-import complex from '../../../../backend/src/complex.json' with {type:'json'}
-import { placements } from '../../../../backend/src/placements.js'
+import complex from '../../complex/complex.json' with {type:'json'}
+import { placements } from '../../complex/placements.js'
 import { heights } from '../amenities.js'
 import envelopes from '../cad/envelopes.json' with {type:'json'}
 import towers from '../cad/towers.json' with {type:'json'}

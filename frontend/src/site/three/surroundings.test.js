@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { placements } from '../../../../backend/src/placements.js'
+import { placements } from '../../complex/placements.js'
 import { getPlan } from '../../plan/catalog.js'
 import { buildModel } from '../../unit/model.js'
 import { clearAt, outlookView, roomAt } from '../../unit/movement.js'
 import { modelTypes } from '../../unit/types.js'
 import { Color, Vector3 } from 'three'
 import { perimeter } from '../landscape.js'
+import { nearest } from '../siteMetrics.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
+import neighborhood from '../cad/neighborhood.json' with { type:'json' }
 import { contains, toWorld } from './geometry.js'
+import { roofClearance } from './neighborhood.js'
+import { plannedSites } from '../neighborhoodMap.js'
 import { blocks, crowns, heightAt, patchAt, terrain } from './surroundings.js'
 import { homeStack, outerFaces, outerRing } from '../../unit/stack.js'
 import { placeHome, restOfBuilding, stackHeights } from './ownBuilding.js'
@@ -68,6 +72,68 @@ test('나무는 숲에만 심는다',()=>{
   const mesh = crowns(data,x=>x>1000,1200)
   assert.ok(mesh.count>50)
   for (let i=0;i<mesh.count;i++) assert.ok(mesh.instanceMatrix.array[i*16+12]>1000)
+})
+
+test('단지 약도에는 창밖 풍경과 위치·높이가 같은 가까운 건물만 남는다',()=>{
+  const nearby = []
+  for (const [height,...path] of data.buildings) {
+    const ring = []
+    let x = 0, z = 0
+    for (let i=0;i<path.length;i+=2) ring.push([x+=path[i]/2,z+=path[i+1]/2])
+    if (ring.every(p=>Math.hypot(...p)<=600)) nearby.push([height/2,ring])
+  }
+  assert.deepEqual(neighborhood.buildings,nearby)
+  assert.ok(nearby.length>0)
+  for (const [,ring] of nearby) assert.ok(ring.every(p=>!contains(site,p)))
+})
+
+function widthsAt(point,verge=0) {
+  return neighborhood.roads.filter(([width,line])=>line.some((p,i)=>
+    i>0 && nearest(point,[line[i-1],p]).d<width/2+verge)).map(([width])=>width).sort((a,b)=>a-b)
+}
+
+test('213동 앞 사거리에서 심학산로와 24m 도로가 중복 없이 양쪽으로 이어진다',()=>{
+  assert.deepEqual(widthsAt([-402,-31]),[20,31])
+  for (const point of [[-464,8],[-347,-72],[-316,-96],[-275,-125]])
+    assert.deepEqual(widthsAt(point),[31])
+  for (const point of [[-420,-60],[-365,25]]) assert.deepEqual(widthsAt(point),[20])
+})
+
+test('주출입구 1 앞 20m 도로 양쪽에 연구단지와 학교가 있고 그 옆으로 바이오융복합단지가 이어진다',()=>{
+  const at = (x,z)=>plannedSites.find(({lot})=>contains(lot,[x,z]))
+  assert.equal(at(-353,161).name,'혁신의료연구단지 예정지')
+  assert.equal(at(-138,245).name,'혁신의료연구단지 예정지')
+  const school = at(-22,249)
+  assert.equal(school.name,'초등학교 예정지')
+  assert.ok(contains(school.field,[-45,260]))
+  for (const x of [93,193]) assert.equal(at(x,249).name,'바이오융복합단지 예정지')
+  assert.deepEqual(widthsAt([-79,191]),[16,20,20])
+  assert.deepEqual(widthsAt([-80,250]),[16])
+  assert.deepEqual(widthsAt([-81,363]),[15,16])
+})
+
+test('계획 부지의 건물과 운동장은 부지 안에 있고 차도나 단지 안으로 들어오지 않는다',()=>{
+  for (const {name,lot,buildings,field} of plannedSites) {
+    const rings = buildings.map(([,ring])=>ring)
+    if (field) rings.push(field)
+    const points = rings.flat()
+    for (const point of points) assert.ok(contains(lot,point),name)
+    for (const point of [...lot,...points]) {
+      assert.ok(!contains(site,point),name)
+      assert.deepEqual(widthsAt(point,2),[],name)
+    }
+  }
+})
+
+test('낮은 시점에서 단지를 가리는 쪽의 주변 건물만 평면으로 전환한다',()=>{
+  const above = new Vector3(0,-1,0)
+  const fromNorth = new Vector3(0,-.2,1).normalize()
+  const fromSouth = new Vector3(0,-.2,-1).normalize()
+  const clear = roofClearance(40,[[-10,-210],[-10,-190],[10,-190],[10,-210]])
+  assert.ok(clear(above))
+  assert.ok(clear(fromSouth))
+  assert.ok(!clear(fromNorth))
+  assert.ok(clear(new Vector3(0,-1,1).normalize()))
 })
 
 test('모든 세대에 풍경을 볼 창이 있고 창가 시점이 비어 있다',()=>{

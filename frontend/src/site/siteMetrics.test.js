@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { placements } from '../../../backend/src/placements.js'
+import { placements } from '../complex/placements.js'
 import { amenities, heights } from './amenities.js'
-import { annualDirectMinutes, daylightProfile, entrances, destinations, facade, gaps, homeGaps, metres, nearby,
+import { annualDirectMinutes, daylightProfile, entrances, destinations, facade, gaps, metres, nearby,
   outlook, outlines, parkingNear, shadowPath, sunAt, sunlight, walk } from './siteMetrics.js'
 import b1 from './cad/B1.json' with {type:'json'}
 import b2 from './cad/B2.json' with {type:'json'}
@@ -75,20 +75,31 @@ test('동간 거리는 외곽선 간 최단거리이며 출발 동을 바꾸어�
   assert.equal(pairs[201][0].distance.toFixed(1),'5.1')
 })
 
-test('세대별 동간 거리는 호 라인마다 다른 창에서 시작하고 층에 따라 비교 동의 높이를 판정한다',()=>{
-  const [first,second]=placements.filter(p=>p.buildingId==='201')
-  const measure=(row,floor,id)=>homeGaps(row,floor).find(item=>item.id===id)
-  const near=measure(first,1,'202'), far=measure(second,2,'202')
-  assert.deepEqual(near.path[0],facade(first).origin)
-  assert.deepEqual(far.path[0],facade(second).origin)
-  assert.equal(near.distance.toFixed(1),'14.1')
-  assert.equal(far.distance.toFixed(1),'32.7')
+test('211동 201호는 210동 모서리 대신 정면 외벽까지 재고 왼쪽 216동도 함께 보여 준다',()=>{
+  const row=placements.find(p=>p.buildingId==='211' && p.line===1)
+  const view=outlook(row,2)
+  assert.equal(view.hit.id,'210')
+  assert.equal(view.hit.distance.toFixed(1),'89.9')
+  assert.deepEqual(view.path,[view.origin,[503.08,463]])
+  assert.deepEqual(view.sides.map(t=>t.id),['216'])
+  assert.ok(view.sides[0].angle<0)
+  assert.equal(view.sides[0].distance.toFixed(1),'103.8')
+  assert.equal(view.halfAngle,45)
+  assert.equal(view.range,120)
+})
 
-  const row=placements.find(p=>p.buildingId==='216' && p.line===1)
-  const lower=measure(row,2,'201'), higher=measure(row,29,'201')
-  assert.equal(lower.distance,higher.distance)
-  assert.equal(lower.belowEye,false)
-  assert.equal(higher.belowEye,true)
+test('정면이 비어도 옆 동은 남고 높은 층에서는 앞동 너머까지 보인다',()=>{
+  const row=placements.find(p=>p.buildingId==='209' && p.line===4)
+  const low=outlook(row,1), high=outlook(row,29)
+  assert.equal(low.hit.id,'204')
+  assert.equal(high.hit,undefined)
+  assert.deepEqual(high.sides.map(t=>t.id),['203'])
+  const west=placements.find(p=>p.buildingId==='212' && p.line===4)
+  assert.equal(outlook(west,1).hit.id,'202')
+  const far=outlook(west,29)
+  assert.equal(far.hit.id,'203')
+  assert.ok(far.hit.distance>120)
+  assert.equal(far.range,far.hit.distance)
 })
 
 test('3,250세대의 거실 방향과 층별 정면 시선은 유한하며 동 단면 높이를 참조한다',()=>{
@@ -103,6 +114,18 @@ test('3,250세대의 거실 방향과 층별 정면 시선은 유한하며 동 �
     for(let floor=row.firstFloor;floor<=row.lastFloor;floor++){
       const result=outlook(row,floor)
       assert.ok(result.path.flat().every(Number.isFinite))
+      const seen=new Set([row.buildingId,result.hit?.id])
+      for (const side of result.sides) {
+        assert.ok(!seen.has(side.id))
+        seen.add(side.id)
+        assert.ok(side.distance>0 && side.distance<=result.range)
+        assert.ok(side.angle && Math.abs(side.angle)<=result.halfAngle)
+      }
+      for (const [x,y] of result.edge) {
+        const u=x-f.origin[0], v=y-f.origin[1]
+        assert.ok(Math.hypot(u,v)*metres<=result.range+1e-8)
+        assert.ok(f.direction[0] ? u>=Math.abs(v)-1e-8 : v>=Math.abs(u)-1e-8)
+      }
       if(result.hit) assert.ok(result.hit.distance>0 && result.hit.id!==row.buildingId)
       homes++
     }

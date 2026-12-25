@@ -5,7 +5,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-TYPES = [u['id'] for u in json.loads((ROOT / 'backend/src/complex.json').read_text(encoding='utf8'))['unitTypes']]
+TYPES = [u['id'] for u in json.loads((ROOT / 'frontend/src/complex/complex.json').read_text(encoding='utf8'))['unitTypes']]
 OUTPUT = ROOT / 'tmp/plan-review.html'
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:5173'
 

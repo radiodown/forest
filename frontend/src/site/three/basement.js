@@ -6,6 +6,7 @@ import amenities from '../cad/amenities.json' with {type:'json'}
 import { metres } from '../siteMetrics.js'
 import { details, metal, stone, trim } from './details.js'
 import { contains, rectangle, toWorld } from './geometry.js'
+import { parkingColors } from './materials.js'
 import { parking, paths } from './parking.js'
 import { between, planShape } from './places.js'
 import { clubhouse, zones } from './clubhouse.js'
@@ -122,7 +123,7 @@ export function structure(cad,level) {
   if (cad.storage) for (const [[x,z],,[r,b]] of paths(cad.storage)) {
     const u = (x+r)/2, v = (z+b)/2
     add(u,v,r-x-.12,1.56,b-z-.12,deck,'#955f6d')
-    add(u,v,r-x-.09,.085,b-z-.09,deck+1.56,'#edacb8')
+    add(u,v,r-x-.09,.085,b-z-.09,deck+1.56,parkingColors.storage)
   }
   const mesh = new InstancedMesh(new BoxGeometry(),new MeshLambertMaterial(),blocks.length)
   const transform = new Object3D(), tint = new Color()

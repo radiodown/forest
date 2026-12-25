@@ -1,3 +1,4 @@
+import { siteStep, watchZoomLimit } from '../../zoom.js'
 import {
   Box3, DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   OrthographicCamera, PCFShadowMap, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
@@ -9,6 +10,7 @@ import { sunAt } from '../siteMetrics.js'
 import { toWorld } from './geometry.js'
 import { facilityAt, hoverTargets, tintFacility } from './hover.js'
 import { grounds } from './grounds.js'
+import { neighborhood } from './neighborhood.js'
 import { basement, entryPoint, garage } from './basement.js'
 import { places } from './places.js'
 import { attachLifts, facadeTexture, homeWindow, towerGeometry } from './towers.js'
@@ -109,14 +111,14 @@ export function createSiteViewer(host, buildings, saved, ui) {
     keys.clear()
     lastMove = 0
   }
-  let selected = ui.home.buildingId, hover, down, frame, width, height, sharpness = 1
+  let selected = ui.home.buildingId, hover, down, frame, width, height, clear = 1, sharpness = 1
   let mode = saved?.mode ?? 'all', transition
   let closeUp = saved?.closeUp ?? false
   let place = places.find(p=>p.id===saved?.place)
   let removeLifts, facility, restoreTint, hoverFrame, mouse
   const look = new Vector3()
   const sunlightOffset = new Vector3()
-  let lighting
+  let lighting, backdrop
 
   // The sun is a disc. Move the light across it while the picture rests, so
   // that shadows soften with the distance to whatever casts them, and the
@@ -182,7 +184,12 @@ export function createSiteViewer(host, buildings, saved, ui) {
     group.name = level
     floors.set(level,group)
     const meshes = hoverTargets(group)
-    if (level==='G') for (const {mesh} of towers.values()) meshes.push(mesh)
+    if (level==='G') {
+      for (const {mesh} of towers.values()) meshes.push(mesh)
+      // Add after collecting pick targets so the backdrop never intercepts a click.
+      backdrop = neighborhood()
+      group.add(backdrop.group)
+    }
     targets.set(level,meshes)
     scene.add(group)
     refiner.load()
@@ -268,6 +275,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
     orbit.update()
     camera.updateMatrixWorld()
   }
+  const updateZoomLimit = watchZoomLimit(camera, orbit, ui.zoomLimit)
   function render(now) {
     frame = 0
     refiner.begin(now)
@@ -290,6 +298,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
       if (t>=1) transition = null
       else invalidate()
     }
+    updateZoomLimit()
     // In close-up cut away foreground towers, keeping their cast shadows
     // and the unoccluded context behind the selected building.
     if ((closeUp || place) && !place?.level && mode==='free' && 400/camera.zoom>235) focusDisplay(false)
@@ -307,6 +316,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
         mesh.material.colorWrite = mesh.material.depthWrite = visible
       }
     }
+    if (!place?.level) backdrop.orient(camera.getWorldDirection(look))
     renderer.render(scene,camera)
     positionLabels()
     refiner.end(now)
@@ -332,7 +342,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
       const [x,z] = toWorld(space.point)
       const portraitPlan = space.level && space.w>600 && width<height
       const [w,h] = portraitPlan ? [space.h,space.w] : [space.w,space.h]
-      const zoom = Math.min(400*width/height/w,400/h)
+      const zoom = Math.min(400*width/height/w,400*clear/h)
       // Use spare portrait height for the buildings behind the street
       // instead of empty space in front of the edge of the site model.
       const street = space.id.startsWith('gate') || space.id==='west'
@@ -356,8 +366,11 @@ export function createSiteViewer(host, buildings, saved, ui) {
     const size = projected.getSize(new Vector3())
     const target = focus ? center.clone() : projected.getCenter(new Vector3()).applyMatrix4(fit.matrixWorld)
     const margin = focus ? .83 : .94
-    const room = Math.max(.55,1-72/height)
-    const zoom = Math.min(400*width/height*margin/size.x,400*Math.min(margin,room)/size.y)
+    const room = Math.max(.55,Math.min(clear,1-72/height))
+    // Leave the rightmost tower labels clear of the zoom buttons on phones.
+    const reserve = !focus && width<540 && width<height ? 50 : 0
+    const zoom = Math.min(400*(width-reserve)/height*margin/size.x,400*Math.min(margin,room)/size.y)
+    if (reserve) target.addScaledVector(new Vector3(1,0,0).applyQuaternion(fit.quaternion),reserve/2/(zoom*height/400))
     if (!focus) target.addScaledVector(new Vector3(0,1,0).applyQuaternion(fit.quaternion),10/(zoom*height/400))
     move({target:target.toArray(),yaw,polar,zoom},animate)
   }
@@ -371,6 +384,8 @@ export function createSiteViewer(host, buildings, saved, ui) {
     const first = !width
     width = host.clientWidth
     height = host.clientHeight
+    // Share of the height left between bars that float over both ends of the canvas.
+    clear = Math.max(.4,1-2*(parseFloat(getComputedStyle(host).getPropertyValue('--covered'))||0)/height)
     resizeBuffer()
     camera.right = 200*width/height
     camera.left = -camera.right
@@ -470,7 +485,8 @@ export function createSiteViewer(host, buildings, saved, ui) {
     hoverFrame = null
     const [x,y] = mouse
     const result = hit(x,y)
-    highlight(result?.object.userData.building,result && facilityAt(result))
+    const plan = !result && !place?.level ? backdrop.planAt(ray) : undefined
+    highlight(result?.object.userData.building,result ? facilityAt(result) : plan)
     if (!facility) return
     const tip = ui.tooltip
     const left = x+14+tip.offsetWidth+8>width ? Math.max(8,x-tip.offsetWidth-14) : x+14
@@ -550,8 +566,8 @@ export function createSiteViewer(host, buildings, saved, ui) {
         orbit.rotateUp(.12*y)
       }
       orbit.update()
-    } else if (['+','='].includes(e.key)) zoomBy(1.25)
-    else if (e.key==='-') zoomBy(.8)
+    } else if (['+','='].includes(e.key)) zoomBy(siteStep)
+    else if (e.key==='-') zoomBy(1/siteStep)
     else if (['Home','0'].includes(e.key)) frameView('all')
     else if (e.key==='Enter') frameView('building')
     else return

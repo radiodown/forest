@@ -10,7 +10,7 @@
 .my-home h2, .home-memo { font-size: 15px; color: var(--strong); font-weight: 600; }
 .home-toolbar {
   position: sticky; top: 0; z-index: 1;
-  background: var(--editor); padding: 14px 0; gap: 10px; flex-wrap: wrap;
+  background: var(--editor); padding: calc(var(--float-top) + 14px) 0 14px; gap: 10px; flex-wrap: wrap;
 }
 .home-toolbar .home-notice { flex-basis: 100%; }
 .home-toolbar h1 { margin: 0; font-size: 22px; letter-spacing: -.6px; color: var(--strong); }
@@ -58,13 +58,9 @@
   display: flex; justify-content: space-between; align-items: center;
   border-bottom: 1px solid var(--line); padding: 10px 6px 14px; margin-bottom: 4px; font-weight: 550;
 }
-.home-balcony div { display: flex; padding: 3px; border-radius: 7px; background: var(--panel); }
-.home-balcony button { padding: 6px 14px; border-radius: 5px; font-size: 12px; }
-.home-balcony [aria-pressed="true"] { background: color-mix(in srgb, var(--blue) 15%, transparent); color: var(--blue); }
-.home-balcony button:hover { color: var(--strong); }
 .home-options > p { margin: 12px 6px; }
 .home-options .paid-section { padding-block: 3px; }
-.home-options .paid-section summary { height: 36px; padding-block: 0; font-size: 14px; }
+.home-options .paid-section > summary { height: 36px; padding-block: 0; font-size: 14px; }
 .home-options .paid-select select { min-width: 0; min-height: 34px; }
 .home-options .paid-price { font-size: 12px; }
 .home-options .paid-air dl { display: block; }
@@ -98,7 +94,7 @@
 .home-confirm-actions { justify-content: flex-end; margin-top: 22px; }
 
 @container (max-width: 750px) {
-  .my-home { --toolbar-height: 60px; }
+  .my-home { --toolbar-height: calc(var(--float-top) + 60px); }
   .home-content { display: flex; flex-direction: column; align-items: stretch; margin-top: 18px; gap: 18px; }
   .home-costs { position: static; max-height: none; padding: 15px; scroll-margin-top: var(--toolbar-height); }
   .home-options header {
@@ -114,8 +110,8 @@
   .home-views { margin-left: 0; }
 }
 @container (max-width: 560px) {
-  .my-home { padding-top: 0; --toolbar-height: 52px; }
-  .home-toolbar { padding-block: 10px; gap: 6px; }
+  .my-home { padding-top: 0; --toolbar-height: calc(var(--float-top) + 52px); }
+  .home-toolbar { padding-block: calc(var(--float-top) + 10px) 10px; gap: 6px; }
   .home-toolbar h1 { font-size: 19px; }
   .home-address { padding-block: 12px; }
   .home-address-row { gap: 8px 5px; }
@@ -127,3 +123,4 @@
 @media (max-height: 650px) {
   .home-costs { position: static; max-height: none; }
 }
+.home-balcony .balcony-choice { padding: 3px; border-radius: 8px; background: var(--panel); }

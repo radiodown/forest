@@ -7,7 +7,7 @@ export const settingsTab = { id: 'settings', name: '화면 설정', kind: 'setti
 const isPanel = tab => tab.kind === 'settings' || tab.kind === 'home'
 
 export function unitTab(type) {
-  return { id: 'unit-' + type.id, kind: 'unit', typeId: type.id, name: type.name }
+  return { id: 'unit-' + type.id, kind: 'unit', typeId: type.id, name: type.name + ' 3D' }
 }
 
 export function planTab(type) {

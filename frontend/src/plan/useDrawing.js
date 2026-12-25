@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { constrain, distance, toPlan, translateMeasurement, zoomAt } from './model.js'
+import { planStep, zoomKey } from '../zoom.js'
+import { constrain, distance, stepZoom, toPlan, translateMeasurement, zoomAt } from './model.js'
 
-const origin = { x: 0, y: 0 }
 const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
 // Snap to the dimension ticks themselves so the calibration can be checked at any zoom.
@@ -210,7 +210,17 @@ export function useDrawing({ active, dimensions, plan, address, toggleDoor }) {
     setSelected(null)
   }
 
+  function changeZoom(factor) {
+    setView(current => factor ? stepZoom(current, factor) : initialView)
+  }
+
   function keyDown(event) {
+    const factor = zoomKey(event, planStep)
+    if (factor !== undefined) {
+      event.preventDefault()
+      changeZoom(factor)
+      return
+    }
     const door = !ruler && event.target.closest('[data-door]')?.dataset.door
     if (door && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault()
@@ -223,11 +233,11 @@ export function useDrawing({ active, dimensions, plan, address, toggleDoor }) {
   }
 
   return {
-    canvasProps: { ref: canvas, tabIndex: -1, onKeyDown: keyDown,
+    canvasProps: { ref: canvas, tabIndex: 0, onKeyDown: keyDown,
       onPointerDown: down, onPointerMove: move, onPointerUp: release,
       onPointerCancel: release, onLostPointerCapture: release,
       viewBox: [view.x - size.w / (2 * scale), view.y - size.h / (2 * scale), size.w / scale, size.h / scale].join(' ') },
     ruler, setRuler, measurements, draft, remove, selected, preview, deleteSelected, scale, zoom: view.zoom,
-    changeZoom: factor => setView(factor ? zoomAt(view, scale, origin, factor) : initialView),
+    changeZoom,
   }
 }

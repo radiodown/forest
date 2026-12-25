@@ -9,7 +9,7 @@ import { markerIcons, useSiteLayers } from '../../frontend/src/site/SiteLayers.j
 import { amenities, symbols } from '../../frontend/src/site/amenities.js'
 import { gaps, nearby, parkingNear, walk } from '../../frontend/src/site/siteMetrics.js'
 import { PlanMap, mapBackground, storageColor } from '../../frontend/src/site/PlanMap.jsx'
-import { floors, parkingCount, parkingTypes, placesAt, siteBox } from '../../frontend/src/site/site.js'
+import { floors, neighborhoodBox, parkingCount, parkingTypes, placesAt, siteBox } from '../../frontend/src/site/site.js'
 import { parkingColors, stallColors } from '../../frontend/src/site/Basement.jsx'
 import G from '../../frontend/src/site/cad/G.json'
 import B1 from '../../frontend/src/site/cad/B1.json'
@@ -81,6 +81,8 @@ function Viewer({ layers }) {
     </div>
     <div className="book-note">
       <span>운정 아이파크 포레스트 · 안내용 초안</span>
+      {site.floor==='G' && <a className="site-credit"
+        href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>}
       <span>분양 배치도와 건축 도면 기준 · 시설과 조경 위치는 변경될 수 있습니다.</span>
     </div>
   </div>
@@ -101,10 +103,10 @@ function Sheet({ page, tag, title, context, source, children }) {
   </section>
 }
 
-function Diagram({ floor, detail = false, visible }) {
-  const box = detail ? floors[floor].detail : siteBox
+function Diagram({ floor, detail = false, visible, appendix = false }) {
+  const box = detail ? floors[floor].detail : floor==='G' && !appendix ? neighborhoodBox : siteBox
   return <svg className="paper-map" style={{background:mapBackground[floor]}} viewBox={box.join(' ')}>
-    <PlanMap floor={floor} detail={detail} {...visible} cad={cad[floor]}/>
+    <PlanMap floor={floor} detail={detail} {...visible} cad={cad[floor]} appendix={appendix}/>
   </svg>
 }
 
@@ -157,7 +159,8 @@ function SiteSheet({ floor, page, visible }) {
   const ground = floor === 'G'
   return <Sheet {...{page}} tag={floor} title={data.title+' '+data.name}
     context={ground ? '25개 동　·　'+total+'세대　·　최고 29층' : '공동주택 주차　'+fmt(parkingCount(floor))+'대'}
-    source={(ground ? '분양 단지 배치도 · ' : '')+'건축 도면 '+data.sheet+' (2026.04)'}>
+    source={(ground ? '분양 단지 배치도 · ' : '')+'건축 도면 '+data.sheet+' (2026.04)'+
+      (ground ? ' · 주변 약도 © OpenStreetMap contributors' : '')}>
     <div className="sheet-map"><Diagram {...{floor,visible}}/></div>
     {ground ? <GroundGuide showAccessible={visible.showAccessible}/> : <ParkingGuide floor={floor} visible={visible}/>}
   </Sheet>
@@ -202,7 +205,7 @@ const themes = [
   ['G','동 출입구와 필로티',['door','pilotis'],
     '녹색 선은 개략 보행로입니다. 필로티는 동별 1층 평면도의 표기 지점을 나타냅니다. 정확한 통행 가능 구간은 현장에서 확인해 주세요.'],
   ['G','지상 급기구와 배기구',['inlet','outlet'],
-    '지하 환기 설비와 이어지는 지상 통풍구를 표시했습니다. 번호와 위치를 확인하려면 단독 HTML의 시설 목록에서 급기구 또는 배기구를 선택하세요.'],
+    '지하 환기 설비와 이어지는 지상 통풍구를 표시했습니다. 단독 HTML에서 급기·배기구 레이어를 켜고 지도에 표시된 기호를 누르면 번호와 위치를 확인할 수 있습니다.'],
   ['B1','우편함과 차량·관리 시설',['mail','moto','loading','waste','vehicle','electricRoom'],
     '점선은 우편함 묶음입니다. 택배함을 함께 표시했으나 설치 위치는 추정입니다. 폐기물 공간 4곳은 상가 쪽 처리장 3곳과 커뮤니티 옆 1곳입니다.'],
   ['B1','지하 1층 출입구와 환기 설비',['door','lift','stair','inlet','outlet'],
@@ -212,11 +215,11 @@ const themes = [
 ]
 
 function ThemeSheet({page,theme:[floor,title,keys,note]}) {
-  const visible = {showPlaces:false,showPlant:floor==='B2',showWalk:page===8,
+  const visible = {showPlant:floor==='B2',showWalk:page===8,
     ...Object.fromEntries(keys.map(k=>[symbols[k][2],true]))}
   const source = '건축 도면 '+floors[floor].sheet + (page===7?' · 정정공고 64~65쪽':page===8?' · 동별 1층 평면도 · 분양 배치도':'')
   return <Sheet {...{page,title,source}} tag={floor} context={floors[floor].title+'　·　주제별 안내도'}>
-    <div className="sheet-map"><Diagram {...{floor,visible}}/></div>
+    <div className="sheet-map"><Diagram {...{floor,visible}} appendix/></div>
     <div className="theme-legend">
       <div>{keys.map(k=>{
         const Icon=markerIcons[k]

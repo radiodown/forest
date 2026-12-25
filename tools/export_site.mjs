@@ -3,20 +3,10 @@
 import { build } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
-import { once } from 'node:events'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import { app } from '../backend/src/app.js'
+import { complex } from '../frontend/src/complex/complex.js'
 
-const server = app.listen(0,'127.0.0.1')
-await once(server, 'listening')
-let complex
-try {
-  const url = 'http://127.0.0.1:'+server.address().port+'/api/complexes/forest'
-  complex = await (await fetch(url)).json()
-} finally {
-  server.close()
-}
 const [{output}] = await build({
   configFile: false,
   plugins: [react()],

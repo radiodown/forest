@@ -1,6 +1,10 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 import { parkingSymbols } from '../parkingSymbols.js'
 
+export const parkingColors = {
+  accessible:'#7758b0', charging:'#229467', electric:'#3473ba', family:'#ba8ab8', storage:'#edacb8',
+}
+
 // Small, seamless materials for the close views. The same tile is shared
 // by every piece using that finish, including the curved retaining walls.
 export function noise(seed=1) {
@@ -36,9 +40,8 @@ function drawTile(name) {
   }
   if (name.startsWith('bay-')) {
     const kind = name.slice(4)
-    const colors = {accessible:'#7758b0',charging:'#229467',electric:'#3473ba',family:'#ba8ab8'}
     rect('#f9faf6')
-    rect(colors[kind] ?? '#879599',10,6,492,500)
+    rect(parkingColors[kind] ?? '#879599',10,6,492,500)
     if (parkingSymbols[kind]) {
       ctx.translate(256,256)
       ctx.scale(kind==='accessible'?1:1.33,.66)

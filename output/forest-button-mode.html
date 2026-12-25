@@ -1,0 +1,219 @@
+<div id="forest-toolbar-study" class="viz-dotted-background" lang="ko">
+  <section class="forest" aria-label="Forest 도면 도구 미리보기" data-icons="true">
+    <div class="bar">
+      <div class="address"><strong>84B 도면</strong><span>216동 304호</span></div>
+      <label class="mode cursor-interaction">아이콘으로 표시<input class="cursor-interaction" type="checkbox" role="switch" id="forest-icons" checked></label>
+    </div>
+    <div class="work">
+      <div class="tools">
+        <div class="segments" role="group" aria-label="발코니 확장 여부">
+          <label class="cursor-interaction"><input type="radio" name="forest-balcony" value="yes" checked>확장</label>
+          <label class="cursor-interaction"><input type="radio" name="forest-balcony" value="no">비확장</label>
+        </div>
+        <div class="commands">
+          <button type="button" class="cursor-interaction" aria-label="세대 옵션" aria-expanded="true" aria-controls="forest-panel" data-panel="paid" data-tooltip="세대 옵션" aria-describedby="forest-count-label">
+            <i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>세대 옵션</span><b aria-hidden="true" id="forest-count">1</b>
+          </button>
+          <button type="button" class="cursor-interaction secondary" aria-label="레이어" aria-expanded="false" aria-controls="forest-panel" data-panel="layers" data-tooltip="레이어">
+            <i data-lucide="layers" aria-hidden="true"></i><span>레이어</span>
+          </button>
+          <button type="button" class="cursor-interaction secondary" aria-label="도면 기준" aria-expanded="false" aria-controls="forest-panel" data-panel="info" data-tooltip="도면 기준">
+            <i data-lucide="info" aria-hidden="true"></i><span>도면 기준</span>
+          </button>
+          <button type="button" class="cursor-interaction" aria-label="더보기" aria-expanded="false" aria-controls="forest-panel" data-panel="more" data-tooltip="더보기" hidden>
+            <i data-lucide="ellipsis" aria-hidden="true"></i><span>더보기</span>
+          </button>
+        </div>
+      </div>
+      <span class="a11y" id="forest-count-label" aria-live="polite">1개 선택</span>
+      <section id="forest-panel" aria-labelledby="forest-heading">
+        <div class="panel-title"><strong id="forest-heading">세대 옵션</strong>
+          <button type="button" class="cursor-interaction" id="forest-close" aria-label="닫기" data-tooltip="닫기">
+            <i data-lucide="x" aria-hidden="true"></i><span>닫기</span>
+          </button>
+        </div>
+        <div data-body="paid">
+          <div id="forest-items">
+            <label class="item cursor-interaction">현관중문<small>1,540,000원</small><input type="checkbox" class="cursor-interaction" role="switch" aria-label="현관중문" id="forest-entry" checked></label>
+            <label class="item cursor-interaction">주방특화<small>1,620,000원</small><input type="checkbox" class="cursor-interaction" role="switch" aria-label="주방특화" id="forest-kitchen"></label>
+            <div class="total">선택 옵션 합계<strong aria-live="polite" id="forest-sum">1,540,000원</strong></div>
+          </div>
+          <div id="forest-requirement" hidden>확장형에서 선택할 수 있습니다.</div>
+        </div>
+        <div data-body="layers" hidden>
+          <button type="button" class="layer cursor-interaction" data-key="names" aria-pressed="true" aria-label="공간 이름">공간 이름
+            <i data-lucide="eye" aria-hidden="true"></i><i data-lucide="eye-off" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="layer cursor-interaction" data-key="sizes" aria-pressed="true" aria-label="치수선">치수선
+            <i data-lucide="eye" aria-hidden="true"></i><i data-lucide="eye-off" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div data-body="info" hidden>
+          <div class="item">공고 전용면적<small>84.8855 ㎡</small></div>
+          <div class="item">원도 전용면적 추정<small>85.86 ㎡</small></div>
+        </div>
+        <div data-body="more" hidden>
+          <button class="layer cursor-interaction" type="button" data-jump="layers">레이어</button>
+          <button class="layer cursor-interaction" type="button" data-jump="info">도면 기준</button>
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+<style>
+#forest-toolbar-study { padding:18px 8px; container-type:inline-size }
+#forest-toolbar-study .forest {
+  --paper:light-dark(#ffffff,#121314); --panel:light-dark(#fafafd,#191a1b);
+  --edge:light-dark(#d8d8d8,#36383a); --ink:light-dark(#202020,#ededed);
+  --dim:light-dark(#56565b,#bfbfbf); --accent-f:light-dark(#085da8,#9ad0ff);
+  --chosen:light-dark(#dceeff,#284666); --key:light-dark(#0069cc,#57a3f8);
+  --on-key:light-dark(#fff,#121314); --track:light-dark(#858589,#62666b);
+  --tint:light-dark(#eceef2,#2a2b2c);
+  margin:auto; width:min(100%,510px); color:var(--ink); background:var(--paper);
+  border:1px solid var(--edge); border-radius:12px;
+  font:500 13px/1.4 "Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  word-break:keep-all; font-variant-numeric:tabular-nums;
+}
+#forest-toolbar-study .forest * { box-sizing:border-box }
+#forest-toolbar-study [hidden] { display:none!important }
+#forest-toolbar-study :is(.bar,.mode,.tools,.commands,.segments,.segments label,button,.panel-title,.item,.total) {display:flex;align-items:center}
+#forest-toolbar-study :is(.bar,.tools,.panel-title,.total,.layer) {justify-content:space-between}
+#forest-toolbar-study .bar {padding:7px 16px;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--edge);background:var(--panel);border-radius:12px 12px 0 0}
+#forest-toolbar-study .address {display:flex;align-items:baseline;gap:9px}
+#forest-toolbar-study .address span {color:var(--dim);font-size:12px}
+#forest-toolbar-study .mode {gap:9px;min-height:38px}
+#forest-toolbar-study input[type="checkbox"] {appearance:none;margin:0;flex:none;width:32px;height:19px;padding:3px;border:0;border-radius:12px;background:var(--track)}
+#forest-toolbar-study input[type="checkbox"]::before {content:"";display:block;width:13px;height:13px;border-radius:50%;background:light-dark(#fff,#fafafd)}
+#forest-toolbar-study input:checked[type="checkbox"] {background:var(--key)}
+#forest-toolbar-study input:checked[type="checkbox"]::before {transform:translateX(13px);background:var(--on-key)}
+#forest-toolbar-study .work {padding:14px 16px}
+#forest-toolbar-study .tools {gap:6px;flex-wrap:wrap}
+#forest-toolbar-study :is(.commands,.segments) {gap:3px;padding:3px;border-radius:9px;border:1px solid var(--edge);background:var(--panel)}
+#forest-toolbar-study :is(button,.segments label) {position:relative;min-width:34px;min-height:33px;padding:0 10px;gap:6px;justify-content:center;background:transparent;color:var(--dim);font:inherit;border:0;border-radius:6px;white-space:nowrap}
+#forest-toolbar-study .a11y, #forest-toolbar-study .segments input {position:absolute;width:1px;height:1px;clip-path:inset(50%);margin:0}
+#forest-toolbar-study .segments label:has(:focus-visible) {outline:auto}
+@media(hover:hover){#forest-toolbar-study :is(button,.segments label):hover {background:var(--tint);color:var(--ink)}}
+#forest-toolbar-study .segments label:has(:checked) {background:var(--chosen);color:var(--accent-f);font-weight:700}
+#forest-toolbar-study button[aria-expanded=true] {color:var(--accent-f);font-weight:650;box-shadow:inset 0 -2px var(--key)}
+#forest-toolbar-study .forest[data-icons=true] :is(.commands,.panel-title) button {padding-inline:7px}
+#forest-toolbar-study .forest[data-icons=true] button span, #forest-toolbar-study .forest[data-icons=false] :is(.commands,.panel-title) svg {display:none}
+#forest-toolbar-study svg {width:17px;height:17px;stroke-width:1.75}
+#forest-toolbar-study #forest-count {color:var(--on-key);background:var(--key);font-weight:650;min-width:17px;height:17px;line-height:17px;font-size:11px;border-radius:10px}
+#forest-toolbar-study #forest-panel {margin-top:12px;border:1px solid var(--edge);border-radius:9px;background:var(--panel);padding:0 12px}
+#forest-toolbar-study .panel-title {padding-block:5px;border-bottom:1px solid var(--edge)}
+#forest-toolbar-study .panel-title button {margin-right:-6px}
+#forest-toolbar-study :is(.item,.layer,.total) {min-height:44px;gap:12px}
+#forest-toolbar-study .item small {margin-left:auto;font-size:12px;color:var(--dim)}
+#forest-toolbar-study .total {border-top:1px solid var(--edge);color:var(--dim);font-size:12px}
+#forest-toolbar-study .total strong {font-size:14px;color:var(--accent-f)}
+#forest-toolbar-study .forest .layer {width:100%;justify-content:space-between;padding:0 3px}
+#forest-toolbar-study .layer[aria-pressed=true] {color:var(--ink)}
+#forest-toolbar-study .layer[aria-pressed=true] svg {color:var(--key)}
+#forest-toolbar-study .layer[aria-pressed=true] svg:last-of-type, #forest-toolbar-study .layer[aria-pressed=false] svg:first-of-type {display:none}
+#forest-toolbar-study #forest-requirement {padding:15px 0;color:var(--dim)}
+@container (max-width:400px) {
+  #forest-toolbar-study .bar {padding:6px 10px}
+  #forest-toolbar-study .address span {display:none}
+  #forest-toolbar-study .work {padding:10px 8px}
+  #forest-toolbar-study :is(button,.segments label) {padding-inline:6px;font-size:12px}
+}
+@media(pointer:coarse) {
+  #forest-toolbar-study :is(button,.mode,.segments label) {min-height:44px;min-width:44px}
+}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('forest-toolbar-study')
+  const get = selector => root.querySelector(selector)
+  const all = selector => Array.from(root.querySelectorAll(selector))
+  const shell = get('.forest')
+  const initial = {icons:true, expanded:true, entry:true, kitchen:false, names:true, sizes:true, panel:'paid'}
+  const state = {...initial}
+  const labels = {paid:'세대 옵션', layers:'레이어', info:'도면 기준', more:'더보기'}
+  const fields = ['icons','entry','kitchen']
+  const menu = get('[data-panel="more"]')
+  const section = get('#forest-panel')
+  function draw(){
+    const narrow = shell.clientWidth < 414
+    if (!narrow && state.panel === 'more') state.panel = ''
+    shell.dataset.icons = String(state.icons)
+    fields.forEach(key => { get('#forest-'+key).checked = state[key] })
+    all('.segments input').forEach(el => { el.checked = (el.value === 'yes') === state.expanded })
+    const count = state.expanded ? Number(state.entry)+Number(state.kitchen) : 0
+    get('#forest-count').hidden = !count
+    get('#forest-count').textContent = String(count)
+    get('#forest-count-label').textContent = count+'개 선택'
+    get('#forest-items').hidden = !state.expanded
+    get('#forest-requirement').hidden = state.expanded
+    get('#forest-sum').textContent = (1540000*state.entry+1620000*state.kitchen).toLocaleString('ko-KR')+'원'
+    all('.secondary').forEach(el => { el.hidden = narrow })
+    menu.hidden = !narrow
+    all('[data-panel]').forEach(el=>{
+      const key = el.dataset.panel
+      const selected = key === state.panel || (key === 'more' && narrow && ['layers','info'].includes(state.panel))
+      el.setAttribute('aria-expanded',String(selected))
+    })
+    all('.commands button, #forest-close').forEach(el=>{
+      if(state.icons) el.dataset.tooltip = el.getAttribute('aria-label')
+      else el.removeAttribute('data-tooltip')
+    })
+    all('[data-key]').forEach(el=>el.setAttribute('aria-pressed',String(state[el.dataset.key])))
+    section.hidden = !state.panel
+    get('#forest-heading').textContent = labels[state.panel] || ''
+    all('[data-body]').forEach(el => { el.hidden = el.dataset.body !== state.panel })
+  }
+  function commit(){
+    draw()
+    window.openai?.setWidgetState?.({modelContent:{icons:state.icons},privateContent:{...state}})?.catch(()=>{})
+  }
+  function restore(snapshot){
+    const saved = snapshot?.privateContent
+    if(!saved) return
+    for(const key of Object.keys(initial)){
+      if(key !== 'panel' && typeof saved[key] === 'boolean') state[key] = saved[key]
+    }
+    if(saved.panel === '' || Object.hasOwn(labels,saved.panel)) state.panel = saved.panel
+    draw()
+  }
+  function close(){
+    const trigger = get('.commands [aria-expanded="true"]:not([hidden])')
+    state.panel = ''
+    commit()
+    trigger?.focus()
+  }
+  fields.forEach(key=>get('#forest-'+key).addEventListener('change',e=>{
+    state[key]=e.target.checked
+    commit()
+  }))
+  all('.segments input').forEach(el=>el.addEventListener('change',()=>{
+    state.expanded = el.value === 'yes'
+    commit()
+  }))
+  all('[data-panel]').forEach(el=>el.addEventListener('click',()=>{
+    const key = el.dataset.panel
+    state.panel = state.panel === key ? '' : key
+    commit()
+  }))
+  all('[data-jump]').forEach(el=>el.addEventListener('click',()=>{
+    state.panel = el.dataset.jump
+    commit()
+    get('#forest-close').focus()
+  }))
+  all('[data-key]').forEach(el=>el.addEventListener('click',()=>{
+    const key=el.dataset.key
+    state[key]=!state[key]
+    commit()
+  }))
+  get('#forest-close').addEventListener('click',close)
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && state.panel){
+      e.stopPropagation()
+      close()
+    }
+  })
+  draw()
+  restore(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState))
+  new ResizeObserver(draw).observe(shell)
+})()
+</script>

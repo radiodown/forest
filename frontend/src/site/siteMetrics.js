@@ -2,9 +2,9 @@ import towers from './cad/towers.json' with {type:'json'}
 import network from './cad/walks.json' with {type:'json'}
 import { amenities, heights } from './amenities.js'
 import { placesAt } from './site.js'
+import { metres } from './coordinates.js'
+export { metres }
 
-// A3, 1:2400. CAD paths are in hundredths of PDF points.
-export const metres = 25.4 / 72 * 2.4
 const length = ([x,y],[u,v]) => Math.hypot(x-u, y-v)
 const coords = p => [p.x,p.y]
 const loop = (ring,fn) => ring.forEach((p,i)=>fn(p,ring[(i+1)%ring.length]))
@@ -112,35 +112,46 @@ function rayDistance([x,y],[dx,dy],ring) {
 
 const towerGeometry=Object.entries(outlines).map(([id,ring])=>({id,ring,height:heights[id]}))
 
-function rayHits(face,direction) {
-  const hits=[]
-  for (const {id,ring} of towerGeometry) {
-    if (id===face.id) continue
-    const distance=rayDistance(face.origin,direction,ring)
-    if (Number.isFinite(distance)) hits.push({id,distance})
-  }
-  return hits.sort((a,b)=>a.distance-b.distance)
-}
-
 const eye = floor => floor===1 ? 1.5 : 3.55+(floor-2)*2.8+1.5
-export function homeGaps(row,floor) {
-  const {id,origin}=facade(row)
-  return towerGeometry.filter(tower=>tower.id!==id).map(tower=>{
-    const {d,q}=nearest(origin,tower.ring)
-    return {id:tower.id,distance:d*metres,path:[origin,q],belowEye:tower.height<=eye(floor)}
-  }).sort((a,b)=>a.distance-b.distance)
+const rad=Math.PI/180
+
+function firstHit(origin,direction,towers) {
+  let hit
+  for (const {id,ring} of towers) {
+    const distance=rayDistance(origin,direction,ring)
+    if (distance<(hit?.distance ?? Infinity)) hit={id,distance}
+  }
+  return hit
 }
 
 export function outlook(row,floor) {
   const face=facade(row)
-  const hit=rayHits(face,face.direction).find(h=>heights[h.id]>eye(floor))
-  const span=hit ? hit.distance/metres : 105
-  return {...face,hit, path:[face.origin,face.origin.map((v,i)=>v+face.direction[i]*span)]}
+  const {origin:[x,y],direction:[dx,dy]}=face
+  const candidates=towerGeometry.filter(t=>t.id!==face.id && t.height>eye(floor))
+  const hit=firstHit(face.origin,face.direction,candidates)
+  // Keep the full centre line even when the first tower is far away.
+  const range=Math.max(120,hit?.distance ?? 0)
+  const nearby=candidates.filter(t=>nearest(face.origin,t.ring).d*metres<=range)
+  const halfAngle=45
+  const edge=[], sides=new Map()
+  for (let angle=-halfAngle;angle<=halfAngle;angle+=.5) {
+    const cos=Math.cos(angle*rad), sin=Math.sin(angle*rad)
+    const u=dx*cos-dy*sin, v=dx*sin+dy*cos
+    const target=angle===0 ? hit : firstHit(face.origin,[u,v],nearby)
+    const span=Math.min(range,target?.distance ?? Infinity)/metres
+    edge.push([x+u*span,y+v*span])
+    // Each side tower gets its closest visible point. The front tower
+    // keeps the distance along the centre line, even at a nearer corner.
+    if (!target || target.distance>range || target.id===hit?.id) continue
+    const previous=sides.get(target.id)
+    if (!previous || target.distance<previous.distance) sides.set(target.id,{...target,angle})
+  }
+  const path=[face.origin,edge[(edge.length-1)/2]]
+  return {...face,hit,path,edge,halfAngle,range,sides:[...sides.values()].sort((a,b)=>a.angle-b.angle)}
 }
 
 // NOAA General Solar Position Calculations. Local civil time is KST (UTC+9).
 // https://gml.noaa.gov/grad/solcalc/solareqns.PDF
-const rad=Math.PI/180
 export const sunStep=10
 export const dayMinutes=1440
 

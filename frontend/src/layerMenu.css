@@ -2,7 +2,7 @@
   --layer-top: 16px;
   --layer-right: 16px;
   position: absolute;
-  top: var(--layer-top);
+  top: calc(var(--float-top) + var(--layer-top));
   right: var(--layer-right);
   z-index: 2;
   display: flex;
@@ -10,7 +10,7 @@
   align-items: flex-end;
   gap: 4px;
   max-width: calc(100% - 2 * var(--layer-right));
-  max-height: calc(100% - 2 * var(--layer-top));
+  max-height: calc(100% - var(--float-top) - 2 * var(--layer-top));
   font-size: 13px;
   pointer-events: none;
 }
@@ -24,6 +24,8 @@
 .plan-layers button { display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 .plan-layers button:enabled:hover { background: var(--hover); color: var(--strong); }
 .plan-layers .layer-heading { flex: none; height: 38px; font-weight: 600; padding: 0 12px; color: var(--strong); }
+/* Stay opaque over a light map. */
+.plan-layers .layer-heading:enabled:hover { background: var(--active); }
 .layer-heading[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .layer-dropdown { max-width: 100%; overflow: hidden; }
 .layer-dropdown:not([hidden]) { display: flex; flex-direction: column; }
@@ -39,7 +41,7 @@
 }
 .plan-layers .layer-list button[aria-pressed] { height: 30px; }
 .layer-section { padding: 9px 8px 4px; font-size: 11px; font-weight: 600; color: var(--ink,var(--dim)); }
-.layer-note, .layer-key { width: 178px; padding: 0 8px 5px; font-size: 11px; line-height: 1.5; color: var(--ink,var(--dim)); word-break: keep-all; }
+.layer-note { width: 178px; padding: 0 8px 5px; font-size: 11px; line-height: 1.5; color: var(--ink,var(--dim)); word-break: keep-all; }
 @media (pointer: coarse) { .plan-layers .layer-list button[aria-pressed] { height: 38px; } }
 @media (prefers-reduced-motion: no-preference) {
   .layer-dropdown:not([hidden]) { animation: layer-drop 140ms ease-out; }

@@ -18,8 +18,8 @@ from pathlib import Path
 import numpy as np
 import tifffile
 from PIL import Image, ImageDraw, ImageFilter
-from shapely import STRtree
-from shapely.geometry import Point, Polygon
+from shapely import STRtree, get_parts
+from shapely.geometry import LineString, Point, Polygon
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / 'tmp/surroundings'
@@ -156,6 +156,47 @@ def shuffled(value, choices):
     return choices[(value * 2654435761 >> 12) % len(choices)]
 
 
+def write_neighborhood(streets, planned, buildings):
+    """Small, flat backdrop for the site viewer, in metres from the plan origin."""
+    radius, reach = 700, 600
+    bounds = Point(0, 0).buffer(radius)
+    roads, blocks = [], []
+    # Use one centreline per street. OSM already covers the north and east
+    # sides. The plan widths include the 2 m verge drawn on each side.
+    widths = {'심학산로': 31, '노을빛로': 20, '양지로': 16}
+    lines = []
+    for width, line, key in streets:
+        if key == 890141383:
+            # The unnamed street by gate 2 stops just short of 교하로 on OSM.
+            line = np.vstack((from_image(1950, 1090), line))
+            width = 20
+        lines.append((widths.get(key, width), line))
+
+    # Trace the missing 24 m road in site-plan.jpg. It runs straight
+    # across 심학산로 by 213동 before bending around the south of the site.
+    link = [(5, 0), (302, 490), (524, 824), (547, 854), (575, 881),
+            (606, 904), (638, 923), (675, 935), (720, 941), (1936, 941)]
+    lines.append((20, [from_image(*point) for point in link]))
+    _, _, _, gate1, gate3, gate2 = planned
+    lines.extend([(20, [gate1[-1], from_image(972, 941)]),
+                  # The 20 m street beside the school links gate 1 to 교하로.
+                  (16, [from_image(972, 941), (-81, 363)]),
+                  (14, [gate2[0], from_image(1950, 635)]),
+                  (14, [gate3[-1], from_image(1250, 239)])])
+    for width, line in lines:
+        for part in get_parts(LineString(line).intersection(bounds)):
+            if part.length > 2:
+                roads.append([width, np.rint(part.simplify(1).coords).astype(int).tolist()])
+    for height, *path in buildings:
+        if math.hypot(*path[:2]) > reach * 2:
+            continue
+        ring = np.reshape(path, (-1, 2)).cumsum(0) / 2
+        if np.max(np.linalg.norm(ring, axis=1)) <= reach:
+            blocks.append([height / 2, ring.tolist()])
+    data = {'radius': radius, 'roads': roads, 'buildings': blocks}
+    (OUT / 'neighborhood.json').write_text(json.dumps(data, separators=(',', ':')))
+
+
 def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     dem = CACHE / 'dem.tif'
@@ -235,6 +276,10 @@ def main():
                'grass': '#8ba463', 'park': '#7f9d5a', 'golf_course': '#86ab5b', 'residential': '#b4b1a5',
                'commercial': '#b8b5ac', 'retail': '#b8b5ac', 'industrial': '#b5b3ad', 'construction': '#b9ab8d'}
     widths = {'motorway': 28, 'trunk': 28, 'primary': 24, 'secondary': 20, 'tertiary': 15}
+    streets = [(widths.get(e['tags']['highway'], 7),
+                project(*np.array([(p['lon'], p['lat']) for p in e['geometry']]).T),
+                e['tags'].get('name', e['id'])) for e in roads]
+    streets.sort(key=lambda item: item[0])
     result = {}
     grids = {}
     for name, extent, posts, pixels in PATCHES:
@@ -270,10 +315,7 @@ def main():
             for r in shape['inner']:
                 draw.polygon(points(r), fill='#9ea66f')
         if name != 'far':
-            order = sorted(roads, key=lambda e: widths.get(e['tags']['highway'], 7))
-            for e in order:
-                line = project(*np.array([(p['lon'], p['lat']) for p in e['geometry']]).T)
-                w = widths.get(e['tags']['highway'], 7)
+            for w, line, _ in streets:
                 draw.line(points(line), fill='#8d9092', width=max(1, round(w * scale)), joint='curve')
             for line in planned:
                 draw.line(points(line), fill='#c9c5b8', width=round(30 * scale), joint='curve')
@@ -365,6 +407,7 @@ def main():
         flat = np.concatenate([half[:1], np.diff(half, axis=0)]).ravel().tolist()
         buildings.append([round(h * 2), *flat])
     result['buildings'] = buildings
+    write_neighborhood(streets, planned, buildings)
     path = OUT / 'surroundings.json'
     path.write_text(json.dumps(result, separators=(',', ':')))
     print(len(buildings), 'buildings,', guessed, 'without levels,', path.stat().st_size // 1024, 'KB')

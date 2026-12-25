@@ -140,7 +140,7 @@ export function Tabs({ tabs, active, dispatch }) {
               {tab.name}
             </button>
             {!tab.pinned
-              ? <IconButton label={tab.name + ' 탭 닫기'} size={15}
+              ? <IconButton text="닫기" label={tab.name + ' 탭 닫기'} size={15}
                   tabIndex={-1} icon={X} onClick={() => close(tab.id)} />
               : <Pin size={14} className="pin" aria-label="고정됨" />}
           </div>

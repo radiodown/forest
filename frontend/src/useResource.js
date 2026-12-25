@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 
-export const complexUrl = '/api/complexes/forest'
-
 export function useResource(url) {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState(null)

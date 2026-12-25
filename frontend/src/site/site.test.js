@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import complex from '../../../backend/src/complex.json' with { type:'json' }
-import { placements } from '../../../backend/src/placements.js'
+import complex from '../complex/complex.json' with { type:'json' }
+import { placements } from '../complex/placements.js'
 import towers from './cad/towers.json' with { type:'json' }
 import ground from './cad/G.json' with { type:'json' }
 import b1 from './cad/B1.json' with { type:'json' }

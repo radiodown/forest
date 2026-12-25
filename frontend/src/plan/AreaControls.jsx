@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { ChevronRight, Eye, EyeOff } from 'lucide-react'
 import { format } from './model.js'
 import { floorPath } from './floorRegions.js'
 import { areaText, signedPercent } from './exclusiveArea.js'
@@ -32,22 +33,29 @@ export function ExclusiveLayer({ basis: { rings, cutoutRings }, reflection }) {
 
 export function AreaSummary({ basis, floorAreas, showInfo, layers, setLayers }) {
   const { official, total, percent } = basis
+  const EstimateIcon = layers.exclusive ? Eye : EyeOff
+  const ServiceIcon = layers.service ? Eye : EyeOff
   const toggle = key => setLayers({ ...layers, [key]: !layers[key] })
   return <div className="area-summary">
-    <button className="area-official" onClick={showInfo} title="공고와 원도 전용면적 계산 비교">
+    <button className="area-official" aria-haspopup="dialog" onClick={showInfo} title="공고와 원도 전용면적 계산 비교">
       공고 전용 <strong>{official ? official.toFixed(4) + ' ㎡' : '–'}</strong>
+      <ChevronRight size={13} aria-hidden="true"/>
     </button>
     <button className="area-estimate" aria-pressed={layers.exclusive} onClick={() => toggle('exclusive')}
       title={'원도 전용 추정 '+areaText(total)+' ㎡ · 기본형 외벽 내부선 표시'}>
       원도 추정 <strong>{total.toFixed(2)} ㎡</strong>
-      {percent != null && <b>{signedPercent(percent)}</b>}
+      {layers.exclusive && percent != null && <b>{signedPercent(percent)}</b>}
+      <EstimateIcon size={13} aria-hidden="true"/>
     </button>
     <button className="area-floors" aria-pressed={layers.service} onClick={() => toggle('service')}
       aria-label="서비스 면적 구역 표시" title="확장으로 바닥이 된 벽·창틀 자리도 파란색 실내 편입분에 포함합니다. 초록색은 미확장 바닥입니다.">
       <span>총 면적 <strong>약 {floorAreas.indoor.toFixed(2)} ㎡</strong></span>
       <span>서비스 면적 <strong>약 {floorAreas.service.toFixed(2)} ㎡</strong></span>
-      <span className="area-part">실내 편입 <b>{floorAreas.added.toFixed(2)} ㎡</b></span>
-      <span className="area-part">미확장 <b>{floorAreas.remaining.toFixed(2)} ㎡</b></span>
+      {layers.service && <>
+        <span className="area-part">실내 편입 <b>{floorAreas.added.toFixed(2)} ㎡</b></span>
+        <span className="area-part">미확장 <b>{floorAreas.remaining.toFixed(2)} ㎡</b></span>
+      </>}
+      <ServiceIcon size={13} aria-hidden="true"/>
     </button>
   </div>
 }

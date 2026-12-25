@@ -2,9 +2,10 @@ import { useId, useRef } from 'react'
 import { ChevronDown, Eye, EyeOff, Layers, RotateCcw } from 'lucide-react'
 import './layerMenu.css'
 
-export function LayerMenu({ open, onOpenChange, onReset, children }) {
+export function LayerMenu({ open, onOpenChange, onReset, buttonRef, children }) {
   const id = useId()
-  const heading = useRef(null)
+  const localRef = useRef(null)
+  const heading = buttonRef ?? localRef
   return <div className="plan-layers"
     onKeyDown={e => {
       if (e.key !== 'Escape' || !open) return
@@ -18,9 +19,9 @@ export function LayerMenu({ open, onOpenChange, onReset, children }) {
     </button>
     <div className="layer-dropdown" id={id} hidden={!open}>
       <div className="layer-list">{children}</div>
-      <button type="button" className="layer-reset" onClick={onReset}>
+      {onReset && <button type="button" className="layer-reset" onClick={onReset}>
         <RotateCcw size={14}/>기본값 복원
-      </button>
+      </button>}
     </div>
   </div>
 }

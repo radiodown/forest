@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import {
   Box, Building2, Check, ChevronDown, DraftingCompass, Import, RotateCcw, Save, SlidersHorizontal, Trash2,
 } from 'lucide-react'
-import { Dialog, IconButton, TypeIcon } from '../Controls.jsx'
+import { BalconyChoice, Dialog, IconButton, TypeIcon } from '../Controls.jsx'
 import { formatWon, optionAmount, OptionFields } from '../PaidOptions.jsx'
 import { optionQuote, optionSource } from '../plan/optionsCatalog.js'
 import { hasModel } from '../unit/types.js'
@@ -117,7 +117,7 @@ export function MyHome({ complex, home, area, units, draft, setDraft, saved, vie
         <span role="status">{!dirty ? <><Check size={14} />저장됨</> : saved ? '수정 중' : '저장 전'}</span>
         {saved && (dirty
           ? <button className="home-action" onClick={() => { setDraft(saved); setError(false) }}>취소</button>
-          : <IconButton label="내집 삭제" icon={Trash2} size={16} onClick={() => setConfirm('delete')} />)}
+          : <IconButton label="내집 삭제" text="삭제" icon={Trash2} size={16} onClick={() => setConfirm('delete')} />)}
         <button className="home-primary" disabled={!home || !dirty}
           onClick={() => differentHome ? setConfirm('replace') : commit(contractFor(home, draft))}>
           <Save size={15} />저장
@@ -173,12 +173,9 @@ export function MyHome({ complex, home, area, units, draft, setDraft, saved, vie
                 <RotateCcw size={13} />선택 초기화
               </button>}
           </header>
-          <div className="home-balcony" role="group" aria-label="발코니 확장 여부">
+          <div className="home-balcony">
             발코니 확장
-            <div>
-              <button aria-pressed={expanded} onClick={() => edit({ expanded: true })}>확장</button>
-              <button aria-pressed={!expanded} onClick={() => edit({ expanded: false })}>비확장</button>
-            </div>
+            <BalconyChoice expanded={expanded} onChange={value => edit({ expanded: value })}/>
           </div>
           {expanded
             ? <OptionFields key={home.typeId} typeId={home.typeId} sections={quote.sections}

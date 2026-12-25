@@ -133,9 +133,25 @@ export function toPlan(point, view, scale) {
   return { x: view.x + point.x / scale, y: view.y + point.y / scale }
 }
 
+export const minZoom = 0.75
+export const maxZoom = 12
+
+// A button step can be shorter at either limit. Reversing it should restore
+// the last scale (e.g. 100% → 75% → 100% on the map). Gestures use zoomAt.
+export function stepZoom(view, factor) {
+  const requested = view.zoom * factor
+  const zoom = Math.max(minZoom, Math.min(maxZoom, requested))
+  if (zoom === view.zoom) return view
+  const { x, y } = view
+  if (view.beforeLimit != null && (view.zoom === minZoom || view.zoom === maxZoom)) {
+    return { x, y, zoom: view.beforeLimit }
+  }
+  return zoom === requested ? { x, y, zoom } : { x, y, zoom, beforeLimit: view.zoom }
+}
+
 // Keep the original drawing point under the pointer or pinch midpoint.
 export function zoomAt(view, scale, start, factor, end = start) {
-  const zoom = Math.max(0.5, Math.min(12, view.zoom * factor))
+  const zoom = Math.max(minZoom, Math.min(maxZoom, view.zoom * factor))
   const anchor = toPlan(start, view, scale)
   const nextScale = scale * zoom / view.zoom
   return { x: anchor.x - end.x / nextScale, y: anchor.y - end.y / nextScale, zoom }

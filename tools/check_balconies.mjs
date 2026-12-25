@@ -2,7 +2,7 @@
 // are mm in the drawing's dimension frame. No official area is used as input.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import complex from '../backend/src/complex.json' with { type:'json' }
+import complex from '../frontend/src/complex/complex.json' with { type:'json' }
 import { spans } from '../frontend/src/plan/checkRegions.js'
 import { areaBasis } from '../frontend/src/plan/exclusiveArea.js'
 import { drawingDatum } from '../frontend/src/plan/drawingDatum.js'

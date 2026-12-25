@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { Neighborhood } from './Neighborhood.jsx'
 
 import { boundary, walks, trails, trees, roads, estate, westPond, eastPond } from './landscape.js'
 export { boundary }
@@ -24,13 +25,12 @@ function Play({x,y,scale=1}) {
   </g>
 }
 
-export const Ground = memo(function Ground({clip}) {
-  const road = 'M70 414L319 226Q342 209 374 225Q490 302 577 278Q785 334 972 304 M965 293L978 485V662 M1020 656H272Q208 656 177 605L53 425 M434 670V602 M573 285L551 341 M931 490H998'
+export const Ground = memo(function Ground({clip,appendix,showPlaces}) {
   return <>
     <path fill="#e1ebdd" d="M100 401L317 238L926 348 945 417V639H276Q214 638 188 576Z" />
-    <path fill="none" d={road} stroke="#d6ddd9" strokeWidth="18"/>
-    <path fill="none" d={road} stroke="#fff" strokeWidth="1.25" strokeDasharray="7 5"/>
+    {!appendix && <Neighborhood showPlaces={showPlaces}/>}
     <path d={boundary} fill="#dbeaca" stroke="#fff" strokeWidth="7"/>
+    {!appendix && <path d="M416.5 606H447.5L445.5 627H422Z" fill="#c6cdd1"/>}
     <g clipPath={'url(#'+clip+')'}>
       <path d="M176 419L278 354L354 372L346 445L238 457Z M321 350L344 340L522 355L492 453H372Z M555 453L648 387L688 395L686 454Z M683 463L724 462L779 465L772 521H680Z M805 403H894V438H822Z" fill="#c8e1bc"/>
       <g fill="none" strokeLinejoin="round" strokeLinecap="round">
@@ -58,11 +58,13 @@ export const Ground = memo(function Ground({clip}) {
       {groundFacilities.map(shape => <path key={shape.d} {...shape}/>)}
     </g>
     <g fill="#65796f" fontSize="8.4" fontWeight="600" textAnchor="middle" letterSpacing="1">
-      <text transform="translate(186 330) rotate(-37)">심학산로</text>
+      {!appendix && <>
+        <text transform="translate(186 302) rotate(-36.5)">심학산로</text>
+        <text transform="translate(736 304) rotate(11)">24m 도로</text>
+        <text transform="translate(134 529) rotate(56.5)">24m 도로</text>
+      </>}
       <text x="735" y="625">근린공원</text>
-      <text x="736" y="298">24m 도로</text>
       <text x="460" y="265" transform="rotate(10 460 265)">경관녹지</text>
-      <text transform="translate(177 551) rotate(57)">24m 도로</text>
     </g>
   </>
 })

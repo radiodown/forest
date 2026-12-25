@@ -12,7 +12,7 @@ export function Search({ inputRef, complex, onSelect, onOpen, onPlan, onPlace })
   const terms = (query??'').trim().split(/\s+/).flatMap(s=>normalize(s).split(/(?<=동)(?=\D)/))
   const results = open ? [
     ...complex.unitTypes.flatMap(type => [
-      { id: type.id, label: type.name },
+      { id: type.id, label: type.name + ' 3D' },
       { id: type.id, label: type.name + ' 도면', plan: true },
     ]),
     ...complex.buildings.map(building => ({ building, label: building.name })),
@@ -80,7 +80,7 @@ export function Search({ inputRef, complex, onSelect, onOpen, onPlan, onPlace })
             onChange={event => { setQuery(event.target.value); setIndex(0) }} />
           {!open && <kbd>Ctrl K</kbd>}
         </label>
-        {open && <IconButton label="검색 닫기" icon={X} size={16} tabIndex={-1} onClick={close} />}
+        {open && <IconButton label="검색 닫기" text="닫기" icon={X} size={16} tabIndex={-1} onClick={close} />}
       </div>
       {open && <div className="results">
         <div role="listbox" aria-label="검색 결과" id="results">

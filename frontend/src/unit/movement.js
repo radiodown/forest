@@ -1,7 +1,7 @@
 import { insideRing, roomAt } from '../plan/pointInRoom.js'
 import { ceilingHeightFor, trayHeightFor } from '../plan/ceilingLayout.js'
 export { insideRing, roomAt } from '../plan/pointInRoom.js'
-import { screenLeaves, startsClosed } from '../plan/doors.js'
+import { screenLeaves, screenTrack, startsClosed } from '../plan/doors.js'
 import { usesPlanProfile, windowSeat } from './types.js'
 
 // x,z are local plan coordinates even for a mirrored home. Eye height,
@@ -38,16 +38,17 @@ export function screenViews(plan,doors,boxes) {
     const room=entry?'복도':rooms.includes('스터디룸')?'침실 2':rooms.includes('멀티룸')?'멀티룸':
       rooms.find(r=>r.startsWith('침실 '))
     const side=rooms.indexOf(room)===0?-1:1
-    const leaf=screenLeaves(o)[0]
-    const u=(o.start+o.end)/2+(o.panels===1?(leaf.open-leaf.closed)/2:0)
+    const leaves=screenLeaves(o)
+    const track=screenTrack(leaves)
+    const u=track.start+track.length/2
     const point=(s,n)=>o.vertical?[n,s]:[s,n]
-    const target=point(u,o.panels===1?leaf.axis:o.axis)
+    const target=point(u,o.panels===1?leaves[0].axis:o.axis)
     const distances=entry?[1100,985,875,740]:[1940,1730,1450,1200]
     for (const depth of distances) {
       const shift=entry?0:o.direction*420
       const eye=point(u+shift,o.axis+side*depth)
       if (roomAt(plan,...eye)!==room || !clearAt(...eye,boxes)) continue
-      views[screenName(door)]=[...eye,...target,entry?y:y+100,y]
+      views[screenName(door)]=[...eye,...target,entry?y:y+100,y,track.length]
       break
     }
   }

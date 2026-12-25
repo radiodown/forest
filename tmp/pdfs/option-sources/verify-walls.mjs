@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import complex from '../../../backend/src/complex.json' with { type:'json' }
+import complex from '../../../frontend/src/complex/complex.json' with { type:'json' }
 import { getPlan } from '../../../frontend/src/plan/catalog.js'
 import { checkRegions } from '../../../frontend/src/plan/checkRegions.js'
 import { wallBlocks } from '../../../frontend/src/plan/wallBlocks.js'

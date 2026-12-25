@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import complex from '../../../backend/src/complex.json' with { type: 'json' }
-import { placements } from '../../../backend/src/placements.js'
+import complex from '../complex/complex.json' with { type: 'json' }
+import { placements } from '../complex/placements.js'
 import { contractFor, homesIn, restoreContract } from './contract.js'
 import { homePrices, saleVat } from './prices.js'
 import { acquisitionRate, defaults, housingBond, purchaseEstimate, purchaseSettings, stampDuty } from './purchase.js'

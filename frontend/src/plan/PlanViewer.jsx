@@ -1,15 +1,17 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpFromLine, DoorOpen, EthernetPort, Grid2X2, MoveDiagonal2, Phone, Pipette,
   Refrigerator, TableProperties, Tv, Zap,
   ArrowLeftRight, BrickWall, DraftingCompass, Hand, Info,
-  Minus, Plus, Ruler, Scan, Sofa, SquareDashed, Trash2, Type, Undo2,
+  Ruler, Sofa, SquareDashed, Trash2, Type, Undo2,
 } from 'lucide-react'
 import { areaBasis } from './exclusiveArea.js'
 import { OptionSymbols } from './OptionSymbols.jsx'
 import { drawingDatum } from './drawingDatum.js'
 import { usePlan } from './usePlan.js'
-import { Dialog, IconButton } from '../Controls.jsx'
+import { ZoomControls } from '../ZoomControls.jsx'
+import { planStep } from '../zoom.js'
+import { BalconyChoice, Dialog, IconButton } from '../Controls.jsx'
 import { LayerMenu, LayerToggle } from '../LayerMenu.jsx'
 import { PaidButton, PaidPanel } from '../PaidOptions.jsx'
 import { Dimensions, Measurement, RoomNames, ShaftLayer, Socket } from './Annotations.jsx'
@@ -38,7 +40,7 @@ const electrical = {
 const architectural = {
   labels: ['공간 이름', Type], roomAreas: ['공간별 면적', SquareDashed, '벽 안쪽 추정 면적 · ㎡와 평'],
   roomSizes: ['내부 치수', MoveDiagonal2, '최대 가로 × 세로 mm · 추정'],
-  dimensions: ['치수선', ArrowLeftRight], fixtures: ['가구·설비', Sofa], structure: ['벽체 구분', BrickWall],
+  dimensions: ['치수선', ArrowLeftRight], fixtures: ['가구·설비', Sofa], structure: ['벽체 구분', BrickWall, '색상 범례는 도면 기준 및 면적에서 확인할 수 있습니다'],
   ceiling: ['우물천장·조명·천장 설비', Grid2X2, '우물천장은 회색 점선, 선택 조명은 황색, 환기와 욕실팬은 청록색, 에어컨은 청색 · 위치 추정'],
   windows: ['창호 크기·방향', Grid2X2, '폭 × 높이 mm · 하단은 창짝 폭 추정'],
   swings: ['문 개폐 반경', DoorOpen, 'R 반경 mm · 여닫이문 추정'],
@@ -56,29 +58,23 @@ function LayerPanel({ layers, setLayers, plan, showReport }) {
       const disabled = Boolean(key === 'structure' && !expanded && plan.spec) || locked ||
         (!expanded && key in electrical) || (key === 'original' && !hasOriginal(plan))
       const enabled = layers[key] && !disabled
-      return <Fragment key={key}>
-        <LayerToggle {...{name,enabled,disabled}}
-          title={locked ? '건축 원도를 끄면 변경할 수 있습니다' :
-            key==='original' && disabled && expanded ? '배치 옵션을 초기화하면 건축 원도를 볼 수 있습니다' :
-            disabled ? '확장형 도면에서만 확인할 수 있습니다' :
-              [name + (enabled ? ' 숨기기' : ' 표시'), note].filter(Boolean).join('\n')}
-          onClick={() => setLayers({ ...layers, [key]: !layers[key] })}>
-          {Icon ? <Icon size={17} className={'layer-' + key} /> :
-            <svg width="18" height="18" viewBox="-10 -10 20 20"><Socket type={key} /></svg>}
-          {name}{expanded && !!counts[key] && <small>{counts[key]}</small>}
-        </LayerToggle>
-        {enabled && note && Icon && <div className="layer-note">{note}</div>}
-        {enabled && key === 'structure' && <div className="layer-key">
-          <span>{plan.spec?'주요 벽 추정':'구조벽'}</span><span>{plan.spec?'칸막이 추정':'비구조 추정'}</span>{!expanded && <span>구도면 벽</span>}<span>미분류</span>
-        </div>}
-      </Fragment>
+      return <LayerToggle key={key} {...{name,enabled,disabled}}
+        title={locked ? '건축 원도를 끄면 변경할 수 있습니다' :
+          key==='original' && disabled && expanded ? '배치 옵션을 초기화하면 건축 원도를 볼 수 있습니다' :
+          disabled ? '확장형 도면에서만 확인할 수 있습니다' :
+            [name + (enabled ? ' 숨기기' : ' 표시'), note].filter(Boolean).join('\n')}
+        onClick={() => setLayers({ ...layers, [key]: !layers[key] })}>
+        {Icon ? <Icon size={17} className={'layer-' + key} /> :
+          <svg width="18" height="18" viewBox="-10 -10 20 20"><Socket type={key} /></svg>}
+        {name}{expanded && !!counts[key] && <small>{counts[key]}</small>}
+      </LayerToggle>
     })
   }
   return <>
     <button className="report-link" onClick={showReport}><TableProperties size={17} />공간별 면적·수량</button>
     <div className="layer-section">전기·통신 {!plan.electrical ? '· 자료 없음' : expanded ? '· 위치 수' : '· 확장형만 제공'}</div>
     {expanded && plan.electrical && buttons(electrical)}
-    <div className="layer-section">공간·건축</div>
+    <div className="layer-section">공간·건축{hasOriginal(plan) && layers.original && ' · 원도를 끄면 잠금 해제'}</div>
     {buttons(architectural)}
   </>
 }
@@ -128,6 +124,13 @@ function SourceInfo({ unit, basis, floorAreas, expanded, plan, address, wall, on
       <p>확장형 콘센트 설치 예정도에서 빨간 기호 8개와 검은 박스·원형 기호를 구분했습니다. 주방 외벽 쪽 일반 콘센트 1곳은 수정도에 벽 바깥으로 그려져 정확한 설치 지점이 미확인입니다.</p>
       <p>기호에 마우스를 올리거나 이동 모드에서 터치하면 용도와 구성을 볼 수 있습니다. 단자 수와 높이는 84B 구도면 EP-B1-015 전열설비 범례와 대조한 추정값입니다. 통신 레이어를 함께 켜면 같은 박스의 단자는 한곳에 모아 표시합니다.</p>
       </>}
+      {(expanded || !spec) && <>
+        <h3>벽체 구분</h3>
+        <div className="layer-key">
+          <span>{spec?'주요 벽 추정':'구조벽'}</span><span>{spec?'칸막이 추정':'비구조 추정'}</span>
+          {!expanded && <span>구도면 벽</span>}<span>미분류</span>
+        </div>
+      </>}
       <h3>창호 크기와 분할</h3>
       <p>창호 레이어의 첫 줄은 도면상 폭 × 높이(mm)입니다. 큰 창 아래 숫자는 창틀 중심선 기준으로 나눈 폭입니다. 실제 유리는 창틀 두께만큼 더 좁습니다.</p>
       <p>↔는 미닫이 이동축을 추정한 표시입니다. PW는 창호, AG는 실외기실 그릴입니다. 개별 창짝의 열림 방향, 층별 설치 치수와 옵션 창호 분할은 현장에서 달라질 수 있습니다.</p>
@@ -156,16 +159,17 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
   const {address, wallData, wall, plan} = usePlan(home, expanded, active, paidSelection)
   const basis = useMemo(() => areaBasis(plan.key, unit?.area), [plan.key, unit?.area])
   const { rooms, floorAreas } = plan
-  const [paidOpen,setPaidOpen] = useState(false)
+  const [panel,setPanel] = useState(null)
+  const paidOpen = panel === 'paid'
+  const open = panel === 'layers'
   const paidButton=useRef(null)
   function closePaid() {
-    setPaidOpen(false)
+    setPanel(null)
     paidButton.current?.focus({preventScroll:true})
   }
   const [layers, setLayers] = useState(defaultLayers)
   const [info, setInfo] = useState(false)
   const [report, setReport] = useState(false)
-  const [open, setOpen] = useState(false)
   const { canvasProps, scale, zoom, changeZoom, ruler, setRuler, draft, measurements, remove,
     selected, preview, deleteSelected } =
     useDrawing({ active, dimensions: layers.dimensions, plan, address, toggleDoor })
@@ -185,7 +189,7 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
   const original=layers.original && hasOriginal(plan)
   return <div className="plan-view" data-wide={!!plan.spec} data-paid={paidOpen}
     onPointerDown={e=>{
-      if (open && !e.target.closest('.plan-layers')) setOpen(false)
+      if (open && !e.target.closest('.plan-layers')) setPanel(null)
     }}
     onKeyDown={e=>{
       if (paidOpen && e.key==='Escape' && !info && !report) {
@@ -195,16 +199,13 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
     }}>
     {wallData.error && <button className="plan-warning" style={{pointerEvents:'auto'}} onClick={wallData.retry}>층별 벽선 다시 불러오기</button>}
     <div className="plan-options">
-      <div className="plan-switch" role="group" aria-label="발코니 확장 여부">
-        <button type="button" aria-pressed={expanded} onClick={() => setExpanded(true)}>확장</button>
-        <button type="button" aria-pressed={!expanded} onClick={() => setExpanded(false)}>비확장</button>
-      </div>
-      <PaidButton plan={plan} open={paidOpen} buttonRef={paidButton} onClick={()=>setPaidOpen(!paidOpen)}/>
-      <IconButton label="도면 기준 및 면적" icon={Info} onClick={() => setInfo(true)} />
+      <BalconyChoice expanded={expanded} onChange={setExpanded}/>
+      <PaidButton plan={plan} open={paidOpen} buttonRef={paidButton} onClick={()=>setPanel(paidOpen ? null : 'paid')}/>
+      <IconButton label="도면 기준 및 면적" text="기준" icon={Info} onClick={() => setInfo(true)} />
     </div>
     {paidOpen && <PaidPanel {...{plan,change}} expand={()=>setExpanded(true)} close={closePaid}/>}
     <AreaSummary {...{basis, floorAreas, layers, setLayers}} showInfo={() => setInfo(true)} />
-    <LayerMenu open={open} onOpenChange={setOpen} onReset={() => setLayers(defaultLayers)}>
+    <LayerMenu open={open} onOpenChange={value=>setPanel(value ? 'layers' : null)} onReset={() => setLayers(defaultLayers)}>
       <LayerPanel {...{ layers, setLayers, plan }} showReport={() => setReport(true)} />
     </LayerMenu>
     <div className="plan-stage">
@@ -241,19 +242,13 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
     <div className="plan-tools" role="group" aria-label="도면 도구">
       <IconButton label="이동" icon={Hand} size={17} aria-pressed={!ruler} onClick={() => setRuler(false)} />
       <IconButton label="줄자" icon={Ruler} size={17} aria-pressed={ruler} onClick={() => setRuler(true)} />
-      {selection ? <IconButton label="선택 삭제" title="선택 삭제 (Delete)" icon={Trash2} size={16}
-        className="icon-button delete-measurement" onClick={deleteSelected} /> : (ruler || canClear) && <>
-        <IconButton label="마지막 측정 취소" icon={Undo2} disabled={!canClear} onClick={() => remove(false)} />
-        <IconButton label="측정 전체 지우기" icon={Trash2} disabled={!canClear} onClick={() => remove(true)} />
+      {selection ? <IconButton label="선택 삭제" tooltip="선택 삭제 (Delete)" icon={Trash2} size={16}
+        className="delete-measurement" onClick={deleteSelected} /> : (ruler || canClear) && <>
+        <IconButton label="마지막 측정 취소" text="취소" icon={Undo2} disabled={!canClear} onClick={() => remove(false)} />
+        <IconButton label="측정 전체 지우기" text="전체 지우기" icon={Trash2} disabled={!canClear} onClick={() => remove(true)} />
       </>}
-      <i />
-      <IconButton label="축소" icon={Minus} disabled={zoom <= 0.5} onClick={() => changeZoom(0.8)} />
-      <button type="button" className="zoom-value" title="화면 맞춤" onClick={() => changeZoom(0)}>
-        {Math.round(zoom * 100)}%
-      </button>
-      <IconButton label="확대" icon={Plus} disabled={zoom >= 12} onClick={() => changeZoom(1.25)} />
-      <IconButton label="화면에 맞추기" icon={Scan} onClick={() => changeZoom(0)} />
     </div>
+    <ZoomControls zoom={zoom} step={planStep} onZoom={changeZoom}/>
     {info && <SourceInfo {...{ unit, basis, floorAreas, expanded, plan, address, wall }} onClose={() => setInfo(false)} />}
     {report && <RoomReport {...{ plan, rooms, floorAreas }} onClose={() => setReport(false)} />}
   </div>

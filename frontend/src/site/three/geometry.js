@@ -1,13 +1,8 @@
 import {
   BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2,
 } from 'three'
-import { metres } from '../siteMetrics.js'
-
-// Ground plans use A3 points. All meshes and camera coordinates use metres,
-// with +x to the right and +z towards the bottom of the site drawing.
-export const toWorld = ([x,y]) => [(x-527)*metres,(y-435)*metres]
-export const toPlan = ({x,z}) => [x/metres+527,z/metres+435]
-export const rectangle = (x,z,r,b) => [[x,z],[x,b],[r,b],[r,z]]
+import { mixed } from '../coordinates.js'
+export { mixed, rectangle, toPlan, toWorld } from '../coordinates.js'
 
 export function contains(ring,[x,z]) {
   let inside = false
@@ -80,9 +75,6 @@ export function surfaces() {
   }
   return {panel,quad,cap,block,build,get vertexCount(){return positions.length/3}}
 }
-
-// The point a fraction of the way from p to q.
-export const mixed = (p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]
 
 // Fractions of the way from p to q that lie outside a ring.
 export function outside(ring,p,q) {

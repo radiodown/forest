@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import complex from '../../../backend/src/complex.json' with { type:'json' }
+import complex from '../complex/complex.json' with { type:'json' }
 import { getPlan } from './catalog.js'
 import { spans } from './checkRegions.js'
 import { drawingDatum } from './drawingDatum.js'

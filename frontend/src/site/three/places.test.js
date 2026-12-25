@@ -4,7 +4,7 @@ import { Mesh, Raycaster, ShapeGeometry, ShapeUtils, Vector3 } from 'three'
 import cad from '../cad/amenities.json' with {type:'json'}
 import envelopes from '../cad/envelopes.json' with {type:'json'}
 import { toWorld } from './geometry.js'
-import { gardenShape, places } from './places.js'
+import { gardenShape, places, planFacility } from './places.js'
 import { doorways } from './towers.js'
 
 test('지상 슬래브가 두 선큰, 진입광장, 상가 전면과 외부계단을 가리지 않는다',()=>{
@@ -56,4 +56,16 @@ test('공간별 카메라는 서로 다른 주소와 유효한 확대 범위를 
   for (const id of ['sunken','signature','west','gate1','gate2','gate3','parking1','parking2','parking3',
     'daycare2','library','cafe','arcade','bikes','recycle','fitness','play','b1','b2','ramp','pool','court','storage'])
     assert.ok(places.some(p=>p.id===id),id)
+})
+
+test('3D 주요 공간마다 시설 설명이 있고 지하층 전체 보기에서는 동 정보를 표시한다',()=>{
+  for (const place of places) {
+    const facility = planFacility(place)
+    if (place.id==='b1' || place.id==='b2') assert.equal(facility,null)
+    else {
+      assert.equal(facility?.name,place.name)
+      assert.ok(facility.note && facility.category,place.id)
+      if (place.level) assert.equal(facility.floor,place.level)
+    }
+  }
 })

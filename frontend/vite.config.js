@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // GitHub Pages serves the app from /forest/, not the domain root.
+  base: './',
   // Cache Three separately from the apartment geometry. Both chunks are
   // behind the viewer's dynamic import, outside the 2D startup path.
   build: {
@@ -16,8 +18,5 @@ export default defineConfig({
         },
       },
     },
-  },
-  server: {
-    proxy: { '/api': 'http://127.0.0.1:' + (process.env.PORT || 3001) },
   },
 })

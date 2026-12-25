@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import complex from '../../../backend/src/complex.json' with { type: 'json' }
-import { placements } from '../../../backend/src/placements.js'
+import complex from '../complex/complex.json' with { type: 'json' }
+import { placements } from '../complex/placements.js'
 import { checkRegions } from './checkRegions.js'
 import { getPlan } from './catalog.js'
 import { socketCounts, visibleSymbols } from './model.js'
