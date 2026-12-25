@@ -152,7 +152,7 @@ function ScaleBar({ scale }) {
   </div>
 }
 
-export function PlanViewer({ active, unit, home, expansion, options, toggledDoors, toggleDoor }) {
+export function PlanViewer({ active, mobile, unit, home, expansion, options, toggledDoors, toggleDoor }) {
   const localExpansion = useState(true)
   const [expanded, setExpanded] = expansion ?? localExpansion
   const [paidSelection,change] = options
@@ -162,6 +162,8 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
   const [panel,setPanel] = useState(null)
   const paidOpen = panel === 'paid'
   const open = panel === 'layers'
+  const areaOpen = mobile && panel === 'area'
+  const areaButton = useRef(null)
   const paidButton=useRef(null)
   function closePaid() {
     setPanel(null)
@@ -170,9 +172,9 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
   const [layers, setLayers] = useState(defaultLayers)
   const [info, setInfo] = useState(false)
   const [report, setReport] = useState(false)
-  const { canvasProps, scale, zoom, changeZoom, ruler, setRuler, draft, measurements, remove,
+  const { canvasProps, scale, compactOffset, zoom, changeZoom, ruler, setRuler, draft, measurements, remove,
     selected, preview, deleteSelected } =
-    useDrawing({ active, dimensions: layers.dimensions, plan, address, toggleDoor })
+    useDrawing({ active, mobile, dimensions: layers.dimensions, plan, address, toggleDoor })
   const appliedLayout=!!Object.keys(plan.paid).length || !!plan.selection.wardrobeMove
   useEffect(() => {
     setLayers(current=>({...current,original:false,
@@ -190,24 +192,21 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
   return <div className="plan-view" data-wide={!!plan.spec} data-paid={paidOpen}
     onPointerDown={e=>{
       if (open && !e.target.closest('.plan-layers')) setPanel(null)
+      if (areaOpen && !e.target.closest('.area-summary,.area-toggle')) setPanel(null)
     }}
     onKeyDown={e=>{
-      if (paidOpen && e.key==='Escape' && !info && !report) {
+      if (areaOpen && e.key==='Escape' && !info) {
+        e.stopPropagation()
+        setPanel(null)
+        areaButton.current?.focus({preventScroll:true})
+      } else if (paidOpen && e.key==='Escape' && !info && !report) {
         e.stopPropagation()
         closePaid()
       }
     }}>
     {wallData.error && <button className="plan-warning" style={{pointerEvents:'auto'}} onClick={wallData.retry}>층별 벽선 다시 불러오기</button>}
-    <div className="plan-options">
-      <BalconyChoice expanded={expanded} onChange={setExpanded}/>
-      <PaidButton plan={plan} open={paidOpen} buttonRef={paidButton} onClick={()=>setPanel(paidOpen ? null : 'paid')}/>
-      <IconButton label="도면 기준 및 면적" text="기준" icon={Info} onClick={() => setInfo(true)} />
-    </div>
     {paidOpen && <PaidPanel {...{plan,change}} expand={()=>setExpanded(true)} close={closePaid}/>}
-    <AreaSummary {...{basis, floorAreas, layers, setLayers}} showInfo={() => setInfo(true)} />
-    <LayerMenu open={open} onOpenChange={value=>setPanel(value ? 'layers' : null)} onReset={() => setLayers(defaultLayers)}>
-      <LayerPanel {...{ layers, setLayers, plan }} showReport={() => setReport(true)} />
-    </LayerMenu>
+    {(!mobile || areaOpen) && <AreaSummary {...{basis, floorAreas, layers, setLayers}} showInfo={() => setInfo(true)} />}
     <div className="plan-stage">
       <svg {...canvasProps} className="drawing" aria-label={`${address} ${home.typeId} ${expanded ? '확장형' : '비확장형 추정'} 평면도`}
         data-ruler={ruler} data-scale-basis="source">
@@ -220,10 +219,10 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
         {!original && <OptionSymbols plan={plan} fixtures={layers.fixtures} ceiling={layers.ceiling}/>}
         </g>
         {layers.exclusive && <ExclusiveLayer basis={basis} reflection={reflection} />}
-        <g transform={origin}><RoomNames {...{ plan, rooms, scale }} labels={layers.labels} roomAreas={layers.roomAreas}
+        <g transform={origin}><RoomNames {...{ plan, rooms, scale, mobile }} labels={layers.labels} roomAreas={layers.roomAreas}
           roomSizes={layers.roomSizes} ceiling={layers.ceiling && !original} /></g>
         {!original && <g transform={origin+' '+reflection}><OpeningSymbols {...{plan,layers,toggledDoors,ruler}}/></g>}
-        {layers.dimensions && <Dimensions plan={plan} scale={scale} />}
+        {layers.dimensions && <Dimensions {...{plan,scale,mobile,compactOffset}} />}
         {expanded && <g transform={origin}><SocketLayer key={address} {...{ layers, scale, ruler, plan }} drawing={!!draft || !!preview} /></g>}
         {measurements.map((line, i) => i !== selected &&
           <Measurement key={i} index={i} {...line} scale={scale} />)}
@@ -234,19 +233,33 @@ export function PlanViewer({ active, unit, home, expansion, options, toggledDoor
     {!expanded && <div className="plan-warning">{plan.key==='197' ? '비확장 원도 없음 · 192-P 참고 추정' : plan.key==='171' ? '구도면 판독 · 경계 추정' : '구도면 기준'} · 전기 위치 미확인</div>}
     <ScaleBar scale={scale} />
     {(ruler || selection) && <div className="measure-hint" role="status">
-      {latest?.end ? <>원도 약 <span className="measurement">{format(distance(latest.start, latest.end))} mm</span></>
+      {latest?.end ? <>{mobile ? '약 ' : '원도 약 '}<span className="measurement">{format(distance(latest.start, latest.end))} mm</span></>
         : draft ? '끝점을 선택하세요' : '두 점을 선택하거나 드래그하세요'}
       <span className="measure-help">{selection ? '선 이동 · 끝점 조절 · Delete 삭제' :
         canClear && !draft ? '선 선택 시 이동·삭제' : 'Shift 수평·수직　Esc 취소'}</span>
     </div>}
-    <div className="plan-tools" role="group" aria-label="도면 도구">
-      <IconButton label="이동" icon={Hand} size={17} aria-pressed={!ruler} onClick={() => setRuler(false)} />
-      <IconButton label="줄자" icon={Ruler} size={17} aria-pressed={ruler} onClick={() => setRuler(true)} />
-      {selection ? <IconButton label="선택 삭제" tooltip="선택 삭제 (Delete)" icon={Trash2} size={16}
-        className="delete-measurement" onClick={deleteSelected} /> : (ruler || canClear) && <>
-        <IconButton label="마지막 측정 취소" text="취소" icon={Undo2} disabled={!canClear} onClick={() => remove(false)} />
-        <IconButton label="측정 전체 지우기" text="전체 지우기" icon={Trash2} disabled={!canClear} onClick={() => remove(true)} />
-      </>}
+    <div className={mobile ? 'viewer-dock' : 'plan-controls'}>
+      <div className="plan-tools" role="group" aria-label="도면 도구">
+        <IconButton label="이동" caption={mobile && '이동'} icon={Hand} aria-pressed={!ruler} onClick={() => setRuler(false)} />
+        <IconButton label="줄자" caption={mobile && '줄자'} icon={Ruler} aria-pressed={ruler} onClick={() => setRuler(true)} />
+        {(canClear || (!mobile && ruler)) && <div className="measure-actions">
+          {selection ? <IconButton label="선택 삭제" tooltip="선택 삭제 (Delete)" icon={Trash2} size={16}
+            className="delete-measurement" onClick={deleteSelected} /> : <>
+            <IconButton label="마지막 측정 취소" text="취소" icon={Undo2} disabled={!canClear} onClick={() => remove(false)} />
+            <IconButton label="측정 전체 지우기" text={mobile?'삭제':'전체 지우기'} icon={Trash2} disabled={!canClear} onClick={() => remove(true)} />
+          </>}
+        </div>}
+      </div>
+      <div className="plan-options">
+        {(!mobile || !expansion) && <BalconyChoice expanded={expanded} onChange={setExpanded}/>}
+        {mobile && <IconButton ref={areaButton} className="area-toggle" label="면적 요약" caption="면적"
+          icon={SquareDashed} aria-expanded={areaOpen} onClick={()=>setPanel(areaOpen ? null : 'area')}/>}
+        <PaidButton plan={plan} caption={mobile && '옵션'} open={paidOpen} buttonRef={paidButton} onClick={()=>setPanel(paidOpen ? null : 'paid')}/>
+        <IconButton label="도면 기준 및 면적" text="기준" caption={mobile && '기준'} icon={Info} onClick={() => setInfo(true)} />
+      </div>
+      <LayerMenu compact={mobile} open={open} onOpenChange={value=>setPanel(value ? 'layers' : null)} onReset={() => setLayers(defaultLayers)}>
+        <LayerPanel {...{ layers, setLayers, plan }} showReport={() => setReport(true)} />
+      </LayerMenu>
     </div>
     <ZoomControls zoom={zoom} step={planStep} onZoom={changeZoom}/>
     {info && <SourceInfo {...{ unit, basis, floorAreas, expanded, plan, address, wall }} onClose={() => setInfo(false)} />}

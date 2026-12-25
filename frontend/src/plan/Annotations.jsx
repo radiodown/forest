@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { distance, format } from './model.js'
 import { isTray } from './ceilingLayout.js'
 
-export const RoomNames = memo(function RoomNames({ plan, rooms, scale, labels, roomAreas, roomSizes, ceiling }) {
+export const RoomNames = memo(function RoomNames({ plan, rooms, scale, labels, roomAreas, roomSizes, ceiling, mobile }) {
   const trays = ceiling ? plan.installation.ceiling.filter(isTray) : []
   const lastLight = ceiling && plan.installation.ceiling.findLast(c => c.kind === 'surface')
   return <g className="room-names" textAnchor="middle" dominantBaseline="central">
@@ -14,21 +14,33 @@ export const RoomNames = memo(function RoomNames({ plan, rooms, scale, labels, r
       const y = tray && room === '주방' && lastLight
         ? (lastLight.z + tray.z + tray.d / 2) / 2 : tray?.z ?? cy
       const small = width < 2200 || height < 1400
-      const size = Math.min(font * 1.42, Math.max(font, 11 / scale))
+      // Show more names as the plan is enlarged, without shrinking text into the walls.
+      const name = mobile && room === '주방' && width * scale < 72 ? room : label
+      const pixels = name.length === 2 && width * scale < 24 ? 11 : 12
+      const size = mobile ? Math.max(font, pixels / scale) : Math.min(font * 1.42, Math.max(font, 11 / scale))
+      const showName = labels && (!mobile || (height > size * 1.3 && width > size * (name.replace(/\s/g,'').length - .2)))
       // Allow for both Korean units and the fixed-width digits in the area line.
-      const detail = Math.min(small ? 183 : 248, width / (roomAreas ? 9.5 : 7), Math.max(160, 10 / scale))
+      const detail = mobile ? Math.max(160, 11 / scale)
+        : Math.min(small ? 183 : 248, width / (roomAreas ? 9.5 : 7), Math.max(160, 10 / scale))
       const lines = []
-      if (roomAreas) lines.push([area.toFixed(2) + '㎡', pyeong.toFixed(2) + '평'].join(small ? '·' : ' · '))
-      if (roomSizes) lines.push(width + ' × ' + height)
+      if (roomAreas && (!mobile || width > detail * 4.5)) {
+        const metres = area.toFixed(2) + '㎡'
+        lines.push(mobile && width < detail * 10 ? metres : [metres, pyeong.toFixed(2) + '평'].join(small ? '·' : ' · '))
+      }
+      if (roomSizes && (!mobile || width > detail * 7)) lines.push(width + ' × ' + height)
       const step = detail * 1.25
+      if (mobile) {
+        const available = height - (showName ? size * 1.3 : 0)
+        lines.splice(Math.max(0, Math.floor(available / step)))
+      }
       const top = y - lines.length * step / 2
       return <g key={room} data-room={room} className="room-detail" transform={plan.mirrored ? `translate(${plan.width - 2*x} 0)` : undefined}>
         {!!lines.length && <path d={path} fillRule="evenodd" transform={plan.mirrored ? `translate(${2*x} 0) scale(-1 1)` : undefined}>
           <title>{room} · 약 {lines.join(' · ')}{roomSizes && ' mm'}</title>
         </path>}
-        {labels && <text x={x} y={top} fontSize={size}>{label}</text>}
+        {showName && <text x={x} y={top} fontSize={size}>{name}</text>}
         {lines.map((line, index) =>
-          <text key={line} className="measurement" x={x} y={top + (labels ? (size + step) / 2 : step / 2) + index * step}
+          <text key={line} className="measurement" x={x} y={top + (showName ? (size + step) / 2 : step / 2) + index * step}
             fontSize={detail} fill="#075878">{line}</text>)}
       </g>
     })}
@@ -55,27 +67,40 @@ export function ShaftLayer({ plan }) {
   </g>
 }
 
-function DimensionLine({ values, offset, scale }) {
+function DimensionLine({ values, edge, scale, mobile, compactOffset }) {
   const total = values.at(-1)
-  const font = Math.min(365, Math.max(235, 12 / scale))
-  return <g transform={`translate(0 ${offset})`}>
+  const font = mobile ? Math.max(235, 11 / scale) : Math.min(365, Math.max(235, 12 / scale))
+  if (compactOffset) {
+    const tick = 4 / scale
+    return <g transform={`translate(0 ${edge+compactOffset})`}>
+      <path d={`M0 0H${total}M0 ${-tick}V${tick}M${total} ${-tick}V${tick}`}
+        stroke="currentColor" strokeWidth={1/scale} />
+      <text x={total/2} textAnchor="middle" dominantBaseline="central" fontSize={font}
+        stroke="var(--editor)" strokeWidth={5/scale} paintOrder="stroke" fill="currentColor">{format(total)}</text>
+    </g>
+  }
+  return <g transform={`translate(0 ${edge+650})`}>
     <g fill="none" stroke="currentColor" strokeWidth={Math.max(12, 0.85 / scale)}>
       <path d={`M-100 0H${total + 100}M-100 570H${total + 100}`} />
       {values.map(n => <path key={n} d={`M${n} -390V${n && n !== total ? 100 : 670}M${n - 75} 75l150 -150`} />)}
       <path d={`M-75 645l150 -150M${total - 75} 645l150 -150`} />
     </g>
     <g fontSize={font} textAnchor="middle" fill="currentColor">
-      {values.slice(1).map((n, i) => <text key={n} x={(values[i] + n) / 2} y="-90">{format(n - values[i])}</text>)}
+      {values.slice(1).map((n, i) => {
+        const label = format(n - values[i])
+        if (mobile && n - values[i] < (label.length * .62 + .4) * font) return null
+        return <text key={n} x={(values[i] + n) / 2} y="-90">{label}</text>
+      })}
       <text x={total / 2} y="475">{format(total)}</text>
     </g>
   </g>
 }
 
-export function Dimensions({ scale, plan: { width, height, xAxes, yAxes } }) {
+export function Dimensions({ plan: { width, height, xAxes, yAxes }, ...layout }) {
   return <g className="plan-dimensions measurement">
-    <DimensionLine values={xAxes} offset={height + 650} scale={scale} />
+    <DimensionLine values={xAxes} edge={height} {...layout} />
     <g transform={`translate(${width} ${height}) rotate(-90)`}>
-      <DimensionLine values={yAxes.map(n => height - n).reverse()} offset={650} scale={scale} />
+      <DimensionLine values={yAxes.map(n => height - n).reverse()} edge={0} {...layout} />
     </g>
   </g>
 }

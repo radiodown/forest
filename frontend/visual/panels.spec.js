@@ -33,8 +33,10 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
 
     await button('마감재').click()
     await view.getByRole('radio',{name:/광폭 강마루/}).check()
-    for (const name of ['세대 옵션','마감재','가구 표시']) {
-      await expect(button(name)).toHaveText(name==='가구 표시'?'':'1')
+    const mobile=viewport.width<=680
+    for (const [name,caption] of [['세대 옵션','옵션'],['마감재','마감재'],['가구 표시','가구']]) {
+      const count=name==='가구 표시'?'':'1'
+      await expect(button(name)).toHaveText((mobile?caption:'')+count)
       await expect(button(name).locator('svg')).toBeVisible()
     }
     expect(await canvas.boundingBox()).toEqual(bounds)

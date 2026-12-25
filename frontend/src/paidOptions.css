@@ -72,3 +72,11 @@
   .paid-list, .paid-off { padding-inline: 6px; }
   .paid-panel label { padding: 5px 7px; }
 }
+@media (max-width: 380px) {
+  .paid-panel header { gap: 3px; padding-inline: 7px; }
+  .paid-panel header .icon-button[data-text], .paid-panel .paid-reset { padding-inline: 1px; }
+  .paid-panel .paid-reset svg { display: none; }
+  .paid-list, .paid-off { padding-inline: 7px; }
+  .paid-fields label { word-break: keep-all; }
+  .paid-total { padding-inline: 9px; }
+}

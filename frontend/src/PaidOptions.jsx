@@ -8,11 +8,11 @@ const won=new Intl.NumberFormat('ko-KR')
 export const formatWon=value=>value==null?'가격표 미기재':won.format(value*1000)+'원'
 export const optionAmount=value=>value===0?'무상':formatWon(value)
 
-export function PaidButton({plan,open,onClick,buttonRef}) {
+export function PaidButton({plan,open,onClick,buttonRef,caption}) {
   if (!optionSource(plan.typeId)) return null
   const count=Object.keys(plan.selection).length
   const props={ref:buttonRef,'aria-expanded':open,'aria-controls':open?'paid-panel':undefined,onClick}
-  return <IconButton {...props} label="세대 옵션" icon={SlidersHorizontal} count={count}
+  return <IconButton {...props} label="세대 옵션" caption={caption} icon={SlidersHorizontal} count={count}
     tooltip={count ? `세대 옵션 · ${count}개 선택` : '세대 옵션'}/>
 }
 

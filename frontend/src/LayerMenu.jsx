@@ -1,11 +1,14 @@
 import { useId, useRef } from 'react'
 import { ChevronDown, Eye, EyeOff, Layers, RotateCcw } from 'lucide-react'
+import { IconButton } from './Controls.jsx'
 import './layerMenu.css'
 
-export function LayerMenu({ open, onOpenChange, onReset, buttonRef, children }) {
+export function LayerMenu({ open, onOpenChange, onReset, buttonRef, compact, children }) {
   const id = useId()
   const localRef = useRef(null)
   const heading = buttonRef ?? localRef
+  const trigger = { ref:heading, className:'layer-heading', 'aria-expanded':open, 'aria-controls':id,
+    onClick:()=>onOpenChange(!open) }
   return <div className="plan-layers"
     onKeyDown={e => {
       if (e.key !== 'Escape' || !open) return
@@ -13,10 +16,8 @@ export function LayerMenu({ open, onOpenChange, onReset, buttonRef, children }) 
       onOpenChange(false)
       heading.current.focus({preventScroll:true})
     }}>
-    <button ref={heading} className="layer-heading" type="button" aria-expanded={open} aria-controls={id}
-      onClick={() => onOpenChange(!open)}>
-      <Layers size={16}/>레이어<ChevronDown size={15}/>
-    </button>
+    {compact ? <IconButton {...trigger} icon={Layers} label="레이어" caption="레이어"/>
+      : <button type="button" {...trigger}><Layers size={16}/>레이어<ChevronDown size={15}/></button>}
     <div className="layer-dropdown" id={id} hidden={!open}>
       <div className="layer-list">{children}</div>
       {onReset && <button type="button" className="layer-reset" onClick={onReset}>

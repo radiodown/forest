@@ -5,19 +5,19 @@ import { constrain, distance, stepZoom, toPlan, translateMeasurement, zoomAt } f
 const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
 // Snap to the dimension ticks themselves so the calibration can be checked at any zoom.
-function snapPoints({ width, height, xAxes, yAxes }) {
+function snapPoints({ width, height, xAxes, yAxes }, compactOffset) {
+  const outer = compactOffset || 1220
   return [
-  ...xAxes.map(x => ({ x, y: height + 650 })),
-  ...yAxes.map(y => ({ x: width + 650, y })),
-  ...[0, width].map(x => ({ x, y: height + 1220 })),
-  ...[0, height].map(y => ({ x: width + 1220, y })),
+    ...(compactOffset ? [] : xAxes.map(x => ({ x, y: height + 650 }))),
+    ...(compactOffset ? [] : yAxes.map(y => ({ x: width + 650, y }))),
+    ...[0, width].map(x => ({ x, y: height + outer })),
+    ...[0, height].map(y => ({ x: width + outer, y })),
   ]
 }
 
-export function useDrawing({ active, dimensions, plan, address, toggleDoor }) {
+export function useDrawing({ active, mobile, dimensions, plan, address, toggleDoor }) {
   const { width, height, expanded } = plan
   const initialView = { x:width/2+380, y:height/2+520, zoom:1 }
-  const ticks = snapPoints(plan)
   const key = address + '/' + expanded
   const canvas = useRef(null)
   const pointers = useRef(new Map())
@@ -30,8 +30,15 @@ export function useDrawing({ active, dimensions, plan, address, toggleDoor }) {
   const [selected, setSelected] = useState(null)
   const [preview, setPreview] = useState(null)
   const measurements = lines[key] ?? []
-  const fit = Math.min(size.w / (width + 3075), size.h / (height + 2300))
+  // On very wide plans the drawing's millimetre margins can be narrower than
+  // the phone's fixed-size dimension labels. Allow 22px per side.
+  const fitWidth = mobile ? Math.max(1, size.w - 44) / width : Infinity
+  const fit = Math.min(fitWidth, size.w / (width + 3075), size.h / (height + 2300))
   const scale = fit * view.zoom
+  // The two dimension lines are 570 mm apart. When they no longer fit, draw
+  // and snap to one total at least 10 screen pixels outside the walls.
+  const compactOffset = mobile && 570 * scale < 12 ? Math.max(900, 10 / scale) : 0
+  const ticks = snapPoints(plan, compactOffset)
 
   useLayoutEffect(() => {
     if (!active) return
@@ -237,7 +244,7 @@ export function useDrawing({ active, dimensions, plan, address, toggleDoor }) {
       onPointerDown: down, onPointerMove: move, onPointerUp: release,
       onPointerCancel: release, onLostPointerCapture: release,
       viewBox: [view.x - size.w / (2 * scale), view.y - size.h / (2 * scale), size.w / scale, size.h / scale].join(' ') },
-    ruler, setRuler, measurements, draft, remove, selected, preview, deleteSelected, scale, zoom: view.zoom,
+    ruler, setRuler, measurements, draft, remove, selected, preview, deleteSelected, scale, compactOffset, zoom: view.zoom,
     changeZoom,
   }
 }

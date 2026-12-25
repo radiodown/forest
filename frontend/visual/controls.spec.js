@@ -70,10 +70,10 @@ for (const [width,height,icons] of [[320,720,false],[360,800,true],[1440,900,fal
     await expect(button('세대 옵션').locator('.button-count')).toHaveText('1')
     await checkZoom(page,icons)
     if (!icons && width<680) {
-      await button('더보기').click()
+      await expect(button('더보기')).toBeHidden()
       await button('가구 표시').click()
       await button('가구 표시 닫기').click()
-      await expect(button('더보기')).toBeFocused()
+      await expect(button('가구 표시')).toBeFocused()
     }
     await button('실내 탐색').click()
     await expect(page.locator('.unit-rooms label > span')).toHaveText('거실')

@@ -3,7 +3,7 @@ import {
   Box, Building2, ChevronRight, DraftingCompass, House, Keyboard, Layers, Maximize, Minimize,
   MapPin, PanelLeft, Settings,
 } from 'lucide-react'
-import { Dialog, IconButton, IconButtons, StatusBar, TypeIcon } from './Controls.jsx'
+import { BalconyChoice, Dialog, IconButton, IconButtons, StatusBar, TypeIcon } from './Controls.jsx'
 import { Explorer, modes } from './Explorer.jsx'
 import { complex } from './complex/complex.js'
 import { migrateFavorites } from './favorites.js'
@@ -342,11 +342,49 @@ function Workbench({ theme, setTheme }) {
     return () => window.removeEventListener('keydown', shortcut)
   }, [showShortcuts, mobile])
 
+  const currentViewer = home && viewerProps(home)
+  const path = !inSettings && !inMyHome && (!mobile || active.typeId) && <div className="path">
+    {!mobile && <span className="complex-path"><Layers size={15} />{complex.name}<ChevronRight size={13} /></span>}
+    {active.typeId ? <>
+      {home ? <div className="home-choice">
+        {showingPlan ? <DraftingCompass size={15} /> : <Box size={15} />}
+        <select aria-label="동" value={home.buildingId}
+          onChange={e => chooseHome(active.typeId, { ...home, buildingId:e.target.value })}>
+          {complex.buildings.filter(b => b.typeIds.includes(active.typeId)).map(b =>
+            <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <select aria-label="호 라인" value={home.line}
+          onChange={e => chooseHome(active.typeId, { ...home, line:Number(e.target.value) })}>
+          {complex.buildings.find(b => b.id === home.buildingId).placements
+            .filter(p => p.typeId === active.typeId).map(p =>
+              <option key={p.line} value={p.line}>{p.line}호{!mobile && ' 라인'}</option>)}
+        </select>
+        <select aria-label="층" value={home.floor}
+          onChange={e => chooseHome(active.typeId, { ...home, floor:Number(e.target.value) })}>
+          {Array.from({length:home.lastFloor-home.firstFloor+1}, (_,i) => i+home.firstFloor)
+            .map(n => <option key={n} value={n}>{n}층</option>)}
+        </select>
+      </div> : modes[mode].label}
+      {mobile && currentViewer?.expansion
+        ? <BalconyChoice expanded={currentViewer.expansion[0]} onChange={currentViewer.expansion[1]}/>
+        : <><ChevronRight size={13} /><TypeIcon id={active.typeId} />{active.name}</>}
+      {hasModel(active.typeId) && <button className="switch-unit-view"
+        onClick={() => showingPlan ? onOpen(active.typeId) : onPlan(active.typeId)}>
+        {showingPlan ? <><Box size={14} />3D</> : <><DraftingCompass size={14} />도면</>}
+      </button>}
+    </> : active.id === site3D.id ? <><Box size={15}/>{site3D.name}</> :
+      <>
+        {floors[site.floor].title}<ChevronRight size={13}/>
+        {site.place ? <><MapPin size={14}/>{site.place.name}</> : site.detail ? '커뮤니티' :
+          <button onClick={() => onSelect(building)}><Building2 size={15} />{building.name}</button>}
+      </>
+    }
+  </div>
   const tabList = <Tabs {...{ tabs, active, dispatch }} />
   return (
     <IconButtons value={iconButtons}>
       <TitleBar theme={theme} visible={visible} toggleSidebar={toggleSidebar}>
-        {mobile ? tabList : <Search inputRef={searchInput} {...{ complex, onOpen, onPlan, onPlace, onSelect }}/>}
+        {mobile ? <>{tabList}{path}</> : <Search inputRef={searchInput} {...{ complex, onOpen, onPlan, onPlace, onSelect }}/>}
       </TitleBar>
       <div className={compact ? 'body compact' : 'body'}>
         <nav aria-label="탐색 도구">
@@ -371,41 +409,7 @@ function Workbench({ theme, setTheme }) {
         </Sidebar>
         <main>
           {!mobile && tabList}
-          {!inSettings && !inMyHome && <div className="path">
-            <span className="complex-path"><Layers size={15} />{complex.name}<ChevronRight size={13} /></span>
-            {active.typeId ? <>
-              {home ? <div className="home-choice">
-                {showingPlan ? <DraftingCompass size={15} /> : <Box size={15} />}
-                <select aria-label="동" value={home.buildingId}
-                  onChange={e => chooseHome(active.typeId, { ...home, buildingId:e.target.value })}>
-                  {complex.buildings.filter(b => b.typeIds.includes(active.typeId)).map(b =>
-                    <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-                <select aria-label="호 라인" value={home.line}
-                  onChange={e => chooseHome(active.typeId, { ...home, line:Number(e.target.value) })}>
-                  {complex.buildings.find(b => b.id === home.buildingId).placements
-                    .filter(p => p.typeId === active.typeId).map(p =>
-                      <option key={p.line} value={p.line}>{p.line}호 라인</option>)}
-                </select>
-                <select aria-label="층" value={home.floor}
-                  onChange={e => chooseHome(active.typeId, { ...home, floor:Number(e.target.value) })}>
-                  {Array.from({length:home.lastFloor-home.firstFloor+1}, (_,i) => i+home.firstFloor)
-                    .map(n => <option key={n} value={n}>{n}층</option>)}
-                </select>
-              </div> : modes[mode].label}
-              <ChevronRight size={13} /><TypeIcon id={active.typeId} />{active.name}
-              {hasModel(active.typeId) && <button className="switch-unit-view"
-                onClick={() => showingPlan ? onOpen(active.typeId) : onPlan(active.typeId)}>
-                {showingPlan ? <><Box size={14} />3D</> : <><DraftingCompass size={14} />도면</>}
-              </button>}
-            </> : active.id === site3D.id ? <><Box size={15}/>{site3D.name}</> :
-              <>
-                {floors[site.floor].title}<ChevronRight size={13}/>
-                {site.place ? <><MapPin size={14}/>{site.place.name}</> : site.detail ? '커뮤니티' :
-                  <button onClick={() => onSelect(building)}><Building2 size={15} />{building.name}</button>}
-              </>
-            }
-          </div>}
+          {!mobile && path}
           <section id="workspace" role="tabpanel" aria-labelledby={'tab-' + active.id}>
             <SitePanels saved={siteView} {...{active,complex,building,siteStatus,mobilePanel,onSelect,onLine,onOutlook,showLifts,setShowLifts}}
               onUnit={row=>onLine(row,unitTab)} onShowPlan={() => openTab(overview)}>
@@ -414,10 +418,11 @@ function Workbench({ theme, setTheme }) {
               </Suspense>
             </SitePanels>
             {tabs.filter(tab => tab.kind === 'plan').map(tab =>
-              <PlanViewer key={tab.id} active={active.id === tab.id} {...viewerProps(selectedHome(tab.typeId))}
+              <PlanViewer key={tab.id} mobile={mobile} active={active.id === tab.id}
+                {...(active.id === tab.id ? currentViewer : viewerProps(selectedHome(tab.typeId)))}
                 unit={findType(tab.typeId)} />)}
             {showingModel && <Suspense fallback={inSettings ? null : <p role="status">{view.typeId} 3D 뷰어를 불러오는 중…</p>}>
-              <UnitViewer key={view.typeId} hidden={inSettings} {...viewerProps(home)} furnishing={furnishingFor(view.typeId)}
+              <UnitViewer key={view.typeId} mobile={mobile} hidden={inSettings} {...currentViewer} furnishing={furnishingFor(view.typeId)}
                 siteView={siteView} indoorFov={indoorFov} startRoom={arrival?.tabId === view.id ? arrival.room : undefined}
                 onPlan={() => onPlan(view.typeId)} />
             </Suspense>}

@@ -437,7 +437,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
         const v = world(x,y??(options.cutaway?800:1650),z).project(outside)
         return [(v.x+1)*width/2,(1-v.y)*height/2]
       }
-      ui.labels(project)
+      ui.labels(project, outside.zoom)
     }
     ui.status(inside,focus,nearby?.isOpen,socket,!!nearby?.opening)
     if (inside && !sceneryAsked) openWindows()

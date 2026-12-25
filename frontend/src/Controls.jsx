@@ -35,19 +35,21 @@ function ButtonHint({ anchor, children }) {
   </span>, document.body)
 }
 
-export function IconButton({ label, text = label, tooltip = label, icon: Icon, size = 18,
+export function IconButton({ label, text = label, caption, tooltip = label, icon: Icon, size = 18,
   count = 0, className = '', ...props }) {
   const icons = useContext(IconButtons)
-  const hint = icons || tooltip !== text ? tooltip : undefined
+  const visibleText = caption || (!icons && text)
+  const hint = tooltip !== visibleText ? tooltip : undefined
   const [anchor, setAnchor] = useState(null)
   const hide = () => setAnchor(null)
   return (
     <button type="button" className={('icon-button ' + className).trim()} aria-label={label}
-      data-text={!icons || undefined} aria-description={tooltip !== label ? tooltip : undefined}
+      data-text={!icons || undefined} data-caption={caption || undefined} aria-description={tooltip !== label ? tooltip : undefined}
       onPointerEnter={e=>{ if (e.pointerType === 'mouse') setAnchor(e.currentTarget) }}
       onFocus={e=>{ if (e.currentTarget.matches(':focus-visible')) setAnchor(e.currentTarget) }}
       onPointerLeave={hide} onPointerDown={hide} onBlur={hide} onKeyDown={hide} {...props}>
-      {icons ? <Icon size={size} aria-hidden="true" /> : text}
+      {icons && <Icon size={size} aria-hidden="true" />}
+      {visibleText}
       {count > 0 && <b className="button-count" aria-hidden="true">{count}</b>}
       {anchor && hint && !props.disabled && <ButtonHint anchor={anchor}>{hint}</ButtonHint>}
     </button>

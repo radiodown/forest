@@ -317,34 +317,6 @@
   .plan-options, .plan-view .plan-layers { font-size: 11px; }
   .plan-view .plan-layers .layer-heading svg:last-child { display: none; }
 }
-@media (max-width: 680px), (pointer: coarse) and (max-height: 540px) {
-  /* The drawing fills the screen. Equal padding keeps the fitted plan in the
-     middle, clear of the bars, while a zoomed plan runs on behind them. */
-  #workspace .plan-stage { inset: 0; }
-  #workspace .drawing { overflow: visible; padding-block: calc(var(--float-top) + 52px); }
-  #workspace .plan-options { top: calc(var(--float-top) + 6px); }
-  .plan-view .plan-layers { --layer-top: 6px; }
-  #workspace .plan-tools { bottom: 8px; }
-  #workspace .area-summary { top: auto; bottom: 56px; }
-  /* A spread shadow pads the label without changing the length of the scale. */
-  #workspace .plan-scale { bottom: 124px; left: 16px; background: var(--tool); border-radius: 1px; box-shadow: 0 0 0 5px var(--tool); }
-  #workspace .plan-warning { top: calc(var(--float-top) + 50px); }
-  #workspace .measure-hint { bottom: 122px; }
-  .plan-view .plan-options > button:enabled:hover { background: var(--active); }
-  #workspace .plan-view .paid-panel { height: 35cqh; }
-  #workspace [data-paid="true"] .plan-tools { bottom: calc(35cqh + 15px); }
-  #workspace [data-paid="true"] .plan-stage { bottom: calc(35cqh + 61px - var(--float-top) - 52px); }
-}
-@media (max-height: 540px) and ((max-width: 680px) or (pointer: coarse)) {
-  #workspace .plan-stage { inset: calc(var(--float-top) + 4px) 0 50px; }
-  #workspace .drawing { padding-block: 0; }
-  #workspace .area-summary { bottom: 8px; }
-  #workspace .measure-hint { bottom: 56px; }
-  #workspace [data-paid="true"] .paid-panel { top: calc(var(--float-top) + 50px); height: auto; }
-  #workspace [data-paid="true"] .plan-stage { right: calc(clamp(236px,43cqw,316px) + 12px); bottom: 50px; }
-  #workspace [data-paid="true"] .plan-tools { bottom: 8px; }
-}
-
 .plan-options .balcony-choice, .plan-options .icon-button {
   background: var(--tool);
   border: 1px solid var(--border);
@@ -367,18 +339,76 @@
   .plan-options .balcony-choice label { padding-inline: 4px; }
   .plan-options button.icon-button[data-text] { padding-inline: 3px; }
 }
-@media (max-width: 680px) and (min-height: 541px) {
-  /* Keep the zoom controls beside the measurements, clear of the dimension lines. */
-  #workspace .area-summary { width: min(320px, 100% - 68px); }
-  #workspace .plan-tools { left: calc(50% - 26px); }
-  .plan-view[data-paid="true"] .view-zoom { bottom: calc(35cqh + 15px); }
-  @container viewer (width < 370px) {
-    .area-summary span { flex-direction: column; align-items: center; }
-    .area-summary :is(.area-official, .area-estimate) { flex-direction: column; gap: 0; padding: 1px; }
-    #workspace .measure-hint { bottom: 139px; left: calc(50% - 26px); }
-    #workspace .plan-scale { bottom: 145px; }
+.plan-controls, .measure-actions { display: contents; }
+@media (max-width: 680px), (pointer: coarse) and (max-height: 540px) {
+  /* The drawing's content box determines the fitted scale. Keep its centre
+     fixed so measurement coordinates and gestures stay aligned. */
+  #workspace .plan-stage { inset: 0; }
+  #workspace .drawing { overflow: visible; padding-block: calc(var(--tools-bottom) + 126px); }
+  .plan-view .viewer-dock :is(.plan-options,.plan-tools,.plan-layers) { display: contents; }
+  .plan-view .viewer-dock .plan-layers .layer-heading svg:first-child { display: block; color: inherit; margin: 0; transform: none; }
+  .plan-view .room-names { font-weight: 600; }
+  .viewer-dock .layer-dropdown {
+    position: absolute;
+    bottom: calc(100% + 7px);
+    right: 0;
+    max-height: calc(100cqh - var(--float-top) - var(--above-tools) - 8px);
   }
-}
-@media (max-height: 540px) and ((max-width: 680px) or (pointer: coarse)) {
-  .plan-view[data-paid="true"] .view-zoom { right: calc(clamp(236px,43cqw,316px) + 16px); }
+  #workspace .area-summary {
+    inset: auto auto var(--above-tools) 8px;
+    grid-template-columns: 1fr;
+    width: var(--dock-width);
+    padding: 5px;
+    gap: 2px;
+    font-size: 13px;
+    border-radius: 12px;
+    box-shadow: var(--float-shadow);
+  }
+  .area-summary button:is(.area-estimate,.area-official,.area-floors) {
+    flex-direction: row;
+    padding: 8px 25px 8px 7px;
+    min-height: 38px;
+  }
+  .area-summary button > svg { right: 6px; }
+  .area-summary .area-floors { grid-template-columns: 1fr; gap: 8px; border-top: 1px solid var(--border); }
+  .area-summary span { flex-direction: row; }
+  .area-summary strong { font-size: 13px; }
+  #workspace .plan-warning { top: calc(var(--float-top) + 6px); left: 8px; font-size: 12px; }
+  #workspace .plan-scale {
+    left: 14px;
+    bottom: calc(var(--above-tools) + 7px);
+    padding-block: 2px;
+    background: var(--editor);
+    border-radius: 2px;
+    box-shadow: 0 0 0 4px var(--editor);
+  }
+  .plan-scale span, .plan-view:has(.measure-hint,.measure-actions) .plan-scale { display: none; }
+  .plan-tools .measure-actions {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 7px);
+    display: flex;
+    padding: 2px;
+    border: 1px solid var(--border);
+    background: var(--tool);
+    border-radius: 10px;
+  }
+  .measure-actions button.icon-button { width: 36px; height: 34px; }
+  #workspace .measure-hint {
+    inset: auto auto var(--above-tools) 8px;
+    padding: 9px 7px;
+    height: 40px;
+    align-content: center;
+    transform: none;
+  }
+  #workspace .plan-view:has(.area-summary,.paid-panel,.layer-dropdown:not([hidden])) :is(.plan-scale,.measure-actions,.measure-hint) { display: none; }
+  #workspace .plan-view .paid-panel { inset: auto 60px var(--above-tools) 8px; width: auto; max-width: 370px; height: 36cqh; }
+  @media (max-height: 540px) {
+    #workspace .drawing { padding-block: max(var(--above-tools),var(--float-top)); }
+    #workspace .plan-view .paid-panel {
+      inset: calc(var(--float-top) + 6px) 60px var(--above-tools) auto;
+      height: auto;
+      width: min(318px, 100% - 68px);
+    }
+  }
 }

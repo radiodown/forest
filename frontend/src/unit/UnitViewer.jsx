@@ -114,7 +114,7 @@ function Help({address,plan,wall,selection,close}) {
 const defaultLight={date:'2026-05-15',minutes:660}
 
 // startRoom: begin inside this room instead of above the plan.
-export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,expansion,furnishing,options:[selection,change],onPlan,toggledDoors,toggleDoor}) {
+export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startRoom,expansion,furnishing,options:[selection,change],onPlan,toggledDoors,toggleDoor}) {
   const [expanded,setExpanded] = expansion
   const {address,wallData,wall,plan} = usePlan(home,expanded,true,selection)
   const { rooms } = plan
@@ -197,7 +197,7 @@ export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,exp
         lastView.current={inside,room,open,socket,sash}
         setStatus(lastView.current)
       },
-      labels(project) {
+      labels(project,zoom) {
         // Measure before moving any buttons to avoid repeated layout during rotation.
         if (!labels.current) return
         const buttons = Array.from(labels.current.children, el=>({
@@ -205,9 +205,16 @@ export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,exp
         }))
         const pins=labels.current.dataset.power==='true'
         const width=labels.current.clientWidth
+        const height=labels.current.clientHeight
+        const compact=!pins && labels.current.dataset.mobile==='true'
         const placed = []
         for (const {el,w,h} of buttons) {
           const [center,y]=project(+el.dataset.x,+el.dataset.z,el.dataset.y && +el.dataset.y)
+          if (compact && ((zoom<1.4 && !el.hasAttribute('data-main-room')) ||
+            center<w/2 || center>width-w/2 || y<h/2 || y>height-h/2)) {
+            el.style.visibility='hidden'
+            continue
+          }
           // Closely spaced outlets can share a wall. Move the pin by the
           // smallest amount that keeps both targets clickable.
           let x,z,distance=Infinity
@@ -268,6 +275,18 @@ export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,exp
     }
   },[address,home.typeId,home.mirrored,expanded,wall,waiting,attempt])
 
+  const lens = inside && projection && <>
+      <label className="unit-fov">시야각
+        <input type="range" min={minFov} max={maxFov} value={projection.degrees}
+          aria-label="시야각" aria-valuetext={projection.degrees+'도'}
+          onChange={e=>viewer.current.setFov(e.target.valueAsNumber)}/>
+        <span className="measurement">{projection.degrees}°</span>
+      </label>
+      <button className="unit-auto" aria-label="시야각 자동 맞춤" aria-pressed={projection.auto}
+        onClick={()=>viewer.current.setFov(null)}>자동</button>
+    </>
+  const help = <IconButton ref={infoButton} label="집 둘러보기 도움말" text="도움말" icon={Info} onClick={()=>setInfo(true)}/>
+
   return <div className="unit-view" hidden={hidden} data-type={plan.key} data-inside={inside} data-panel={!!panel && ready}
     data-docked={ready && inspectPower}
     data-ceiling={room.endsWith('우물천장')}
@@ -284,9 +303,10 @@ export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,exp
       }
     }}>
     <div className="unit-canvas" ref={host}/>
-    <div className="unit-labels" ref={labels} data-power={inspectPower} aria-hidden={!ready||inside||(!names&&!inspectPower)}>
+    <div className="unit-labels" ref={labels} data-power={inspectPower} data-mobile={mobile} aria-hidden={!ready||inside||(!names&&!inspectPower)}>
       {inspectPower ? <SocketPins {...{sockets,locate}}/> : rooms.map(r=>
         <button key={r.room} data-x={r.x} data-z={r.y} onClick={()=>watch(r.room)}
+          data-main-room={/^(거실|주방|현관|침실 \d+|욕실 \d+|알파룸)$/.test(r.room) || undefined}
           title={r.room+' · 약 '+r.area.toFixed(1)+' m² · 원도 치수'}>
           {r.room}{(primary.includes(r.room)||r.room.startsWith('욕실')) &&
             <small>{r.area.toFixed(1)} m²</small>}
@@ -299,44 +319,55 @@ export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,exp
       <button onClick={()=>setAttempt(n=>n+1)}>다시 시도</button>
       <button onClick={onPlan}>{plan.key} 도면 열기</button>
     </div> : !ready ? <p className="unit-loading" role="status">{plan.key} 공간을 구성하는 중…</p> : <>
-      <div className="unit-bar unit-mode">
-        <IconButton label="입체 평면도" text="평면도" icon={Box} aria-pressed={!inside} onClick={()=>viewer.current.overview()}/>
-        <IconButton label="실내 탐색" text="실내" icon={Footprints} aria-pressed={inside} onClick={()=>watch(room)}/>
-        {inside && projection && <>
-          <label className="unit-fov">시야각
-            <input type="range" min={minFov} max={maxFov} value={projection.degrees}
-              aria-label="시야각" aria-valuetext={projection.degrees+'도'}
-              onChange={e=>viewer.current.setFov(e.target.valueAsNumber)}/>
-            <span className="measurement">{projection.degrees}°</span>
+      <div className="unit-navigation">
+        <div className="unit-bar unit-mode">
+          <IconButton label="입체 평면도" text="평면도" icon={Box} aria-pressed={!inside} onClick={()=>viewer.current.overview()}/>
+          <IconButton label="실내 탐색" text="실내" icon={Footprints} aria-pressed={inside} onClick={()=>watch(room)}/>
+          {!mobile && lens}
+        </div>
+        <div className="unit-bar unit-rooms" role="group" aria-label="실내 바로가기">
+          {shortcuts.filter(name=>name===feature || name===windowSeat || plan.rooms.some(r=>r.room===name)).map(name=>
+            <button key={name} aria-pressed={inside&&name===room} onClick={()=>watch(name)}>{name}</button>)}
+          <label>
+            <MapPin size={15}/><span>{inside ? room : '공간 선택'}</span><ChevronDown size={15}/>
+            <select value={inside ? room : ''} aria-label="공간 선택" onChange={e=>watch(e.target.value)}>
+              <option value="" disabled>공간 선택</option>
+              {plan.installation.ceiling.filter(isTray).map(t=><option key={t.room+' 우물천장'}>{t.room} 우물천장</option>)}
+              <option>{windowSeat}</option>
+              {plan.selection.kitchen && <option>주방 상부장</option>}
+              {feature==='주방 장식장' && <option>{feature}</option>}
+              {detailViews.map(name=><option key={name}>{name}</option>)}
+              {plan.rooms.map(({room})=><option key={room}>{room}</option>)}
+            </select>
           </label>
-          <button className="unit-auto" aria-label="시야각 자동 맞춤" aria-pressed={projection.auto}
-            onClick={()=>viewer.current.setFov(null)}>자동</button>
-        </>}
+        </div>
+        {mobile && help}
       </div>
-      <div className="unit-bar unit-options" onBlur={e=>{
+      {mobile && lens && <div className="unit-bar unit-lens">{lens}</div>}
+      <div className={mobile ? "unit-options viewer-dock" : "unit-bar unit-options"} onBlur={e=>{
         if (more && !e.currentTarget.contains(e.relatedTarget)) setMore(false)
       }}>
-        <BalconyChoice expanded={expanded} onChange={setExpanded}/>
-        <PaidButton plan={plan} buttonRef={paidButton} open={panel==='paid'}
+        {!mobile && <BalconyChoice expanded={expanded} onChange={setExpanded}/>}
+        <PaidButton plan={plan} caption={mobile && '옵션'} buttonRef={paidButton} open={panel==='paid'}
           onClick={()=>{setMore(false);setPanel(panel==='paid'?null:'paid')}}/>
         <button className="unit-more" ref={moreButton} aria-expanded={more} aria-controls="unit-extra"
           onClick={()=>setMore(!more)}>더보기<ChevronDown size={14}/></button>
         <div id="unit-extra" className="unit-extra" onClick={()=>{ if (more) closeMore() }}>
-          <IconButton ref={finishButton} label="마감재" count={finishCount} icon={SwatchBook}
+          <IconButton ref={finishButton} label="마감재" caption={mobile && '마감재'} count={finishCount} icon={SwatchBook}
             tooltip={finishCount ? `마감재 · ${finishCount}개 선택` : '마감재'}
             aria-expanded={panel==='finishes'} aria-controls={panel==='finishes'?'unit-materials':undefined}
             onClick={()=>setPanel(panel==='finishes'?null:'finishes')}/>
-          <IconButton ref={panelButton} label="가구 표시" text="가구" icon={Armchair} aria-expanded={panel==='furniture'}
+          <IconButton ref={panelButton} label="가구 표시" caption={mobile && '가구'} text="가구" icon={Armchair} aria-expanded={panel==='furniture'}
             aria-controls={panel==='furniture'?'unit-furniture':undefined} onClick={()=>setPanel(panel==='furniture'?null:'furniture')}/>
-          <IconButton ref={powerButton} label="전기·통신" text="전기" tooltip="전기·통신 · 콘센트와 분전반 위치" icon={Plug}
+          <IconButton ref={powerButton} label="전기·통신" caption={mobile && '전기'} text="전기" tooltip="전기·통신 · 콘센트와 분전반 위치" icon={Plug}
             aria-expanded={inspectPower} aria-controls={inspectPower?'unit-power':undefined}
             onClick={()=>{setOnly(false);setPanel(inspectPower?null:'power')}}/>
-          {inside ? <IconButton label="미니맵" icon={Map} aria-pressed={map} onClick={()=>setMap(!map)}/> : <>
-            <IconButton label={cutaway?'벽 세우기':'벽 낮추기'} icon={BrickWall}
+          {inside ? <IconButton label="미니맵" caption={mobile && '미니맵'} icon={Map} aria-pressed={map} onClick={()=>setMap(!map)}/> : <>
+            <IconButton label={cutaway?'벽 세우기':'벽 낮추기'} icon={BrickWall} caption={mobile && '벽'} aria-pressed={!cutaway}
               onClick={()=>setCutaway(!cutaway)}/>
-            {!inspectPower && <IconButton label="공간 이름과 면적" text="공간 이름" icon={Tags} aria-pressed={names} onClick={()=>setNames(!names)}/>}
+            {!inspectPower && <IconButton label="공간 이름과 면적" caption={mobile && '이름'} text="공간 이름" icon={Tags} aria-pressed={names} onClick={()=>setNames(!names)}/>}
           </>}
-          <IconButton ref={infoButton} label="집 둘러보기 도움말" text="도움말" icon={Info} onClick={()=>setInfo(true)}/>
+          {!mobile && help}
         </div>
       </div>
       {panel==='paid' && <PaidPanel {...{plan,change}} expand={()=>setExpanded(true)} close={closePanel}/>}
@@ -357,7 +388,7 @@ export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,exp
           창밖 풍경을 불러오지 못했습니다. <button onClick={()=>viewer.current.openWindows()}>다시 시도</button>
         </> : <>
           추정 풍경 · 실제 조망과 다를 수 있음
-          <small>지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · 지형 Copernicus DEM</small>
+          {!mobile && <small>지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · 지형 Copernicus DEM</small>}
         </>}
       </p>}
       {inside && <MovePad viewer={viewer}/>}
@@ -365,22 +396,6 @@ export default function UnitViewer({hidden,home,siteView,indoorFov,startRoom,exp
         {sash?<MoveHorizontal size={16}/>:open?<DoorClosed size={16}/>:<DoorOpen size={16}/>}
         {sash?(open?'내창 닫기':'내창 열기'):blocked?'한 걸음 물러나세요':open?'문 닫기':'문 열기'} <kbd>F</kbd>
       </button>}
-      <div className="unit-bar unit-rooms" role="group" aria-label="실내 바로가기">
-        {shortcuts.filter(name=>name===feature || name===windowSeat || plan.rooms.some(r=>r.room===name)).map(name=>
-          <button key={name} aria-pressed={inside&&name===room} onClick={()=>watch(name)}>{name}</button>)}
-        <label>
-          <MapPin size={15}/><span>{inside ? room : '공간 선택'}</span><ChevronDown size={15}/>
-          <select value={inside ? room : ''} aria-label="공간 선택" onChange={e=>watch(e.target.value)}>
-            <option value="" disabled>공간 선택</option>
-            {plan.installation.ceiling.filter(isTray).map(t=><option key={t.room+' 우물천장'}>{t.room} 우물천장</option>)}
-            <option>{windowSeat}</option>
-            {plan.selection.kitchen && <option>주방 상부장</option>}
-            {feature==='주방 장식장' && <option>{feature}</option>}
-            {detailViews.map(name=><option key={name}>{name}</option>)}
-            {plan.rooms.map(({room})=><option key={room}>{room}</option>)}
-          </select>
-        </label>
-      </div>
     </>}
     {info && <Help {...{address,plan,wall}} selection={layout.finishes} close={()=>{
       setInfo(false)

@@ -185,6 +185,10 @@
 .unit-socket-pin .unit-socket-icon { border: 1px solid white; box-shadow: 0 1px 4px #0006; }
 .unit-socket-pin:is(:hover,:focus-visible) { z-index: 1; }
 .unit-socket-pin:is(:hover,:focus-visible) .unit-socket-icon { scale: 1.25; }
+.unit-navigation { display: contents; }
+.unit-extra { display: contents; }
+.unit-options .unit-more { display: none; }
+@media not ((max-width: 680px) or ((pointer: coarse) and (max-height: 540px))) {
 /* Move controls clear of every panel. Only docked panels resize the 3D view. */
 .unit-view[data-panel="true"] { --side: 332px; --sheet: 0px; }
 .unit-view:has(.paid-panel) { --side: 386px; }
@@ -271,14 +275,6 @@
 @container unit (height < 400px) and (width < 390px) {
   .unit-map { display: none; }
 }
-@media (max-width: 680px), (pointer: coarse) and (max-height: 540px) {
-  /* The view now runs the full height of the screen, so a smaller share leaves
-     the panel as tall as before and more of the home in sight. */
-  @container unit (width < 710px) and (height >= 410px) {
-    .unit-view[data-panel="true"] > * { --sheet: 38cqh; }
-  }
-}
-
 .unit-options .balcony-choice { padding-right: 4px; border-right: 1px solid var(--border); }
 .unit-options .balcony-choice label { padding-inline: 8px; }
 .unit-rooms label { min-width: 0; }
@@ -306,8 +302,6 @@
   .unit-mode .unit-fov input { width: 48px; }
 }
 
-.unit-extra { display: contents; }
-.unit-options .unit-more { display: none; }
 @container unit (width < 535px) {
   .unit-options:has([data-text]) { z-index: 2; }
   .unit-options:has([data-text]) .unit-more { display: flex; padding-inline: 5px; }
@@ -328,4 +322,112 @@
     gap: 3px;
   }
   .unit-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+}
+}
+@media (max-width: 680px), (pointer: coarse) and (max-height: 540px) {
+  .unit-view {
+    --edge: 8px;
+    --above-nav: calc(var(--above-tools) + 50px);
+    --panel-height: min(36cqh, 360px);
+    --side: 0px;
+    --sheet: 0px;
+  }
+  .unit-view .unit-navigation {
+    bottom: var(--above-tools);
+    height: 44px;
+    font-size: 13px;
+  }
+  .unit-navigation :is(.unit-mode,.unit-rooms) { display: contents; }
+  .unit-navigation .unit-rooms > button { display: none; }
+  .unit-navigation .unit-rooms label {
+    flex: 1;
+    min-width: 0;
+    padding: 0 5px;
+    margin-inline: 3px;
+    height: 34px;
+    background: var(--hover);
+  }
+  .unit-navigation .unit-rooms label span { overflow: hidden; text-overflow: ellipsis; }
+  .unit-navigation button.icon-button { width: 36px; height: 36px; padding: 0; color: var(--text); }
+  .unit-navigation button.icon-button[data-text] { width: auto; padding-inline: 5px; }
+  .unit-navigation .unit-mode button[aria-pressed="true"] { color: var(--blue); }
+  .unit-labels small { display: none; }
+  .unit-labels button { background: rgb(28 28 30 / 76%); font-size: 12px; padding: 3px 5px; }
+  .unit-lens { left: 8px; top: calc(var(--float-top) + 6px); width: min(320px,100% - 16px); }
+  .unit-lens .unit-fov { flex: 1; min-width: 0; padding: 0 4px; }
+  .unit-lens input { flex: 1; min-width: 0; }
+  .unit-map { top: calc(var(--float-top) + 54px); width: 78px; }
+  .unit-outlook { top: calc(var(--float-top) + 54px); max-width: calc(100% - 102px); word-break: keep-all; }
+  .unit-retry { top: calc(var(--float-top) + 6px); }
+  .unit-view[data-inside="true"] .unit-retry { top: calc(var(--float-top) + 54px); }
+  .move-pad { bottom: var(--above-nav); width: 72px; height: 72px; }
+  .unit-door { bottom: var(--above-nav); padding: 10px; max-width: 116px; white-space: normal; }
+  .unit-door kbd { display: none; }
+  .unit-view :is(.unit-panel,.paid-panel) {
+    inset: auto 60px var(--above-nav) 8px;
+    width: auto;
+    max-width: none;
+    height: var(--panel-height);
+  }
+  .unit-presets { margin-top: 5px; }
+  .unit-item-list { min-height: 72px; }
+  .unit-panel h2, .unit-panel .unit-reset { white-space: nowrap; }
+  .unit-panel .unit-item label, .unit-panel .unit-product { word-break: keep-all; }
+  .unit-view[data-panel="true"] :is(.move-pad,.unit-door) { bottom: calc(var(--above-nav) + var(--panel-height) + 6px); }
+  .unit-view[data-panel="true"] :is(.unit-map,.unit-outlook) { display: none; }
+  .unit-view[data-docked="true"] { --sheet: calc(var(--above-nav) + var(--panel-height)); }
+  .unit-view[data-docked="true"] :is(.unit-canvas,.unit-labels) { inset: var(--float-top) var(--side) var(--sheet) 0; }
+  .unit-socket-pin .unit-socket-icon { width: 16px; height: 16px; }
+  .unit-socket-pin svg { width: 11px; height: 11px; }
+  @container unit (width < 340px) {
+    .unit-navigation button.icon-button:not([data-text]) { width: 32px; }
+    .unit-navigation button.icon-button[data-text] { padding-inline: 4px; }
+    .unit-navigation .unit-rooms label { gap: 2px; font-size: 12px; }
+    .unit-navigation .unit-rooms label svg:first-child { display: none; }
+    .unit-chips { flex-basis: 32px; }
+    .unit-panel { padding: 6px 9px 0; }
+    .unit-panel header { gap: 4px; }
+    .unit-panel h2 { font-size: 13px; }
+    .unit-panel .unit-reset, .unit-panel header .icon-button[data-text] { padding-inline: 1px; }
+    .unit-panel .unit-reset svg { display: none; }
+    .unit-material-list, .unit-item-list { padding-inline: 8px; margin-inline: -8px; }
+  }
+  @media (min-width: 560px) {
+    .unit-view {
+      --above-nav: var(--above-tools);
+      --nav-width: clamp(206px, 100% - 298px, 238px);
+    }
+    .unit-view .unit-navigation {
+      bottom: var(--tools-bottom);
+      height: var(--tools-height);
+      width: var(--nav-width);
+    }
+    .unit-view .viewer-dock {
+      width: min(328px, 100% - var(--nav-width) - 74px);
+      left: calc(var(--nav-width) + 14px);
+    }
+    .unit-view .unit-navigation .icon-button { height: 100%; }
+    .unit-navigation .unit-rooms label svg:first-child { display: none; }
+  }
+  @media (max-height: 540px) {
+    .unit-item-list p { display: none; }
+    .unit-item-tools { padding-top: 1px; }
+    .unit-item { padding-block: 3px; }
+    .unit-panel { padding-top: 4px; }
+    .unit-presets { margin-top: 0; }
+    .unit-map { top: calc(var(--float-top) + 6px); width: 72px; }
+    .unit-outlook { max-width: 230px; }
+    @media (min-width: 560px) {
+      .unit-view { --panel-width: min(320px, 100% - 280px); }
+      .unit-view :is(.unit-panel,.paid-panel) {
+        inset: calc(var(--float-top) + 6px) 60px var(--above-nav) auto;
+        width: var(--panel-width);
+        height: auto;
+      }
+      .unit-view[data-docked="true"] { --side: calc(var(--panel-width) + 64px); --sheet: var(--above-nav); }
+      .unit-view[data-panel="true"] :is(.move-pad,.unit-door) { bottom: var(--above-nav); }
+      .unit-view[data-panel="true"] .unit-door { left: 148px; }
+      .unit-view[data-panel="true"] .unit-lens { width: min(310px,100% - var(--panel-width) - 76px); }
+    }
+  }
 }
