@@ -17,7 +17,8 @@ function ThemePreview({ theme }) {
   )
 }
 
-export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact, setCompact, iconButtons, setIconButtons }) {
+export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact, setCompact, iconButtons, setIconButtons,
+  highQuality, setHighQuality }) {
   return (
     <div className="settings-panel">
       <h1>화면 설정</h1>
@@ -36,6 +37,15 @@ export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact,
           ))}
         </div>
       </fieldset>
+      <h2>3D 그래픽</h2>
+      <label className="setting-row">
+        <span>
+          <span id="quality-label">고품질 모드</span>
+          <small id="quality-description">창으로 드는 햇빛과 바닥 반사, 건물 사이의 음영, 나뭇잎까지 표현해요. 이동 중에는 해상도를 자동으로 조절해요.</small>
+        </span>
+        <input type="checkbox" role="switch" aria-labelledby="quality-label" aria-describedby="quality-description"
+          checked={highQuality} onChange={event => setHighQuality(event.target.checked)} />
+      </label>
       <h2>버튼</h2>
       <label className="setting-row">
         <span>아이콘으로 표시</span>

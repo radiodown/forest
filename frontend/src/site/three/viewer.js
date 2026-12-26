@@ -1,11 +1,12 @@
 import { siteStep, watchZoomLimit } from '../../zoom.js'
 import {
-  Box3, DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Box3, DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   OrthographicCamera, PCFShadowMap, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { perimeter } from '../landscape.js'
 import { createRefiner, shiftProjection } from '../../render/refine.js'
+import { requestShaders, shadersReady } from '../../render/shaders.js'
 import { sunAt } from '../siteMetrics.js'
 import { toWorld } from './geometry.js'
 import { facilityAt, hoverTargets, tintFacility } from './hover.js'
@@ -13,10 +14,12 @@ import { grounds } from './grounds.js'
 import { neighborhood } from './neighborhood.js'
 import { basement, entryPoint, garage } from './basement.js'
 import { places } from './places.js'
-import { attachLifts, facadeTexture, homeWindow, towerGeometry } from './towers.js'
+import { createSkylight } from './skylight.js'
+import { attachLifts, facadeMaterial, facadeTexture, homeWindow, shadowOnly, towerGeometry } from './towers.js'
 
 const rad = Math.PI/180
 const distance = 1350
+const smallPlants = 2
 const clamp = MathUtils.clamp
 // Slightly wider than the real disc of .27 degrees, to stand in for haze.
 const sunRadius = .0065, goldenAngle = Math.PI*(3-Math.sqrt(5))
@@ -40,11 +43,12 @@ export function moveSiteCamera(orbit,keys,seconds) {
   orbit.update()
 }
 
-function sunSource() {
-  const light = new DirectionalLight('#fff3dd',2)
+function sunSource(highQuality) {
+  const light = new DirectionalLight(highQuality ? '#ffeed6' : '#fff3dd',2)
   light.castShadow = true
+  light.shadow.camera.layers.enable(shadowOnly)
   Object.assign(light.shadow.camera,{left:-405,right:405,bottom:-405,top:405,near:80,far:1200})
-  light.shadow.mapSize.set(2048,2048)
+  light.shadow.mapSize.setScalar(highQuality && !matchMedia('(pointer: coarse)').matches ? 4096 : 2048)
   light.shadow.normalBias = .45
   light.shadow.bias = -.00015
   light.shadow.radius = 2
@@ -52,16 +56,24 @@ function sunSource() {
 }
 
 export function createSiteViewer(host, buildings, saved, ui) {
+  const highQuality = !!ui.highQuality
   const renderer = new WebGLRenderer({alpha:true,antialias:true})
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const canvas = renderer.domElement
+  canvas.dataset.quality = highQuality ? 'high' : 'standard'
   canvas.setAttribute('aria-label','단지 3D · WASD 또는 오른쪽 드래그로 이동, Q와 E로 시점 높이 조절, 드래그로 회전, 휠로 확대')
   canvas.tabIndex = 0
   const scene = new Scene()
-  const sky = new HemisphereLight('#edf6ff','#f3eee8',1.8)
-  const sun = sunSource()
+  const sky = highQuality ? new HemisphereLight('#dceeff','#e6dccc',1.8) : new HemisphereLight('#edf6ff','#f3eee8',1.8)
+  const sun = sunSource(highQuality)
+  sun.shadow.camera.layers.enable(smallPlants)
+  const skylight = highQuality ? createSkylight(sky,matchMedia('(pointer: coarse)').matches ? 512 : 1024) : null
+  if (skylight) {
+    for (const layer of [shadowOnly,smallPlants]) skylight.light.shadow.camera.layers.enable(layer)
+    scene.add(skylight.light)
+  }
   const atlas = facadeTexture()
   const floors = new Map()
   scene.add(sky,sun,sun.target)
@@ -75,9 +87,10 @@ export function createSiteViewer(host, buildings, saved, ui) {
   })
   for (const building of buildings) {
     const {geometry,center,anchor,lobbyStart} = towerGeometry(building.id)
-    const mesh = new Mesh(geometry,new MeshLambertMaterial({map:atlas,vertexColors:true}))
+    const mesh = new Mesh(geometry,facadeMaterial(atlas,highQuality))
     mesh.castShadow = mesh.receiveShadow = true
     mesh.name = building.id
+    skylight?.receive(mesh.material)
     scene.add(mesh)
     mesh.userData.building = building.id
     // The tower already supplies the highlight and click action for its lobby.
@@ -94,6 +107,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
   }
   host.prepend(canvas)
   const camera = new OrthographicCamera(-200,200,200,-200,1,3000)
+  camera.layers.enable(smallPlants)
   const orbit = new OrbitControls(camera,canvas)
   orbit.minPolarAngle = .001
   orbit.maxPolarAngle = 82*rad
@@ -115,7 +129,8 @@ export function createSiteViewer(host, buildings, saved, ui) {
   let mode = saved?.mode ?? 'all', transition
   let closeUp = saved?.closeUp ?? false
   let place = places.find(p=>p.id===saved?.place)
-  let removeLifts, facility, restoreTint, hoverFrame, mouse
+  let removeLifts, facility, tinted = true, restoreTint, hoverFrame, mouse
+  let ready = false, hidden = false
   const look = new Vector3()
   const sunlightOffset = new Vector3()
   let lighting, backdrop
@@ -137,8 +152,17 @@ export function createSiteViewer(host, buildings, saved, ui) {
     renderer.shadowMap.needsUpdate = true
   }
   const refiner = createRefiner(renderer,{
-    count:16,
+    count:highQuality ? 24 : 16,
+    // Moving the pointer must not disturb the light of the resting picture.
+    highlight:highQuality ? ()=>{
+      if (!facility && !hover) return false
+      tint(true)
+      renderer.render(scene,camera)
+      return true
+    } : undefined,
     sample(x,y,i,count) {
+      if (highQuality) tint(false)
+      if (i<0) return renderer.render(scene,camera)
       if (sun.visible) placeSun(i<count-1 ? sunRadius*Math.sqrt((i+.5)/(count-1)) : 0,i*goldenAngle)
       shiftProjection(camera,x,y,canvas.width,canvas.height)
       renderer.render(scene,camera)
@@ -148,23 +172,43 @@ export function createSiteViewer(host, buildings, saved, ui) {
     resolution(scale) {
       if (scale===sharpness) return false
       sharpness = scale
+      if (scale===1) camera.layers.enable(smallPlants)
       resizeBuffer()
       return true
     },
   })
   function invalidate() {
     refiner.interrupt()
-    if (!frame) frame = requestAnimationFrame(render)
+    if (ready && !hidden && !frame) frame = requestAnimationFrame(render)
   }
-  function colors() {
+  // Compile the shaders before the first picture. Draw nothing until then.
+  async function prepare() {
+    requestShaders(renderer,scene,camera)
+    if (!await shadersReady(renderer)) return
+    ready = true
+    if (!hidden) render(performance.now())
+    ui.onReady()
+  }
+  function paintTowers() {
     const detail = closeUp && !removeLifts
     for (const [id,{mesh,label}] of towers) {
-      const active = !place && id===selected
-      mesh.material.color.set(active ? detail ? '#e3f0ff' : '#70baff' : id===hover ? '#ffe39b' : '#ffffff')
-      mesh.material.emissive.set(active && !detail ? '#103963' : !active && id===hover ? '#382209' : '#000000')
+      const active = !place && id===selected, lit = tinted && id===hover
+      mesh.material.color.set(active ? detail ? '#e3f0ff' : '#70baff' : lit ? '#ffe39b' : '#ffffff')
+      mesh.material.emissive.set(active && !detail ? '#103963' : !active && lit ? '#382209' : '#000000')
       label.dataset.hover = id===hover
     }
+  }
+  function colors() {
+    paintTowers()
     invalidate()
+  }
+  // Put the highlight on the model, or take it off for a neutral frame.
+  function tint(on) {
+    if (on===tinted) return
+    tinted = on
+    restoreTint?.()
+    restoreTint = on && facility ? tintFacility(facility) : null
+    paintTowers()
   }
   function setLifts(shafts) {
     removeLifts?.()
@@ -180,15 +224,23 @@ export function createSiteViewer(host, buildings, saved, ui) {
   }
   function loadFloor(level,cad) {
     if (level!==(place?.level ?? 'G') || floors.has(level)) return
-    const group = level==='G' ? grounds() : basement(level,cad)
+    const group = level==='G' ? grounds(highQuality,skylight?.receive) : basement(level,cad)
     group.name = level
     floors.set(level,group)
     const meshes = hoverTargets(group)
     if (level==='G') {
+      if (highQuality) group.traverse(mesh=>{
+        if (mesh.isInstancedMesh && (mesh.name==='shrub' || mesh.name==='trunk'))
+          mesh.layers.set(smallPlants)
+      })
       for (const {mesh} of towers.values()) meshes.push(mesh)
       // Add after collecting pick targets so the backdrop never intercepts a click.
       backdrop = neighborhood()
       group.add(backdrop.group)
+    }
+    if (skylight && level==='G') {
+      group.traverse(mesh=>{ if (mesh.isMesh) skylight.receive(mesh.material) })
+      skylight.refresh()
     }
     targets.set(level,meshes)
     scene.add(group)
@@ -204,12 +256,11 @@ export function createSiteViewer(host, buildings, saved, ui) {
     host.dataset.focused = focus
     marker.visible = focus
     const level = place?.level ?? 'G'
-    if (level==='G') loadFloor(level)
     ui.onSheet(floors.has(level) ? '' : level)
     for (const [id,group] of floors) group.visible = id===level
     for (const {mesh} of towers.values()) {
       mesh.visible = level==='G'
-      mesh.material.colorWrite = mesh.material.depthWrite = true
+      mesh.layers.set(0)
     }
     // Reuse the shadow map but concentrate it at the plaza when inspecting
     // details. The light direction and tower shadows remain unchanged.
@@ -219,6 +270,10 @@ export function createSiteViewer(host, buildings, saved, ui) {
     sun.position.copy(sunlightOffset).add(sun.target.position)
     Object.assign(sun.shadow.camera,{left:-reach,right:reach,bottom:-reach,top:reach})
     sun.shadow.camera.updateProjectionMatrix()
+    if (skylight) {
+      skylight.open = level==='G'
+      if (level==='G') skylight.cover(sun.target.position,reach)
+    }
     sun.shadow.normalBias = place ? .039 : .45
     sun.shadow.bias = place ? -.000018 : -.00015
     if (lighting) sunlight(...lighting)
@@ -306,17 +361,26 @@ export function createSiteViewer(host, buildings, saved, ui) {
       camera.getWorldDirection(look)
       for (const {mesh,center} of towers.values()) {
         const visible = (center.x-orbit.target.x)*look.x+(center.z-orbit.target.z)*look.z>1
-        mesh.material.colorWrite = mesh.material.depthWrite = visible
+        mesh.layers.set(visible ? 0 : shadowOnly)
       }
     } else if (closeUp) {
       camera.getWorldDirection(look)
       const depth = look.dot(towers.get(selected).center)
       for (const {mesh,center} of towers.values()) {
         const visible = look.dot(center)>=depth-1
-        mesh.material.colorWrite = mesh.material.depthWrite = visible
+        mesh.layers.set(visible ? 0 : shadowOnly)
       }
     }
-    if (!place?.level) backdrop.orient(camera.getWorldDirection(look))
+    if (!place?.level) {
+      backdrop?.orient(camera.getWorldDirection(look))
+      const span = 400/camera.zoom
+      // A few pixels per crown in a moving overview. Keep the shadows,
+      // then restore trunks and shrubs with the first sharp frame.
+      if (sharpness<1 && span>300) camera.layers.disable(smallPlants)
+      else camera.layers.enable(smallPlants)
+      floors.get('G')?.userData.focusLeaves?.(orbit.target.x,orbit.target.z,span<180 ? Math.max(45,span*.84) : 0)
+    }
+    tint(true)
     renderer.render(scene,camera)
     positionLabels()
     refiner.end(now)
@@ -375,11 +439,39 @@ export function createSiteViewer(host, buildings, saved, ui) {
     move({target:target.toArray(),yaw,polar,zoom},animate)
   }
   function resizeBuffer() {
-    renderer.setPixelRatio(sharpness*Math.min(2,window.devicePixelRatio,Math.sqrt(3000000/(width*height))))
-    renderer.setSize(width,height,false)
+    const ratio = Math.min(2,window.devicePixelRatio,Math.sqrt(3000000/(width*height)))
+    renderer.setDrawingBufferSize(width,height,sharpness*ratio)
+  }
+  // The view stays loaded behind another tab. Give back everything that it
+  // only draws into, more than half of its graphics memory.
+  function hide() {
+    stopMoving()
+    clearHover()
+    hidden = true
+    cancelAnimationFrame(frame)
+    frame = 0
+    refiner.pause()
+    renderer.setDrawingBufferSize(1,1,1)
+    sun.shadow.dispose()
+    renderer.shadowMap.needsUpdate = true
+    // Without another frame, all this would still wait to be carried out.
+    renderer.getContext().flush()
+  }
+  // Follow the size of the view, which is nothing at all behind another tab.
+  // Setting the size clears the canvas, so draw before the browser shows it.
+  function refit() {
+    if (!host.clientWidth || !host.clientHeight) return hide()
+    const resized = host.clientWidth!==width || host.clientHeight!==height
+    // The observer begins with the size that is already in use.
+    if (!resized && !hidden) return
+    hidden = false
+    if (resized) resize()
+    else resizeBuffer()
+    if (!ready || refiner.recall()) return
+    cancelAnimationFrame(frame)
+    render(performance.now())
   }
   function resize() {
-    if (!host.clientWidth || !host.clientHeight) return
     clearHover()
     const first = !width
     width = host.clientWidth
@@ -434,9 +526,11 @@ export function createSiteViewer(host, buildings, saved, ui) {
     const h = altitude*rad
     sunlightOffset.set(direction[0]*Math.cos(h),Math.sin(h),direction[1]*Math.cos(h)).multiplyScalar(640)
     sun.position.copy(sunlightOffset).add(sun.target.position)
-    sun.intensity = 2.25*Math.sqrt(Math.max(0,Math.sin(h)))
-    sky.intensity = 1.1+.8*Math.max(0,Math.sin(h))
+    const elevation = Math.max(0,Math.sin(h))
+    sun.intensity = (highQuality ? 2.85 : 2.25)*Math.sqrt(elevation)
+    sky.intensity = highQuality ? 1.08+.86*elevation : 1.1+.8*elevation
     sun.visible = altitude>0
+    skylight?.update()
     renderer.shadowMap.needsUpdate = true
     invalidate()
   }
@@ -456,25 +550,23 @@ export function createSiteViewer(host, buildings, saved, ui) {
     if (!objects) return
     pointer.set(x*2/width-1,1-y*2/height)
     ray.setFromCamera(pointer,camera)
-    return ray.intersectObjects(objects,false).find(h=>h.object.material.colorWrite)
+    return ray.intersectObjects(objects,false)[0]
   }
   function buildingAt(e) {
     if (place?.level) return
     return hit(e.offsetX,e.offsetY)?.object.userData.building
   }
   function highlight(id,next) {
-    if (next!==facility) {
-      restoreTint?.()
-      facility = next
-      restoreTint = next && tintFacility(next)
-      ui.tooltip.hidden = !next
-      if (next) ui.tooltip.textContent = next.name
-      invalidate()
-    }
-    if (id===hover) return
+    if (next===facility && id===hover) return
+    tint(false)
+    facility = next
     hover = id
+    tint(true)
+    ui.tooltip.hidden = !next
+    if (next) ui.tooltip.textContent = next.name
     canvas.style.cursor = id ? 'pointer' : ''
-    colors()
+    if (!highQuality) invalidate()
+    else if (!frame) refiner.retint()
   }
   function clearHover() {
     cancelAnimationFrame(hoverFrame)
@@ -485,7 +577,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
     hoverFrame = null
     const [x,y] = mouse
     const result = hit(x,y)
-    const plan = !result && !place?.level ? backdrop.planAt(ray) : undefined
+    const plan = !result && !place?.level ? backdrop?.planAt(ray) : undefined
     highlight(result?.object.userData.building,result ? facilityAt(result) : plan)
     if (!facility) return
     const tip = ui.tooltip
@@ -532,6 +624,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
   })
   // Use physical keys so movement also works with a Korean keyboard layout.
   listen('keydown',e=>{
+    if (hidden) return
     if (e.key==='Escape' && removeLifts && !e.defaultPrevented && !e.isComposing &&
       !e.target.closest?.('dialog,[role="menu"]')) return ui.onLifts(false)
     if (!moveKeys.includes(e.code) || e.repeat || e.defaultPrevented ||
@@ -573,12 +666,16 @@ export function createSiteViewer(host, buildings, saved, ui) {
     else return
     e.preventDefault()
   })
-  const observer = new ResizeObserver(resize)
+  const observer = new ResizeObserver(refit)
   observer.observe(host)
   setWindow(ui.home)
+  // Any other floor is built later, once ui.onSheet has put up a loading sign.
+  if (!place?.level) loadFloor('G')
   focusDisplay(closeUp,place)
   if (mode==='free' && saved.id!==selected) mode = closeUp ? 'building' : 'all'
-  resize()
+  refit()
+  sunlight(...ui.light)
+  prepare()
   return {
     select, setLifts, sunlight, frameView, zoomBy, entrance, loadFloor,
     north() {
@@ -604,6 +701,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
       })
       resources.forEach(r=>r.dispose())
       sun.shadow.dispose()
+      skylight?.dispose()
       renderer.dispose()
       // Browsers keep only a few contexts. Return this one right away.
       renderer.forceContextLoss()

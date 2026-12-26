@@ -17,12 +17,15 @@ export const playPads = [[-6,3,13],[6,-2,11],[-2,-7,8]]
 //   areas     hover ellipses: shift from the centre, then both radii
 //   clear     box without random trees: left, top, right, bottom from the centre
 // Moving `at` moves everything drawn from the entry. The ponds and paving of
-// 시그니처필드 and 네이처필드, the daycare buildings, 소광장 and 선큰 are traced
-// from the drawings in three/parks.js, three/plazas.js and landscape.js.
+// 시그니처필드 and 네이처필드 (three/parks.js, landscape.js), the daycare
+// buildings (three/daycare.js), 소광장 and 선큰 (three/plazas.js) are traced
+// from the drawings.
 const field = attrs=>({category:'green',...attrs})
 const play = (name,at,scale,attrs)=>({kind:'play',category:'kids',name,at,scale,
   areas:playPads.map(([x,y,r])=>[x*scale,y*scale,r*scale,r*scale]),...attrs})
-const workout = (name,at,attrs)=>({kind:'workout',category:'sports',name,at,areas:[[0,0,10,7]],...attrs})
+// size: width and height of the pad on the 2D map and the paint under the court.
+const workout = (name,at,[width,height],attrs)=>({kind:'workout',category:'sports',name,at,
+  size:[width,height],areas:[[0,0,width/2,height/2]],...attrs})
 
 export const outdoor = [
   field({name:'시그니처필드',at:[435,412],pin:[-9,5],areas:[[0,0,65,39]],
@@ -44,19 +47,19 @@ export const outdoor = [
 
   {category:'kids',name:'어린이집 1',at:[595,434],note:'216·217동 사이의 지상 1층'},
   {category:'kids',name:'어린이집 2',at:[826,511],note:'207동 지상 1층'},
-  // colors: the roofs of the two towers.
+  // colors: the roofs of the two towers. seesaw: the end it stands at, left if not given.
   play('어린이놀이터 1',[315,533],1,{colors:['#d7863b','#539794'],short:'놀이터 1',note:'201·212동 사이'}),
-  play('어린이놀이터 2',[635,406],1,{colors:['#89a74b','#da6953'],short:'놀이터 2',offset:[-11,-21],note:'217동 옆'}),
+  play('어린이놀이터 2',[635,406],1,{colors:['#89a74b','#da6953'],seesaw:'right',short:'놀이터 2',offset:[-11,-21],note:'217동 옆'}),
   play('어린이놀이터 3',[847,551],1,{colors:['#628aaa','#e0a344'],short:'놀이터 3',note:'205·206동 사이'}),
-  play('유아놀이터',[581,405],.64,{colors:['#db796b','#81adac'],note:'어린이집 1 옆'}),
+  play('유아놀이터',[581,405],.64,{colors:['#db796b','#81adac'],seesaw:'right',note:'어린이집 1 옆'}),
 
-  // mapPad: the coloured pad on the 2D map as left, top, width, height from
-  // the centre. It does not match the 3D court yet, by about 9 m for 1.
-  workout('주민운동시설 1',[344,350],{short:'운동시설 1',pin:[-12,1],mapPad:[-30,-6,38,17],
+  // Read off A5-1019: the equipment drawn at 1 and 3, the open floor inside
+  // the running track at 2.
+  workout('주민운동시설 1',[344,350],[20,14],{short:'운동시설 1',offset:[0,-14],
     note:'214·224동 사이'}),
-  workout('주민운동시설 2',[525.5,549.5],{short:'운동시설 2',pin:[.5,.5],offset:[-20,-7],mapPad:[-28.5,-9.5,42,20],
+  workout('주민운동시설 2',[518,550],[28,16],{short:'운동시설 2',offset:[-12,-7],
     note:'203·210동 사이'}),
-  workout('주민운동시설 3',[732.5,550],{short:'운동시설 3',pin:[.5,0],mapPad:[-21.5,-10,42,20],
+  workout('주민운동시설 3',[733,553],[48,20],{short:'운동시설 3',
     note:'204·205동 사이'}),
 ]
 
@@ -68,7 +71,7 @@ export const shift = ([x,y],[dx,dy])=>[x+dx,y+dy]
 // No random trees in these boxes: left, top, right, bottom. They keep the
 // view into courts and stairs open, and crowns out of glazing and furniture.
 export const clearings = [
-  [375,385,486,441],            // 시그니처필드
+  [375,385,494,441],            // 시그니처필드와 물길 옆 파고라
   [700,451,753,495],            // 네이처필드 연못
   [392,590,507,Infinity],       // 주출입구 1
   [454,542,483,Infinity],       // 근린생활시설 1

@@ -1,16 +1,18 @@
 import {
   BackSide, BoxGeometry, BufferAttribute, CanvasTexture, Color, CubeCamera, CustomBlending, DepthTexture,
   DirectionalLight, FogExp2, Group, HemisphereLight, LinearMipmapLinearFilter, MathUtils, MaxEquation, Mesh,
-  MeshBasicMaterial, MeshLambertMaterial, OneFactor, OrthographicCamera, PCFShadowMap, PlaneGeometry, RepeatWrapping,
+  MeshBasicMaterial, OneFactor, OrthographicCamera, PCFShadowMap, PlaneGeometry, RepeatWrapping,
   SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, TextureLoader, Vector2, Vector3, WebGLCoordinateSystem,
   WebGLCubeRenderTarget, WebGLRenderTarget, ZeroFactor,
 } from 'three'
 import { sunAt } from '../siteMetrics.js'
+import { requestShaders, shadersReady } from '../../render/shaders.js'
 import { homeStack } from '../../unit/stack.js'
 import { grounds } from './grounds.js'
+import { textureFor } from './materials.js'
 import { placeHome, restOfBuilding, stackHeights } from './ownBuilding.js'
 import { surroundings, patchNames } from './surroundings.js'
-import { facadeTexture, floorBase, homeWindow, towerGeometry } from './towers.js'
+import { facadeMaterial, facadeTexture, floorBase, homeWindow, shadowOnly, towerGeometry } from './towers.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import dataURL from '../cad/surroundings.json?url&no-inline'
 import innerURL from '../cad/surroundings-inner.webp'
@@ -169,7 +171,7 @@ const steepest = .15
 // the visitor has walked since, in metres. Reflections use it as well, not the
 // place of their own camera, which can be many metres behind the glass. Draw
 // this after the rooms, so that only the pixels in the windows pay for it.
-function backdrop() {
+function backdrop(sunlight) {
   const mesh = new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({
     vertexShader:`varying vec3 ray;
       void main() {
@@ -177,7 +179,7 @@ function backdrop() {
         gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
         gl_Position.z = gl_Position.w;
       }`,
-    fragmentShader:`uniform samplerCube image; uniform vec3 from; varying vec3 ray;
+    fragmentShader:`uniform samplerCube image; uniform vec3 from; uniform float sunlight, gain; varying vec3 ray;
       void main() {
         vec3 to = normalize(ray), at = to;
         float along = dot(from,to), aside = along*along-dot(from,from);
@@ -187,10 +189,19 @@ function backdrop() {
           at = to+from*near/(sqrt(1.+aside*near*near)-along*near);
         }
         // Edges in the distance would otherwise pick a blurred mipmap.
-        gl_FragColor = vec4(textureGrad(image,at,dFdx(to),dFdy(to)).rgb,1.);
+        vec4 field = textureGrad(image,at,dFdx(to),dFdy(to));
+        if (sunlight>0.) {
+          float haze = .006+.038*(1.-smoothstep(0.,.12,field.a));
+          vec3 outdoor = mix(field.rgb,vec3(.85,.94,1.),haze);
+          // Brighter than the room, but as colourful as the picture itself.
+          float light = dot(outdoor,vec3(.2126,.7152,.0722));
+          vec3 bright = mix(1.-exp(-outdoor*1.9),outdoor*(1.-exp(-light*1.9))/max(light,.001),.6);
+          field.rgb = mix(field.rgb,min(bright,1.),sunlight);
+        }
+        gl_FragColor = vec4(field.rgb*gain,1.);
         #include <colorspace_fragment>
       }`,
-    uniforms:{image:{value:null},from:{value:new Vector3()}},
+    uniforms:{image:{value:null},from:{value:new Vector3()},sunlight:{value:sunlight},gain:{value:1}},
     side:BackSide,depthWrite:false,toneMapped:false,
   }))
   mesh.frustumCulled = false
@@ -207,20 +218,22 @@ const pause = () => new Promise(requestAnimationFrame)
 // picture can then follow the visitor from window to window. The home's own
 // building is too close for a flat picture, so keep it apart, as meshes in
 // the axes of the viewer. Returns null once cancelled.
-export async function openScenery(renderer,home,{plan,date,minutes,size,cancelled=()=>false}) {
+export async function openScenery(renderer,home,{plan,date,minutes,size,highQuality=false,cancelled=()=>false}) {
   const [data,...images] = await loadFiles()
   if (cancelled()) return null
   const {normal} = homeWindow(home), base = floorBase(home.floor,home.buildingId)
   const {toSite} = placeHome(plan,home)
-  const far = new Scene(), near = new Scene()
+  const far = new Scene(), near = new Scene(), copy = new Scene()
+  const lens = new OrthographicCamera(-1,1,1,-1,0,1)
 
   const {direction,altitude} = sunAt(date,minutes)
   const sky = skyAt(altitude)
   // Most homes are up in the evening, few before dawn.
   const night = {strength:1-MathUtils.smoothstep(altitude,-5,3),share:minutes>720 ? .55 : .16}
   const h = Math.max(altitude,0)*rad
-  const beam = [altitude<12 ? '#ffd9ae' : '#fff3dd',2.25*Math.sqrt(Math.sin(h))]
-  const daylight = ['#edf6ff','#f3eee8',
+  const beam = [altitude<12 ? '#ffd9ae' : highQuality ? '#ffeed6' : '#fff3dd',
+    (highQuality ? 2.56 : 2.25)*Math.sqrt(Math.sin(h))]
+  const daylight = highQuality && altitude>0 ? ['#dceeff','#e6dccc',.92+.72*Math.sin(h)] : ['#edf6ff','#f3eee8',
     altitude>0 ? 1.1+.8*Math.sin(h) : MathUtils.mapLinear(Math.max(altitude,-8),-8,0,.16,1.1)]
   function light(parent) {
     const sun = new DirectionalLight(...beam)
@@ -239,6 +252,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
   light(far)
   const sun = light(near)
   sun.castShadow = altitude>0
+  sun.shadow.camera.layers.enable(shadowOnly)
   Object.assign(sun.shadow.camera,{left:-405,right:405,bottom:-405,top:405,near:80,far:1200})
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.normalBias = .45
@@ -253,15 +267,22 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
   }))
   const heaven = dome(sky)
   far.fog = new FogExp2(sky[0],.00011)
-  const facade = neighbourFacade(), town = surroundings(data,pictures,facade,woodland(data,images))
-  lightUp(town.children.find(mesh=>mesh.material.map===facade),'town',night)
+  const facade = neighbourFacade()
+  const town = surroundings(data,pictures,facade,woodland(data,images),highQuality ? textureFor('leaves') : null)
+  lightUp(town.children.find(mesh=>mesh.material?.map===facade),'town',night)
   far.add(heaven,town)
+  requestShaders(renderer,far,lens,true)
   await pause()
+  if (cancelled()) {
+    dispose(far)
+    dispose(near)
+    return null
+  }
   const atlas = facadeTexture()
   let own
   for (const id of Object.keys(envelopes)) {
     const {geometry} = towerGeometry(id)
-    const mesh = new Mesh(geometry,new MeshLambertMaterial({map:atlas,vertexColors:true}))
+    const mesh = new Mesh(geometry,facadeMaterial(atlas,highQuality && !night.strength))
     mesh.castShadow = mesh.receiveShadow = true
     near.add(mesh)
     if (id!==home.buildingId) {
@@ -270,18 +291,32 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
     }
     // The home's own building only casts its shadow here.
     own = geometry
-    mesh.material.colorWrite = mesh.material.depthWrite = false
+    mesh.layers.set(shadowOnly)
   }
-  near.add(grounds())
+  const garden = grounds(highQuality)
+  // The same surroundings serve all rooms of this home. Above the crowns
+  // the coarse foliage is already smaller than a few pixels per sprig.
+  if (highQuality && base<40)
+    garden.userData.focusLeaves(...toSite([plan.width/2000,plan.height/2000]),35)
+  near.add(garden)
+  // Materials only receive shadows while the renderer draws them.
+  const {shadowMap} = renderer, {enabled} = shadowMap
+  shadowMap.enabled = true
+  requestShaders(renderer,near,lens,true)
+  shadowMap.enabled = enabled
   await pause()
+  if (cancelled()) {
+    dispose(far)
+    dispose(near)
+    return null
+  }
 
   const building = new Group()
   const wings = new Mesh(restOfBuilding(own,plan,home,wallLight),
-    new MeshBasicMaterial({map:facadeTexture(),vertexColors:true,toneMapped:false}))
+    new MeshBasicMaterial({map:atlas,vertexColors:true,toneMapped:false}))
   lightUp(wings,'estate',night)
   building.add(homeStack(plan,{...stackHeights(home),light:wallLight}),wings)
 
-  const copy = new Scene(), lens = new OrthographicCamera(-1,1,1,-1,0,1)
   const print = new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
     vertexShader:'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }',
     fragmentShader:`uniform sampler2D image, depth; uniform vec2 range; varying vec2 at;
@@ -309,7 +344,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
     cube.rotation.y = Math.atan2(normal[0],normal[1])
     return cube
   })
-  const view = backdrop(), origin = new Vector3()
+  const view = backdrop(highQuality ? Math.sqrt(Math.sin(h)) : 0), origin = new Vector3()
   let target = null, shaded = false, disposed = false
 
   // The view from a point in viewer millimetres. Draws one side per frame
@@ -335,7 +370,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
     let done = false
     try {
       for (let side=0;side<6;side++) {
-        if (disposed) return false
+        if (disposed || cancelled()) return false
         const {autoClear} = renderer
         const {enabled,type,autoUpdate,needsUpdate} = renderer.shadowMap
         renderer.autoClear = false
@@ -361,7 +396,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
         }
         await pause()
       }
-      if (disposed) return false
+      if (disposed || cancelled()) return false
       done = true
       view.material.uniforms.image.value = next.texture
       origin.copy(from)
@@ -377,12 +412,24 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,cancelle
   function follow(eye) {
     view.material.uniforms.from.value.subVectors(eye,origin).divideScalar(1000)
   }
+  // A picture stops at white, while daylight is several times brighter than
+  // the room. Surfaces that mirror a small part of it need the difference.
+  function brighten(on) { view.material.uniforms.gain.value = on ? 1+2.4*Math.sqrt(Math.sin(h)) : 1 }
+  // Give back the shadows on the site. The next picture draws them again.
+  function release() {
+    sun.shadow.dispose()
+    shaded = false
+  }
   function close() {
     disposed = true
     target?.dispose()
     for (const scene of [far,near,building,copy,view]) dispose(scene)
   }
-  if (!cancelled()) return {building,backdrop:view,draw,follow,dispose:close}
+  requestShaders(renderer,copy,lens,true)
+  // Windows show these, and so do reflections of the windows.
+  for (const part of [building,view]) for (const toTexture of [false,true]) requestShaders(renderer,part,lens,toTexture)
+  if (await shadersReady(renderer) && !cancelled())
+    return {building,backdrop:view,draw,follow,brighten,release,dispose:close}
   close()
   return null
 }

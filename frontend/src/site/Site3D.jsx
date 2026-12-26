@@ -5,8 +5,9 @@ import {
 } from 'lucide-react'
 import { ZoomControls } from '../ZoomControls.jsx'
 import { siteStep } from '../zoom.js'
-import { ChoiceGroup, IconButton } from '../Controls.jsx'
+import { ChoiceGroup, IconButton, ViewLoading } from '../Controls.jsx'
 import { LayerMenu } from '../LayerMenu.jsx'
+import { afterPaint } from '../render/afterPaint.js'
 import { useResource } from '../useResource.js'
 import { hasModel } from '../unit/types.js'
 import { HomePicker, SunSlider, useSiteAnalysis } from './SiteAnalysis.jsx'
@@ -98,7 +99,7 @@ function SunPanel({ analysis, onClose }) {
   </div>
 }
 
-export default function Site3D({ complex, building, siteStatus, mobilePanel, saved, onSelect, onLine, onUnit, onOutlook, onShowPlan, showLifts, setShowLifts }) {
+export default function Site3D({ hidden, complex, building, siteStatus, mobilePanel, saved, onSelect, onLine, onUnit, onOutlook, onShowPlan, showLifts, setShowLifts, highQuality }) {
   const host = useRef(null)
   const compass = useRef(null)
   const pin = useRef(null)
@@ -115,7 +116,7 @@ export default function Site3D({ complex, building, siteStatus, mobilePanel, sav
   const [state,setState] = useState('loading')
   const [attempt,setAttempt] = useState(0)
   const [sheet,setSheet] = useState('')
-  const {data,error,retry} = useResource(sheet ? sheets['./cad/'+sheet+'.json'] : null)
+  const {data,error,retry} = useResource(sheets['./cad/'+sheet+'.json'] ?? null)
   const [place,setPlace] = useState(()=>{
     if (saved.view) return saved.view.place ?? ''
     const id = new URLSearchParams(location.search).get('sitePlace')
@@ -136,35 +137,44 @@ export default function Site3D({ complex, building, siteStatus, mobilePanel, sav
   const pick = useEffectEvent(id=>onSelect(complex.buildings.find(b=>b.id===id)))
   const current = useEffectEvent(()=>({home,date,minutes,place}))
 
-  useEffect(()=>{
+  // The browser can take its graphics memory back while another tab is open.
+  useLayoutEffect(()=>{ if (!hidden && state==='failed') setAttempt(n=>n+1) },[hidden])
+  // A layout effect, so that the loading sign is part of the very next picture.
+  useLayoutEffect(()=>{
+    setState('loading')
     function failed(event) {
       event?.preventDefault()
       setState('failed')
     }
     const stage = host.current
     stage.addEventListener('webglcontextlost',failed,true)
-    const request = requestAnimationFrame(()=>{
+    const cancel = afterPaint(()=>{
       try {
         const initial = current()
         const view = saved.view ?? (initial.place ? {mode:initial.place,place:initial.place} : null)
-        const scene = createSiteViewer(stage,complex.buildings,view,
-          {home:initial.home,pick:id=>pick(id),compass:compass.current,pin:pin.current,tooltip:tooltip.current,
-            zoomLimit:setZoomLimit,onPlace:setPlace,onSheet:setSheet,onLifts:setShowLifts})
-        scene.sunlight(initial.date,initial.minutes)
-        viewer.current = scene
-        setState('ready')
+        viewer.current = createSiteViewer(stage,complex.buildings,view,
+          {highQuality,home:initial.home,light:[initial.date,initial.minutes],
+            pick:id=>pick(id),compass:compass.current,pin:pin.current,tooltip:tooltip.current,
+            zoomLimit:setZoomLimit,onPlace:setPlace,onSheet:setSheet,onLifts:setShowLifts,onReady:()=>setState('ready')})
       } catch (error) {
         console.error(error)
         failed()
       }
     })
     return ()=>{
-      cancelAnimationFrame(request)
+      cancel()
       stage.removeEventListener('webglcontextlost',failed,true)
       if (viewer.current) saved.view = viewer.current.dispose()
       viewer.current = null
     }
-  },[complex,saved,attempt,setShowLifts])
+  },[complex,saved,attempt,setShowLifts,highQuality])
+  useEffect(()=>{
+    if (state!=='ready' || sheet!=='G') return
+    return afterPaint(()=>{
+      viewer.current.loadFloor(sheet)
+      setSheet('')
+    })
+  },[sheet,state])
   useEffect(()=>{
     if (!data || state!=='ready' || !sheet) return
     viewer.current.loadFloor(sheet,data)
@@ -188,7 +198,7 @@ export default function Site3D({ complex, building, siteStatus, mobilePanel, sav
     Object.assign(saved,{date,minutes})
     viewer.current?.sunlight(date,minutes)
   },[date,minutes,saved])
-  return <div className="complex-view" onKeyDown={event=>{
+  return <div className="complex-view" hidden={hidden} onKeyDown={event=>{
     if (panel==='sun' && event.key==='Escape') {
       event.stopPropagation()
       closeSun()
@@ -213,7 +223,7 @@ export default function Site3D({ complex, building, siteStatus, mobilePanel, sav
     </div>
     <div className="complex-stage">
       <div className="complex-canvas" ref={host}>
-        <div className="complex-labels" hidden={(!labels && !level) || state!=='ready'}>
+        <div className="complex-labels" hidden={(!labels && !level) || !!sheet || state!=='ready'}>
           {complex.buildings.map(b=><button type="button" key={b.id} data-building={b.id}
             aria-label={b.name+' 선택'} aria-pressed={building.id===b.id} title={b.name+' · 최고 '+b.floors+'층'}
             onClick={()=>level && building.id===b.id ? viewer.current?.entrance(b.id) : onSelect(b)}
@@ -238,23 +248,20 @@ export default function Site3D({ complex, building, siteStatus, mobilePanel, sav
         onZoom={factor=>viewer.current?.zoomBy(factor)} resetLabel="전체 보기" resetText="전체" onReset={()=>frame('all')}/>}
       <ViewLayers open={panel==='layers'} onOpenChange={open=>setPanel(open?'layers':'')} selected={selectedPlace} frame={frame}/>
       {panel==='sun' && !level && <SunPanel analysis={analysis} onClose={closeSun}/>}
-      {sheet && state==='ready' && <div className="site-preview" role="status">
-        {error ? <>
-          <span>{sheet} 도면을 불러오지 못했습니다.</span>
-          <button onClick={retry}>다시 시도</button>
-          <button onClick={()=>frame('all')}>지상 전체 보기</button>
-        </> : sheet+' 단면을 구성하는 중…'}
+      {state==='loading' && <ViewLoading>단지 3D를 불러오는 중…</ViewLoading>}
+      {state==='failed' && <div className="site-preview" role="status">
+        <h2>단지 3D를 표시할 수 없습니다</h2>
+        <span>브라우저의 WebGL 2와 그래픽 가속 설정을 확인해 주세요.</span>
+        <button onClick={()=>setAttempt(n=>n+1)}>다시 시도</button>
+        <button onClick={onShowPlan}><Layers size={16}/>단지 2D로 이동</button>
       </div>}
-      {state!=='ready' && <div className="site-preview" role="status">
-        {state==='loading' ? '단지 3D를 구성하는 중…' : <>
-          <h2>단지 3D를 표시할 수 없습니다</h2>
-          <span>브라우저의 WebGL 2와 그래픽 가속 설정을 확인해 주세요.</span>
-          <button onClick={()=>{setState('loading');setAttempt(n=>n+1)}}>다시 시도</button>
-          <button onClick={onShowPlan}><Layers size={16}/>단지 2D로 이동</button>
-        </>}
-      </div>}
+      {sheet && state==='ready' && (error ? <div className="site-preview" role="status">
+        <span>{sheet} 도면을 불러오지 못했습니다.</span>
+        <button onClick={retry}>다시 시도</button>
+        <button onClick={()=>frame('all')}>지상 전체 보기</button>
+      </div> : <ViewLoading>{sheet==='G' ? '지상을' : sheet+' 단면을'} 불러오는 중…</ViewLoading>)}
     </div>
-    <SiteInfo {...{complex,building,site,siteStatus,mobilePanel,analysis,onLine,home}} colors={parkingColors}
+    <SiteInfo {...{complex,building,site,siteStatus,mobilePanel,analysis,onLine,home}} active={!hidden} colors={parkingColors}
       liftCount={shafts.length} onClose={()=>frame(level?.toLowerCase() ?? 'all')}
       note={level ? <>
         <span>{level} 단면 · {level==='B1' ? '주차 도형 2,267면' : '주차 도형 2,684면'}</span>

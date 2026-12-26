@@ -4,9 +4,13 @@ import { boardSize } from '../plan/flooring.js'
 import { finishURL, floorURL, panelURL, tileSize } from './finishes.js'
 import { usesPlanProfile } from './types.js'
 import { ceilingHeightFor, isTray } from '../plan/ceilingLayout.js'
+import { openingSides } from '../plan/doors.js'
+import { windowProfile } from '../plan/windowLayout.js'
 import { photoLoader } from '../render/photoLoader.js'
+import { daylightVolume } from './daylight.js'
+import { lampMap } from './lampMap.js'
 import {
-  Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter,
+  Color, Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4,
   RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector3, Vector4,
 } from 'three'
 
@@ -14,12 +18,13 @@ import {
 // finishes into one draw using an extra vertex attribute.
 export const finish = {
   plain: 0, oak: 1, walnut: 2, linen: 3, wideOak: 4, stone: 5,
-  light: 6, frosted: 7, metal: 8, mirror: 9, wall: 11, sheet: 12, abs: 13,
+  light: 6, frosted: 7, metal: 8, mirror: 9, blackGlass: 10, wall: 11, sheet: 12, abs: 13,
   wallPanel: 14, cabinetGlass: 15, deviceGlass: 16,
   leaf: 17, stile: 18, satin: 19, entryDoor: 20, doorFilm: 21, windowPVC: 22,
   shelfX: 23, shelfZ: 24, applianceGlass: 25, backing: 26, vanityStone: 27,
   smoothPET: 28,
   ...Object.fromEntries(Object.keys(tileSize).map((name,i)=>[name,29+i])),
+  porcelain:29+Object.keys(tileSize).length,
 }
 
 // Map the product carried by each vertex to its photograph, independently
@@ -109,6 +114,8 @@ const vertexShader = /* glsl */ `
   varying float kind, cellId, photoId, panelId;
   uniform float reflection;
   uniform float planWidth;
+  uniform mat4 sunMatrix;
+  varying vec3 sunSpot;
   float photoSlot(int id) {
     switch (id) {
       ${photoSlots(details.films)}
@@ -127,6 +134,8 @@ const vertexShader = /* glsl */ `
     pos = world * .001;
     pos.x = mix(pos.x,planWidth-pos.x,reflection);
     N = mat3(modelMatrix) * normal;
+    // Step off the surface, so that it does not shade itself.
+    sunSpot = (sunMatrix*vec4(world+normalize(N)*14.,1.)).xyz;
     viewDir = cameraPosition - world;
     if (reflection > .5) {
       N.x *= -1.;
@@ -150,6 +159,27 @@ const fragmentShader = /* glsl */ `
   varying vec2 frontUV, edges;
   varying float kind, cellId, photoId, panelId;
   uniform highp sampler3D field;
+  uniform highp sampler3D daylightField;
+  uniform sampler2D lampField;
+  uniform vec3 daylightSize;
+  // The compiler drops a branch that can never run. Keep these constant, so
+  // that the standard mode does not have to load the high-quality one.
+  // roomLighting: inside the home, lit by the maps of daylight and lamps.
+  #ifdef HIGH_QUALITY
+    const bool highQuality=true;
+    uniform bool roomLighting;
+  #else
+    const bool highQuality=false, roomLighting=false;
+  #endif
+  uniform float skyAmount;
+  uniform highp sampler2DShadow sunMap;
+  uniform vec3 sunDirection, sunColor;
+  uniform float sunTexel;
+  varying vec3 sunSpot;
+  uniform sampler2D floorImage;
+  uniform vec3 floorEye;
+  uniform vec4 floorView;
+  uniform float floorGloss;
   uniform sampler2D grain, samples, films, papers, floors, panels;
   uniform bool samplesReady, filmsReady, papersReady, floorsReady, panelsReady;
   // Display centre and half-width use the same unreflected metres as pos.
@@ -158,6 +188,12 @@ const fragmentShader = /* glsl */ `
   uniform float ceilingY;
   uniform vec4 boxStrip[8];
   uniform vec4 kitchenStrip[6];
+  uniform bool taskLightsOn;
+  #if TASK_COUNT > 0
+  uniform vec4 taskStrip[TASK_COUNT];
+  uniform float taskHeight[TASK_COUNT];
+  #endif
+  uniform vec3 counterWindow[2], counterHalf[2];
   uniform float cabinetTop;
   uniform vec4 vanityStrip[4];
   uniform bool vanityOn;
@@ -191,6 +227,12 @@ const fragmentShader = /* glsl */ `
     return max(line.x,line.y);
   }
   float joint(vec2 uv,vec2 span,float width) { return joint(uv,span,width,fwidth(uv)); }
+  // A light and dark lip on opposite sides of the grout. The two sides
+  // cancel out at a distance instead of sparkling when the view moves.
+  float tileBevel(vec2 at,vec2 span,float width) {
+    vec2 pixel=fwidth(at);
+    return joint(at-width,span,width*.76,pixel)-joint(at+width,span,width*.76,pixel);
+  }
   uniform vec3 size, origin;
   uniform float front;
   uniform bool tower, shell;
@@ -232,6 +274,7 @@ const fragmentShader = /* glsl */ `
     // when approaching the wall. The tint also works before images load.
     float relief=clamp(dot(mix(a,b,.38)-tint,vec3(.2126,.7152,.0722)),-.10,.10);
     float fibre=noise(uv*vec2(540.,1750.))+noise(uv*vec2(1810.,475.))-1.;
+    if (roomLighting) return tint+.56*relief+.026*fibre;
     return tint+.40*relief+.019*fibre;
   }
   // q follows the leaf from hinge to latch. A fine mip-filtered grain
@@ -256,11 +299,19 @@ const fragmentShader = /* glsl */ `
   float ao(vec3 n) {
     float fine = occupied(pos+.065*n,0.5);
     float near = occupied(pos+.12*n,1.7);
+    if (roomLighting) {
+      // Only nearby geometry casts a contact shadow. Keep the grounding
+      // under furniture stronger than the seams between walls and ceiling.
+      float floorContact=max(n.y,0.)*(1.-smoothstep(.04,.24,pos.y));
+      float strength=.34+.16*floorContact-.08*max(-n.y,0.);
+      return 1.-strength*(1.-exp(-1.45*fine-.80*near));
+    }
     float mid = occupied(pos+.24*n,2.8);
     float far = occupied(pos+.47*n,3.8);
     // Preserve contact at the floor, without adding several dark halos from
     // the same wall at coarser mip levels. Roll off smoothly in tight corners.
     float shade = dot(vec4(fine,near,mid,far),vec4(.54,.48,.34,.20));
+    if (highQuality) return .39+.61*exp(-2.45*shade);
     return .50 + .50*exp(-2.25*shade);
   }
   float grainLines(vec2 q) {
@@ -305,7 +356,13 @@ const fragmentShader = /* glsl */ `
     float relief=clamp(dot(scan-tint,vec3(.2126,.7152,.0722)),-.14,.14);
     vec3 wood=tint+relief*(wide?.72:.69);
     float seam=joint(at,span,.0011,fwidth(q));
-    return wood*(.975+.104*(a-.5)+.15*grainLines(q)-.24*seam);
+    float fibres=grainLines(q);
+    if (roomLighting) {
+      // Preserve the specified tint and reveal the scan beneath the varnish.
+      return (wood+.32*relief)*(.975+.158*(a-.5)+.37*fibres-.35*seam);
+    }
+    if (highQuality) return wood*(.975+.12*(a-.5)+.26*fibres-.30*seam);
+    return wood*(.975+.104*(a-.5)+.15*fibres-.24*seam);
   }
   vec3 floorPaving(vec2 q,int k) {
     vec2 span=moduleSize(k);
@@ -321,7 +378,9 @@ const fragmentShader = /* glsl */ `
     // Keep the bathroom's warmer illumination and use pale grout on
     // service balconies, as in the model homes.
     if (bath) tile*=vec3(.954,.787,.661);
-    float jointLine=joint(q,span,entry?.0015:.0019);
+    float width=entry?.0015:.0019;
+    float jointLine=joint(q,span,width);
+    if (highQuality) tile*=1.+.14*tileBevel(q,span,width*1.5)+.026*(noise(q*520.)-.5);
     vec3 grout=entry?tile*.76:mix(tile,vec3(.84,.81,.76),bath?.35:.62);
     return mix(tile,grout,jointLine);
   }
@@ -330,6 +389,56 @@ const fragmentShader = /* glsl */ `
     return .91 + v*.18 - .14*smoothstep(.46,.5,v)*(1.-smoothstep(.5,.54,v));
   }
   float falloff(vec3 d) { return 1./(1.+dot(d,d)); }
+  // Intersect the reflected ray with the kitchen glazing. The blurred
+  // rectangle follows the viewer without a second render of the kitchen.
+  float counterGlint(vec3 ray) {
+    float amount=0.;
+    for (int i=0;i<2;i++) {
+      vec3 span=counterHalf[i];
+      if (span.y==0.) break;
+      vec3 delta=counterWindow[i]-pos;
+      vec3 r=span.z>0.?ray.zyx:ray;
+      if (span.z>0.) delta=delta.zyx;
+      if (delta.z*r.z>0.) {
+        float t=abs(delta.z)/max(.03,abs(r.z));
+        vec2 uv=abs(t*r.xy-delta.xy);
+        vec2 edge=uv-vec2(span.x+span.z,span.y)+.065;
+        float blur=.10+.055*t;
+        float aperture=1.-smoothstep(-blur,blur,max(edge.x,edge.y));
+        amount=max(amount,aperture*(.74+.26*smoothstep(.0,blur,uv.x))*(1.-smoothstep(3.5,5.,t)));
+      }
+    }
+    return amount;
+  }
+  // Share of the sun that reaches this point through the windows.
+  float sunshine() {
+    if (any(greaterThan(abs(sunSpot-.5),vec3(.499)))) return 0.;
+    float sum=0.;
+    for (int i=-1;i<=1;i++) for (int j=-1;j<=1;j++)
+      sum+=texture(sunMap,vec3(sunSpot.xy+vec2(i,j)*1.4*sunTexel,sunSpot.z));
+    return sum/9.;
+  }
+  // The room mirrored in a satin floor. Only the camera that the picture was
+  // made for may use it, not the ones behind mirrors and panes.
+  vec3 floorMirror(vec2 bend,float spread) {
+    // Whatever stands on the floor meets its image there, so the image is
+    // sharp at its foot. This also keeps the blur from reaching past a wall
+    // into the bright view behind it.
+    float loose=1.-smoothstep(.03,.30,max(occupied(vec3(pos.x,.7,pos.z),3.6),occupied(vec3(pos.x,.3,pos.z),2.2)));
+    spread*=loose;
+    bend*=loose;
+    vec2 at=gl_FragCoord.xy*floorView.xy;
+    at.x=1.-at.x;
+    vec3 sum=vec3(0.);
+    float turn=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy+floorView.w,vec2(.06711056,.00583715))));
+    for (int i=0;i<8;i++) {
+      float angle=turn+2.39996*float(i), radius=sqrt((float(i)+.5)/8.);
+      // Upright shapes smear along the line of sight on a real floor.
+      vec2 tap=vec2(cos(angle)*.45,sin(angle)*1.5)*radius*spread*vec2(floorView.z,1.);
+      sum+=min(textureLod(floorImage,clamp(at+bend+tap,.002,.998),1.5*loose).rgb,vec3(2.6));
+    }
+    return sum/8.;
+  }
   void main() {
     // Open the painted outer panes onto the scenery behind them.
     if (seeThrough && kind>6.5 && kind<7.5) discard;
@@ -419,6 +528,11 @@ const fragmentShader = /* glsl */ `
       base=film(uv/vec2(1.15,2.5),true);
       base*=1.-.31*joint(uv,vec2(.91,2.8),.002);
       luster=.065;
+    } else if (k==${finish.blackGlass}) {
+      // A cool, dark reflection remains when planar reflections are off.
+      vec3 r=reflect(-eye,n);
+      base+=vec3(.022,.026,.033)*smoothstep(-.25,.55,r.y);
+      luster=.052;
     } else if (k==${finish.applianceGlass}) {
       vec3 r=reflect(-eye,n);
       base+=.044*exp(-14.*pow(abs(r.y+.22*r.x),2.));
@@ -434,6 +548,11 @@ const fragmentShader = /* glsl */ `
     } else if (k==${finish.entryTile} || k==${finish.bathTile} || k==${finish.balconyTile}) {
       base=floorPaving(p.xz,k);
       luster=.07;
+    } else if (k==${finish.porcelain}) {
+      if (roomLighting) {
+        base*=.84;
+        luster=.17;
+      }
     } else if (k>=${finish.bathWide}) {
       vec2 span=moduleSize(k);
       bool splash=k==${finish.backsplash} || (k>=${finish.kitchen1000} && k<=${finish.kitchen1200});
@@ -454,7 +573,12 @@ const fragmentShader = /* glsl */ `
         base=mix(tint,base,.60)*vec3(.90,.82,.76);
       }
       float jointTone=bath?.11:(slab?-.27:-.36);
-      base*=1.+jointTone*joint(at,span,seam)+.055*joint(at-.003,span,seam);
+      float rim=highQuality ? .13*tileBevel(at,span,seam*1.35) : .055*joint(at-.003,span,seam);
+      if (roomLighting) {
+        base+=.22*clamp(base-tint,vec3(-.1),vec3(.1));
+        rim*=1.22;
+      }
+      base*=1.+jointTone*joint(at,span,seam)+rim;
       luster=slab?.14:.08;
     } else if (k==${finish.oak} || k==${finish.wideOak}) {
       base=floorBoards(p.xz,k==${finish.wideOak});
@@ -468,49 +592,146 @@ const fragmentShader = /* glsl */ `
     } else if (k==5) {
       base = cellId<0. ? base*stone(uv) : product(uv/vec2(.84,.36));
       luster=.12;
-    } else if(k==8) {
+    } else if(k==${finish.metal}) {
       float band = sin(dot(reflect(-eye,n),vec3(2.,6.,1.)));
       base *= .63+.61*band*band;
+      if (highQuality) base*=1.+.12*(noise(uv*vec2(24.,1200.))-.5);
       luster=.38;
     } else if(k==9) {
       base *= .88+.15*sin(uv.x*4.)+.09*sin((uv.x+uv.y)*2.4);
       luster=.3;
     }
-    // 84B also gets daylight through the return of the living-room glazing.
-    float center = tower ? (front>14. ? 6.19 : 5.53) : 8.22;
-    float windowLight = falloff(vec3((x-center)*.55,(z-front)*.72,(y-1.45)*.44));
-    float kitchen = tower ? falloff(vec3((x-10.5)*.72,(z-8.95)*.56,(y-1.2)*.65))
-      : falloff(vec3((x-8.25)*.55,z*.64,(y-1.2)*.65));
-    float bedroom = tower ? falloff(vec3((x-2.65)*.55,(z-14.)*.84,y-.85))
-      : falloff(vec3((x-12.1)*.55,(z-9.0)*.84,y-.85));
-    float day = max(windowLight,max(kitchen,bedroom));
-    if (tower) {
-      day=max(day,falloff(vec3((x-8.2)*.75,(z-2.9)*.41,y-1.4)));
-      day=max(day,falloff(vec3((x-8.55)*.8,(z-12.8)*.66,y-1.4)));
-    }
-    if (shell) {
-      day=0.;
-      for (int i=0;i<24;i++) {
-        if (i>=windowCount) break;
-        vec3 w=windows[i];
-        day=max(day,falloff(vec3((x-w.x)/w.z,(z-w.y)*.58,(y-1.25)*.65)));
+    vec3 light, sheen=vec3(0.);
+    float ambientVisibility=ao(n);
+    if (roomLighting) {
+      // Sample slightly on the room side of a surface, away from the wall.
+      vec4 incoming=texture(daylightField,(p+.16*n)/daylightSize);
+      vec3 flux=(incoming.rgb*255.-128.)/127.;
+      float energy=incoming.a*1.275;
+      // Pale walls and the ceiling return light into rooms even when
+      // their windows are small or behind a partition. Roll off only the
+      // added daylight so the boards by a window retain their grain.
+      float face=.97-.08*abs(n.y)+.063*n.x-.03*n.z;
+      // Window visibility is already baked into the daylight field.
+      // Occlude only the ambient fill, keeping window and lamp light intact.
+      float interior=1.-smoothstep(.02,.42,energy);
+      vec3 fill=mix(vec3(.70,.70,.708),vec3(.825,.818,.805),interior);
+      light=mix(vec3(.746,.70,.65),fill,skyAmount)*face*ambientVisibility;
+      float diffuse=skyAmount*(.44*energy+1.30*max(dot(flux,n),0.));
+      float bounce=diffuse/(1.+1.05*diffuse);
+      light+=mix(vec3(1.,.84,.66),vec3(1.,1.,1.02),skyAmount)
+        *bounce*(1.16-.52*abs(n.y));
+      float facing=dot(n,sunDirection);
+      if (facing>0.) light+=sunColor*facing*sunshine()*.83;
+
+      // Direct light follows the surface normal. A softer warm wash also
+      // reaches the ceiling behind the panels and the tops of the walls.
+      vec4 lamp=texture2D(lampField,(p.xz+.13*n.xz)/daylightSize.xz);
+      vec2 toLamp=(lamp.rg*255.-128.)/32.;
+      float drop=max(0.,ceilingY-y);
+      vec3 direction=normalize(vec3(toLamp.x,drop+.14,toLamp.y));
+      vec3 warm=mix(vec3(1.,.83,.62),vec3(1.,.90,.76),skyAmount);
+      float pool=lamp.b*(.29+.62*max(0.,dot(n,direction)));
+      float glow=lamp.a*smoothstep(.0,.21,lamp.b)*exp(-4.8*drop);
+      // Keep the housing and diffuser legible against the ceiling wash.
+      if (k==${finish.plain}) glow*=.48;
+      light+=warm*((1.-.42*skyAmount)*pool+1.25*glow);
+      // Broad satin highlights on boards, sharper on stone and fittings.
+      // Perturb the reflection with the existing grain, without another map.
+      if (luster>.01) {
+        bool wood=k==${finish.oak} || k==${finish.wideOak};
+        bool metal=k==${finish.metal} || k==${finish.satin};
+        // Reserve headroom for the satin reflection on pale wood.
+        if (wood) light*=mix(.82,.74,skyAmount);
+        float relief=noise(uv*(wood?vec2(9.,185.):vec2(87.)))-.5;
+        vec3 r=reflect(-eye,n);
+        float align=max(0.,dot(r,flux)*inversesqrt(dot(flux,flux)+.0005));
+        float highlight=pow(align,metal?28.:(wood?4.:10.));
+        float edge=pow(1.-clamp(abs(dot(eye,n)),0.,1.),3.);
+        sheen=vec3(.96,1.,1.06)*skyAmount*energy*luster*(.18+highlight*(2.8+3.*edge))
+          *(1.+.38*relief);
+        bool worktop=k==${finish.stone} || k==${finish.top1620} || k==${finish.top1600};
+        if (worktop && n.y>.9) {
+          float grain=noise(uv*160.)-.5;
+          base*=1.+.13*grain+.105*(noise(uv*29.)-.5);
+          float window=counterGlint(r)*smoothstep(.008,.085,energy);
+          sheen+=vec3(.8,.91,1.)*skyAmount*window*(.244+.056*grain);
+        }
+        if (metal) {
+          // A polished fitting picks up the dark floor, bright ceiling
+          // and a thin highlight along its curved rim.
+          base*=.56+.48*smoothstep(-.16,.19,r.y);
+          sheen+=vec3(.22,.24,.26)*(edge+.65*pow(max(0.,r.y),16.));
+          sheen+=warm*lamp.b*.75*pow(max(0.,dot(r,direction)),32.);
+        }
+        if (r.y>.12 && (worktop || metal || k>=${finish.bathWide})) {
+          vec2 hit=p.xz+r.xz*(drop/r.y);
+          float glint=texture2D(lampField,hit/daylightSize.xz).a;
+          sheen+=warm*lamp.b*luster*glint*glint*3.3*smoothstep(.12,.32,r.y);
+        }
+        // The bevels already modelled on cabinet doors catch the light
+        // while the broad faces keep a matte finish.
+        if (k==${finish.sheet} || k==${finish.smoothPET}) {
+          float bevel=1.-max(abs(n.y),max(abs(n.x),abs(n.z)));
+          sheen+=warm*lamp.b*.25*smoothstep(.01,.26,bevel);
+        }
       }
+      #if TASK_COUNT > 0
+      // Actual diffusers below the cabinets and hood. Use the brightest
+      // strip at each point so a corner never receives two full washes.
+      if (taskLightsOn && y>.81 && y<1.56) {
+        float wash=0.;
+        for (int i=0;i<TASK_COUNT;i++) {
+          vec4 u=taskStrip[i];
+          vec2 offset=clamp(p.xz,u.xy-u.zw,u.xy+u.zw)-p.xz;
+          float gap=taskHeight[i]-y;
+          float facing=dot(n,vec3(offset.x,gap,offset.y));
+          float d2=dot(offset,offset);
+          float spread=.12+.32*max(0.,gap);
+          float weight=spread/(spread+d2*3.);
+          wash=max(wash,weight*weight*smoothstep(.0,.12,facing)*smoothstep(-.015,.035,gap)/(1.+3.2*abs(gap)));
+        }
+        light+=vec3(1.,.79,.51)*wash*smoothstep(.81,.9,y)*1.62;
+      }
+      #endif
+    } else {
+      // 84B also gets daylight through the return of the living-room glazing.
+      float center = tower ? (front>14. ? 6.19 : 5.53) : 8.22;
+      float windowLight = falloff(vec3((x-center)*.55,(z-front)*.72,(y-1.45)*.44));
+      float kitchen = tower ? falloff(vec3((x-10.5)*.72,(z-8.95)*.56,(y-1.2)*.65))
+        : falloff(vec3((x-8.25)*.55,z*.64,(y-1.2)*.65));
+      float bedroom = tower ? falloff(vec3((x-2.65)*.55,(z-14.)*.84,y-.85))
+        : falloff(vec3((x-12.1)*.55,(z-9.0)*.84,y-.85));
+      float day = max(windowLight,max(kitchen,bedroom));
+      if (tower) {
+        day=max(day,falloff(vec3((x-8.2)*.75,(z-2.9)*.41,y-1.4)));
+        day=max(day,falloff(vec3((x-8.55)*.8,(z-12.8)*.66,y-1.4)));
+      }
+      if (shell) {
+        day=0.;
+        for (int i=0;i<24;i++) {
+          if (i>=windowCount) break;
+          vec3 w=windows[i];
+          day=max(day,falloff(vec3((x-w.x)/w.z,(z-w.y)*.58,(y-1.25)*.65)));
+        }
+      }
+      // Neutral daylight bounce lifts interior walls and ceilings. Retain
+      // orientation and contact shadows, and leave headroom by the glazing.
+      light = vec3(.95,.942,.93) * (.97+.07*n.y+.068*n.x+.038*n.z);
+      light += vec3(.23,.255,.29)*day*(1.+n.z*sign(z-5.)*.55);
     }
-    // Neutral daylight bounce lifts interior walls and ceilings. Retain
-    // orientation and contact shadows, and leave headroom by the glazing.
-    vec3 light = vec3(.95,.942,.93) * (.97+.07*n.y+.068*n.x+.038*n.z);
-    light += vec3(.23,.255,.29)*day*(1.+n.z*sign(z-5.)*.55);
     // The 113 mirror light washes the ledge and its stone upstand.
     if (k==${finish.vanityStone}) light+=vec3(.58,.56,.54)*(.63+.37*max(n.y,0.));
     if (!shell) light += vec3(.021,.023,.025)*max(.0,z-(tower?12.:7.))*max(0.,n.y);
-    float rearRun = front>9. ? smoothstep(6.55,6.67,x)*(1.-smoothstep(9.36,9.48,x))
-      *(1.-smoothstep(.0,.36,z-.22)) : 0.;
-    // Fade before the end face. A hard cutoff at z=3 flickered across
-    // the cabinet side because that entire surface lies on the threshold.
-    vec2 run = front>9. ? vec2(.56,3.) : vec2(2.25,5.16);
-    float sideRun = smoothstep(run.x,run.x+.12,z)*(1.-smoothstep(run.y-.18,run.y,z));
-    float task = exp(-5.*abs(y-1.47))*(rearRun+sideRun*(1.-smoothstep(.0,.47,abs(x-6.85))));
-    if (cabinetLight) light += vec3(1.,.84,.61)*task*1.1;
+    if (!roomLighting && cabinetLight) {
+      float rearRun = front>9. ? smoothstep(6.55,6.67,x)*(1.-smoothstep(9.36,9.48,x))
+        *(1.-smoothstep(.0,.36,z-.22)) : 0.;
+      // Fade before the end face to avoid flicker across the cabinet side.
+      vec2 run = front>9. ? vec2(.56,3.) : vec2(2.25,5.16);
+      float sideRun = smoothstep(run.x,run.x+.12,z)*(1.-smoothstep(run.y-.18,run.y,z));
+      float task = exp(-5.*abs(y-1.47))*(rearRun+sideRun*(1.-smoothstep(.0,.47,abs(x-6.85))));
+      light += vec3(1.,.84,.61)*task*1.1;
+    }
     if (coveLight) {
       // The tape faces up behind a lip. The bright band belongs to the
       // raised plane, with a much softer wash under the surrounding soffit.
@@ -521,8 +742,10 @@ const fragmentShader = /* glsl */ `
         float dist=max(edge.x,edge.y);
         if (dist>.95) continue;
         float bounce=smoothstep(0.,.07,y-ceilingY)*exp(-6.4*abs(dist+.065));
-        light+=vec3(.80,.91,1.)*(2.05*bounce+.12*smoothstep(0.,.08,y-ceilingY));
-        light+=vec3(1.,.89,.74)*.10*exp(-3.*max(0.,dist));
+        vec3 strip=roomLighting?vec3(1.,.887,.72):vec3(.80,.91,1.);
+        light+=strip*(2.05*bounce+.12*smoothstep(0.,.08,y-ceilingY));
+        float spill=roomLighting?mix(.34,.16,skyAmount):.10;
+        light+=vec3(1.,.89,.74)*spill*exp(-3.*max(0.,dist));
       }
       if (y>1.35) for (int i=0;i<8;i++) {
         vec4 run=boxStrip[i];
@@ -533,7 +756,7 @@ const fragmentShader = /* glsl */ `
     }
     // The upper tape faces the ceiling. Use the nearest lit run so
     // corners do not get twice the light and the hood stays clear.
-    if (stripCount>0 && (y>cabinetTop || (y>.81 && y<1.47))) {
+    if (stripCount>0 && (y>cabinetTop || (!roomLighting && y>.81 && y<1.47))) {
       float distance2=1.;
       for (int i=0;i<6;i++) {
         if (i>=stripCount) break;
@@ -588,7 +811,19 @@ const fragmentShader = /* glsl */ `
       }
     }
     float spec = pow(max(dot(reflect(-eye,n),normalize(vec3(.12,.43,.9))),0.),7.);
-    vec3 lit = (base*light+vec3(.03+spec)*luster)*ao(n);
+    vec3 lit = base*light+vec3(.03+spec)*luster+sheen;
+    if (!roomLighting) lit*=ambientVisibility;
+    else if (floorGloss>0. && n.y>.9 && y<.03 && distance(cameraPosition,floorEye)<1.) {
+      bool wood=k==${finish.oak} || k==${finish.wideOak};
+      bool tiled=k==${finish.entryTile} || k==${finish.bathTile} || k==${finish.balconyTile};
+      if (wood || tiled) {
+        // Varnish follows the grain a little, and boards never lie quite flat.
+        vec2 bend=vec2(noise(uv*vec2(5.,70.))-.5,noise(uv*vec2(3.,41.)+.37)-.5)*(wood ? .0075 : .003);
+        float fresnel=.035+.47*pow(1.-clamp(dot(eye,n),0.,1.),3.2);
+        float sheet=floorGloss*(wood ? 1. : .8)*fresnel;
+        lit=mix(lit,floorMirror(bend,wood ? .024 : .011),sheet);
+      }
+    }
     // Housings are thinner than a 50 mm cell of the occupancy field.
     // Only shade the finished wall surface immediately behind each one.
     #if CONTROL_COUNT > 0
@@ -615,7 +850,7 @@ const fragmentShader = /* glsl */ `
     if (k==7) {
       float haze = smoothstep(.06,1.94,y);
       lit = mix(vec3(.64,.73,.72),vec3(2.,2.06,2.1),haze);
-      lit *= (.82+.18*ao(n));
+      lit *= (.82+.18*ambientVisibility);
     }
     gl_FragColor = vec4(lit,1.);
     ${toneMap}
@@ -635,7 +870,11 @@ export function finishSheets(onReady) {
     floors:{value:null}, floorsReady:{value:false},
     panels:{value:null}, panelsReady:{value:false},
     grain:{value:noiseMap()},
-    seeThrough:{value:false},
+    seeThrough:{value:false},skyAmount:{value:1},
+    // Set by sunlight.js and reflections.js in the high-quality mode.
+    sunMap:{value:null},sunMatrix:{value:new Matrix4()},sunTexel:{value:0},
+    sunDirection:{value:new Vector3()},sunColor:{value:new Color(0,0,0)},
+    floorImage:{value:null},floorEye:{value:new Vector3()},floorView:{value:new Vector4()},floorGloss:{value:0},
   }
   let disposed=false
   if (typeof document!=='undefined') {
@@ -670,7 +909,7 @@ export function finishSheets(onReady) {
   }}
 }
 
-export function surfaceMaterial(plan,sheets,boxLights=[],kitchenLights,controls=[]) {
+export function surfaceMaterial(plan,sheets,{boxLights=[],kitchenLights,controls=[],ceilingLamps=[],taskLamps=[]}={}) {
   const tower=plan.key==='84B'
   const display=plan.fittings.find(f=>f.display)?.display
   const recess=[new Vector4(0,0,0,0),new Vector4(0,0,0,0)]
@@ -694,11 +933,21 @@ export function surfaceMaterial(plan,sheets,boxLights=[],kitchenLights,controls=
   })
   const windowCount=windows.length
   while (windows.length<24) windows.push(new Vector3())
+  const counterWindow=[new Vector3(),new Vector3()], counterHalf=[new Vector3(),new Vector3()]
+  let count=0
+  for (const o of plan.geometry.openings) {
+    if (!o.exterior || o.kind!=='glass' || !openingSides(plan,o).some(s=>/주방$|조리대/.test(s.room))) continue
+    const [sill,head]=windowProfile(o,plan), mid=(o.start+o.end)/2, w=o.end-o.start
+    counterWindow[count].set(o.vertical?o.axis:mid,(sill+head)/2,o.vertical?mid:o.axis).multiplyScalar(.001)
+    counterHalf[count].set(o.vertical?0:w,head-sill,o.vertical?w:0).multiplyScalar(.0005)
+    if (++count===counterWindow.length) break
+  }
   // Cap the longest texture axis for wide penthouses on mobile GPUs.
   const spacing=shell ? [Math.max(cell,Math.ceil((plan.width+900)/512)),cell,cell] : [cell,cell,cell]
   const dims=shell ? [Math.ceil((plan.width+900)/spacing[0]),64,Math.ceil((plan.height+900)/cell)]
     : tower?[232,64,328]:[304,64,224]
   const field = occupancy(dims,spacing)
+  let daylight, ceilingLights, sunshine, dirty=true
   const controlCenter=[],controlHalf=[]
   for (const {face:{vertical,axis,side},device,u,offset} of controls) {
     const wall=axis+side*offset,half=device.width/2-2
@@ -707,16 +956,22 @@ export function surfaceMaterial(plan,sheets,boxLights=[],kitchenLights,controls=
   }
   const material = new ShaderMaterial({
     vertexColors:true, dithering:true, vertexShader, fragmentShader,
-    defines:{CONTROL_COUNT:controls.length},
+    defines:{CONTROL_COUNT:controls.length,TASK_COUNT:taskLamps.length},
     uniforms:{
       controlsOn:{value:false},controlCenter:{value:controlCenter},controlHalf:{value:controlHalf},
       ...sheets.uniforms, field:{ value:field.texture },
+      roomLighting:{value:false},
+      daylightField:{value:null},lampField:{value:null},daylightSize:{value:new Vector3(1,1,1)},
       size:{value:new Vector3(...dims.map((n,i)=>n*spacing[i]/1000))},
       origin:{value:new Vector3(...offset).multiplyScalar(.001)},
       shell:{value:shell},windows:{value:windows},windowCount:{value:windowCount},
       tower:{value:tower}, planWidth:{value:plan.width/1000},
       front:{value:tower?(plan.expanded?15.25:13.81):(plan.expanded?10.05:8.54)},
       coveLight:{value:false}, cabinetLight:{value:false},
+      taskLightsOn:{value:false},
+      taskStrip:{value:taskLamps.map(({x,z,w,d})=>new Vector4(x,z,w/2,d/2).multiplyScalar(.001))},
+      taskHeight:{value:taskLamps.map(({y})=>y*.001)},
+      counterWindow:{value:counterWindow},counterHalf:{value:counterHalf},
       ceilingY:{value:ceilingHeightFor(plan)*.001},
       recess:{value:recess},boxStrip:{value:boxStrip},kitchenStrip:{value:kitchenStrip},
       stripCount:{value:0},cabinetTop:{value:(kitchenLights?.top??0)*.001},
@@ -728,8 +983,41 @@ export function surfaceMaterial(plan,sheets,boxLights=[],kitchenLights,controls=
     },
   })
   return {
-    material, update:field.update, blocked:field.blocked,
+    material, blocked:field.blocked,
+    update(groups) {
+      field.update(groups)
+      dirty=true
+    },
+    // pools: a new function whenever the light outside has changed.
+    lighting(highQuality,inside,altitude,pools) {
+      const {uniforms:u,defines}=material
+      if (!!defines.HIGH_QUALITY!==!!highQuality) {
+        defines.HIGH_QUALITY=!!highQuality
+        material.needsUpdate=true
+      }
+      u.roomLighting.value=!!highQuality && inside
+      if (daylight && (!highQuality || pools!==sunshine)) {
+        daylight.texture.dispose()
+        ceilingLights.texture.dispose()
+        daylight=u.daylightField.value=null
+        ceilingLights=u.lampField.value=null
+        dirty=true
+      }
+      if (!highQuality || !inside) return
+      u.skyAmount.value=Math.sqrt(Math.max(0,Math.sin(altitude*Math.PI/180)))
+      if (!dirty) return
+      daylight??=daylightVolume(plan,(sunshine=pools)?.())
+      ceilingLights??=lampMap(plan,ceilingLamps)
+      daylight.bake(field.blocked)
+      ceilingLights.bake(field.blocked)
+      u.daylightField.value=daylight.texture
+      u.lampField.value=ceilingLights.texture
+      u.daylightSize.value=daylight.extent
+      dirty=false
+    },
     dispose() {
+      daylight?.texture.dispose()
+      ceilingLights?.texture.dispose()
       field.texture.dispose()
       material.dispose()
     },

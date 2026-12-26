@@ -2,7 +2,7 @@ import { Path, Shape } from 'three'
 import { perimeter } from '../landscape.js'
 import { outdoorNamed, shift, views } from '../facilityData.js'
 import { facilities } from '../site.js'
-import { toWorld } from './geometry.js'
+import { arc, between, toWorld } from './geometry.js'
 
 // A5-1019 / A5-1010. Plan coordinates in sheet points, finish levels
 // relative to FH +16.30 m. Each entrance meets a different street grade.
@@ -10,14 +10,6 @@ export const level = {
   plaza:-5.3, west:-5.4, south:-4.6, east:-3.3, north:-5.4,
   cafe:-5.4, library:-4.3, stair5:-3.31, stair6:-2.6,
 }
-
-export function arc(x,z,rx,rz,start=0,end=360,steps=32) {
-  return Array.from({length:steps+1},(_,i)=>{
-    const a = (start+(end-start)*i/steps)*Math.PI/180
-    return [x+rx*Math.cos(a),z+rz*Math.sin(a)]
-  })
-}
-export const between = ([x,z],[r,b],k)=>[x+(r-x)*k,z+(b-z)*k]
 
 // Clip the tilted ellipse at the top landing of stair 11.
 export function plazaEdge(z,sign) {

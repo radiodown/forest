@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, MapPin, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { IconButton } from './Controls.jsx'
 import { airInstallation, normalizeOptions, optionQuote, optionSource } from './plan/optionsCatalog.js'
 import './paidOptions.css'
@@ -16,44 +16,68 @@ export function PaidButton({plan,open,onClick,buttonRef,caption}) {
     tooltip={count ? `세대 옵션 · ${count}개 선택` : '세대 옵션'}/>
 }
 
-function AirDetails({installation}) {
+const applianceNames={
+  fridge:'냉장고장',dishwasher:'식기세척기',cooktop:'전기쿡탑',oven:'오븐',hood:'렌지후드',
+  air:'거실 에어컨',fan:'욕실팬',bidet:'일체형 비데',ventilation:'환기구',
+  curtains:'전동커튼 구동부',closer:'오토클로저',
+}
+
+function ApplianceButton({id,showAppliance}) {
+  return <button type="button" className="paid-appliance" onClick={()=>showAppliance(id)}>
+    <MapPin size={14}/>{applianceNames[id]} 보기
+  </button>
+}
+
+function AirDetails({installation,showAppliance}) {
   return <div className="paid-air">
     <dl>
-      {installation.indoor.map(({room,model})=><div key={room}><dt>{room}</dt><dd>{model}</dd></div>)}
+      {installation.indoor.map(({room,model})=><div key={room}>
+          <dt>{showAppliance?<button type="button" onClick={()=>showAppliance('air',room)} aria-label={room+' 실내기 보기'}>
+            <MapPin size={12}/>{room}</button>:room}</dt>
+          <dd>{model}</dd>
+        </div>)}
       <div><dt>실외기</dt><dd>{installation.outdoor.join(' · ')}</dd></div>
     </dl>
     <small>도면과 3D에 같은 위치로 표시합니다. 실제 설치 위치는 달라질 수 있습니다.</small>
   </div>
 }
 
-function OptionField({field,value,choose,installation,showNotes}) {
+function OptionField({field,value,choose,installation,showNotes,showAppliance,hasHood}) {
   const {id,title,choices,note,preview,disabled,reason}=field
   const active=choices.find(choice=>choice.id===value)
+  const device=id==='kitchen' && hasHood?'hood':id
+  const views=active && showAppliance && applianceNames[device] && <div className="paid-appliances">
+    <ApplianceButton id={device} showAppliance={showAppliance}/>
+    {id==='cooktop' && <ApplianceButton id="oven" showAppliance={showAppliance}/>}
+  </div>
   const description=disabled ? reason : active?.note ?? note
   const hint = showNotes || disabled ? undefined : description
   const label=<>{title}{showNotes && preview && <small className="paid-preview">{preview}</small>}</>
-  if (choices.length===1 && choices[0].id===true) return <label className="paid-toggle" title={hint}>
+  if (choices.length===1 && choices[0].id===true) return <><label className="paid-toggle" title={hint}>
     <span>{label}{showNotes && note && <small>{note}</small>}</span>
     <span className="paid-price">{optionAmount(choices[0].price)}</span>
     <input type="checkbox" role="switch" aria-label={title} aria-description={note} checked={value===true}
       onChange={event=>choose(id,event.target.checked)}/>
-  </label>
+  </label>{views}</>
   return <div className="paid-select">
     <label title={hint}>
       <span>{label}</span>
       <select aria-label={title} aria-description={description} disabled={disabled} value={String(value??'')}
         onChange={event=>choose(id,event.target.value)}>
         <option value="">{id==='powder'?(disabled?'특화 화장대':'기본 좌식'):'기본 시공'}</option>
-        {choices.map(({id,label,price,disabled})=>
-          <option key={id} value={id} disabled={disabled}>{label} · {optionAmount(price)}</option>)}
+        {choices.map(({id,label,menuLabel,price,disabled})=>
+          <option key={id} value={id} disabled={disabled}>{menuLabel??label} · {optionAmount(price)}</option>)}
       </select>
     </label>
+    {active?.menuLabel && <small>{active.label}</small>}
     {(showNotes || disabled) && description && <small>{description}</small>}
-    {installation && <details className="paid-equipment"><summary>설치 위치와 모델명</summary><AirDetails installation={installation}/></details>}
+    {!showNotes && active && (id==='cooktop' || id==='dishwasher') && <small>{active.note}</small>}
+    {views}
+    {installation && <details className="paid-equipment"><summary>설치 위치와 모델명</summary><AirDetails {...{installation,showAppliance}}/></details>}
   </div>
 }
 
-export function OptionFields({typeId,sections,selection,change}) {
+export function OptionFields({typeId,sections,selection,change,showAppliance,hasHood}) {
   const [showNotes,setShowNotes]=useState(false)
   const installation=airInstallation(typeId,selection)
   function choose(id,value) {
@@ -67,14 +91,14 @@ export function OptionFields({typeId,sections,selection,change}) {
       const count=groups.filter(({id})=>selection[id]).length
       return <details className="paid-section" key={title} open={index===0 || undefined}>
         <summary><span>{title}</span>{count>0 && <span className="paid-count">{count}개 선택</span>}<ChevronDown size={15}/></summary>
-        {groups.map(field=><OptionField key={field.id} {...{field,choose,showNotes}} value={selection[field.id]}
+        {groups.map(field=><OptionField key={field.id} {...{field,choose,showNotes,showAppliance,hasHood}} value={selection[field.id]}
           installation={field.id==='air'?installation:null}/>)}
       </details>
     })}
   </div>
 }
 
-export function PaidPanel({plan,change,close,expand}) {
+export function PaidPanel({plan,change,close,expand,showAppliance}) {
   const {typeId,selection,expanded}=plan
   const source=optionSource(typeId)
   const {sections,selected,total,partial}=optionQuote(typeId,selection)
@@ -90,7 +114,8 @@ export function PaidPanel({plan,change,close,expand}) {
       <button type="button" onClick={expand}>확장형으로 전환</button>
     </div> : <>
       <div className="paid-list">
-        <OptionFields {...{typeId,sections,selection,change}}/>
+        <OptionFields {...{typeId,sections,selection,change,showAppliance}}
+          hasHood={!!plan.installation.cooking?.hood && !selection.hood}/>
         <details className="paid-sources">
           <summary>표시 기준과 출처</summary>
           {plan.installation.fridge.some(m=>m.scaled) && <small>기본 도면의 냉장고장 개구부보다 제품 폭 합계가 커서 문 폭을 줄여 표시했습니다. 옵션용 칸막이 치수는 자료에 없습니다.</small>}

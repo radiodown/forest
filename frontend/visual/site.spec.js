@@ -19,7 +19,7 @@ for (const view of views) test('단지 3D 화면 · '+view,async({page})=>{
   const canvas=page.locator('.complex-canvas canvas')
   await expect(page.locator('.complex-view .view-zoom')).toBeVisible({timeout:30000})
   // The basement sheets arrive after the first frame.
-  await expect(page.locator('.complex-stage .site-preview')).toHaveCount(0)
+  await expect(page.locator('.complex-stage .view-loading')).toHaveCount(0)
   await expect(canvas).toHaveAttribute('data-settled','true',{timeout:30000})
   await expect(canvas).toHaveScreenshot('site-'+view+'.png')
   expect(problems).toEqual([])

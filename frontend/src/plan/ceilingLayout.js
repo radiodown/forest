@@ -1,5 +1,6 @@
 import { insideRing } from './pointInRoom.js'
 import { bathPanel, vanityLight } from './bathroomLayout.js'
+import { bathFan } from './applianceSpecs.js'
 
 // Estimated finishes. PH structural window heads rise from SL+2480
 // to SL+2780. Retain the same 40 mm return above the finished window.
@@ -108,7 +109,9 @@ export function ceilingLayout(plan,air,cabinets,trays=ceilingTrays(plan)) {
         const panel=bathPanel(cabinet)
         obstacles.push(panel)
         const shift=cabinet.side*560
-        place('fan',390,390,panel.x-x+(cabinet.transposed?0:shift),panel.z-z+(cabinet.transposed?shift:0))
+        const {width,depth}=bathFan
+        place('fan',cabinet.transposed?width:depth,cabinet.transposed?depth:width,
+          panel.x-x+(cabinet.transposed?0:shift),panel.z-z+(cabinet.transposed?shift:0))
       }
     }
     if ((s.downlight && (entry || room==='복도' || kitchen || room.includes('조리대'))) || dressing) {

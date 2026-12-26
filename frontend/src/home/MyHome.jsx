@@ -8,7 +8,7 @@ import { optionQuote, optionSource } from '../plan/optionsCatalog.js'
 import { hasModel } from '../unit/types.js'
 import { contractFor, sameHome } from './contract.js'
 import { homePrices } from './prices.js'
-import { purchaseEstimate, referenceDiscount } from './purchase.js'
+import { purchaseEstimate } from './purchase.js'
 import { PurchaseSettings, rateLabel, won } from './PurchaseSettings.jsx'
 import './myHome.css'
 
@@ -47,13 +47,6 @@ function Costs({ home, area, expanded, quote, summaryRef, costs, onChange }) {
           {settings.extra > 0 && <><dt>기타 비용</dt><dd>{won(settings.extra)}</dd></>}
           <dt className="cost-sub">세금·부대비용</dt><dd className="cost-sub">{won(additional)}</dd>
         </dl>
-        <p className="cost-assumptions">
-          {settings.homes}주택{settings.homes === 4 && ' 이상'}{settings.homes > 1 && (settings.regulated ? ' · 조정대상지역' : ' · 비조정대상지역')}
-          {' · '}{settings.joint ? '공동명의' : '단독명의'} · 채권 {settings.hold ? '보유' : '즉시 매도'}
-          {taxes.reduction > 0 && <><br />생애최초 취득세 {won(taxes.reduction)} 감면 반영</>}
-          {settings.hold ? <><br />보유할 국민주택채권 원금 포함</> :
-            settings.discount === referenceDiscount && <><br />할인율은 2026.12.24. 기준 참고값입니다.</>}
-        </p>
         {settings.taxBase != null && <p className="home-notice">직접 입력한 과세표준 {won(settings.taxBase)} 적용 중</p>}
       </div>
       {selected.length > 0 &&

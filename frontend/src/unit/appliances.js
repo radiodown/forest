@@ -12,23 +12,6 @@ export function sinkSpec(key,[,,,,size],options={}) {
   }
 }
 
-export function electricCooktop(base,x,z,run,style) {
-  const {vertical,front,box,start}=run
-  const u=(vertical?z:x)-start
-  const v=Math.abs((vertical?x:z)-run.back)
-  const direction=front==='left'||front==='up'?-1:1
-  const white=style==='white'
-  const trim=white?'#5c6062':'#9b9d9e'
-  box(base,u-290,v-243,908,580,486,7,white?'#efefed':'#202124',5)
-  for (const [a,b,r] of [[-151,-100,72],[-151,93,66],[115,-29,116]]) {
-    const [cx,cz]=vertical?[x+direction*b,z+a]:[x+a,z+direction*b]
-    base.round(cx,cz,915,r,1.3,trim)
-    base.round(cx,cz,917,r-2,1.4,white?'#efefed':'#202124')
-    if (style==='hybrid' && r===116) base.round(cx,cz,919,48,1,'#473e3e')
-  }
-  for (const a of [27,64,101,138,175]) box(base,u+a,v+181,916,13,3,1,trim)
-}
-
 export function sinkBowl(base,plan,item,front) {
   const [,x,z,angle,size=860]=item
   const options=plan.selection??{}

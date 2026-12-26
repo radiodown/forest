@@ -148,6 +148,31 @@ export function kitchenView(plan) {
   return {name:'주방 장식장',pose:[x,z,vertical?front:mid,vertical?mid:front,1380]}
 }
 
+// Frame the complete run so the view stays put when the appliance set
+// changes. Step beside the peninsula in the 84B and 84C kitchens.
+export function fridgeView(plan,boxes) {
+  const bay=plan.fittings.find(f=>f.bay)?.bay
+  if (!bay) return
+  const {vertical,reverse,opening,sides:[a,b]}=bay
+  const axis=vertical?1:0
+  const mid=(a[axis]+b[axis]+b[axis+2])/2
+  // Look past the end of the island to keep the bottom drawers in view.
+  const shift=({'63':700,'74':700,'84A':900,'192':550,'197':550})[plan.key]??0
+  const target=opening[axis]+opening[axis+2]/2
+  const positive=vertical===reverse
+  const face=opening[1-axis]+(positive?opening[3-axis]:0)
+  const point=(u,v)=>vertical?[v,u]:[u,v]
+  const height=ceilingHeightFor(plan)/2
+  for (const distance of [height*1.85,1850,1450,1050]) {
+    const n=face+(positive?distance:-distance)
+    for (const offset of [shift,-850,850,0]) {
+      const [x,z]=point(mid+offset,n)
+      if (!clearAt(x,z,boxes) || !['주방','거실'].includes(roomAt(plan,x,z))) continue
+      return [x,z,...point(target,face),height+85,height-40]
+    }
+  }
+}
+
 // Face the sink wall from the aisle, above the worktop. In 171-P the run is in the prep kitchen.
 export function upperCabinetView(plan) {
   if (!plan.selection.kitchen) return

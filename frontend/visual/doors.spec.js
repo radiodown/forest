@@ -55,4 +55,8 @@ test('84B 드레스룸 2 양개문을 닫고 실내에서 열면 도면에도 �
   await expect(toggle).toContainText('문 닫기')
   await switchView.click()
   await expect(door).toHaveAttribute('data-closed','false')
+  // The room is still open behind the plan.
+  await door.press('Enter')
+  await switchView.click()
+  await expect(toggle).toContainText('문 열기')
 })

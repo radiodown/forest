@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initialWorkspace, overview, planTab, settingsTab, site3D, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
+import { initialWorkspace, loadedViews, overview, planTab, settingsTab, site3D, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
 
 const first = { id: '101' }
 const second = { id: '103' }
@@ -162,4 +162,25 @@ test('모두 닫아도 단지 뷰는 남고 대상이 없으면 상태가 바뀌
   assert.equal(close(state, settingsTab, 'right'), state)
   assert.equal(close(state, plan84, 'others'), state)
   assert.equal(close(initial, overview, 'all'), initial)
+})
+
+test('최근에 본 3D 탭만 한도까지 불러 둔 채 유지하고 닫은 탭은 바로 내려놓는다', () => {
+  const [unit59, unit84A, unit84B] = ['59A','84A','84B'].map(id => unitTab({ id, name:id }))
+  let state = initial, loaded = []
+  const step = (next, limit = 2) => {
+    state = next
+    loaded = loadedViews(loaded, state, limit)
+    return loaded
+  }
+  assert.deepEqual(step(state), [])
+  assert.deepEqual(step(open(state, unit84A)), [unit84A.id])
+  // Tabs without a 3D view neither count nor push one out.
+  for (const tab of [plan84, unit59, overview, settingsTab]) assert.deepEqual(step(open(state, tab)), [unit84A.id])
+  assert.deepEqual(step(open(state, site3D)), [site3D.id, unit84A.id])
+  assert.deepEqual(step(open(state, unit84B)), [unit84B.id, site3D.id])
+  // Settings lead back to the view they were opened from.
+  assert.deepEqual(step(open(state, settingsTab)), [unit84B.id, site3D.id])
+  assert.deepEqual(step(open(state, site3D)), [site3D.id, unit84B.id])
+  assert.deepEqual(step(close(state, unit84B)), [site3D.id])
+  assert.deepEqual(step(open(state, unit84A), 1), [unit84A.id])
 })

@@ -1,6 +1,7 @@
 import { finish, toneMap } from './materials.js'
+import { requestShaders } from '../render/shaders.js'
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, HalfFloatType, Matrix4, Mesh,
+  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, HalfFloatType, LinearMipmapLinearFilter, Matrix4, Mesh,
   PerspectiveCamera, Plane, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three'
 
@@ -13,8 +14,10 @@ const looks = {
   open:    {tint:'#d3dfe0',opacity:.05,edge:.42},
   clear:   {tint:'#d3dfe0',opacity:.17,edge:.55},
   cabinet: {tint:'#d8d4cd',opacity:.24,edge:.45},
+  blackGlass: {tint:'#aab7c6',opacity:.48,edge:.38},
 }
-const kinds = {[finish.mirror]:'mirror',[finish.frosted]:'window',[finish.cabinetGlass]:'cabinet'}
+const kinds = {[finish.mirror]:'mirror',[finish.frosted]:'window',[finish.cabinetGlass]:'cabinet',
+  [finish.blackGlass]:'blackGlass'}
 
 // Every upright sheet of glass and mirror in the visible layers, in plan
 // coordinates. Sashes, doors and mirrored fittings move with their mesh.
@@ -47,7 +50,7 @@ export function reflectiveGroups(panes) {
   for (const pane of panes) {
     const near = other => {
       if (other.vertical!==pane.vertical) return false
-      const [depth,gap] = pane.kind==='mirror' || pane.kind==='cabinet' ? [1,12] : [160,200]
+      const [depth,gap] = pane.kind==='window' || pane.kind==='clear' ? [160,200] : [1,12]
       const family = kind => kind==='clear' ? 'window' : kind
       return family(other.kind)===family(pane.kind) &&
         Math.abs(other.back+other.front-pane.back-pane.front)/2<=depth &&
@@ -152,6 +155,8 @@ const fragmentShader = /* glsl */ `
   uniform vec3 normal;
   uniform vec4 rect;
   uniform vec2 extent;
+  uniform bool highQuality;
+  uniform float skyAmount;
   varying vec3 color, view;
   varying vec2 mixing;
   varying vec4 at;
@@ -161,7 +166,15 @@ const fragmentShader = /* glsl */ `
     // The outer track of a window then continues the image of the inner one.
     vec2 uv = (vec2(-1.,1.)*at.xy/at.w-rect.xy)/(rect.zw-rect.xy)*extent;
     uv = clamp(uv,.5/vec2(textureSize(image,0)),extent-.5/vec2(textureSize(image,0)));
-    gl_FragColor = vec4(texture2D(image,uv).rgb*color,mixing.x+mixing.y*slope*slope*slope);
+    float opacity=mixing.x+mixing.y*slope*slope*slope;
+    if (highQuality && mixing.y>0.) {
+      // At night a lit room becomes more visible in the exterior glass.
+      // Preserve the view straight ahead and strengthen grazing reflections.
+      float front=mixing.x;
+      if (front<.1) front+=.095*(1.-skyAmount);
+      opacity=mix(front,.93,pow(max(0.,slope),5.));
+    }
+    gl_FragColor = vec4(texture2D(image,uv).rgb*color,opacity);
     ${toneMap}
     #include <colorspace_fragment>
   }
@@ -176,7 +189,9 @@ const targetSizes = [[320,200],[640,400],[1280,800]]
 const [targetWidth,targetHeight] = targetSizes.at(-1)
 const maxGroups = 8, minPixels = 500
 
-export function reflections(scene,renderer) {
+// `shared` holds the uniforms of the surface material, which mixes the
+// mirrored room into the floor itself.
+export function reflections(scene,renderer,shared) {
   // Without float targets the painted glass and mirrors stay as they are.
   if (!renderer.extensions.has('EXT_color_buffer_float')) return null
   const targets = targetSizes.map(([w,h])=>{
@@ -186,7 +201,7 @@ export function reflections(scene,renderer) {
   })
   const material = new ShaderMaterial({
     vertexShader,fragmentShader,transparent:true,depthWrite:false,side:DoubleSide,
-    uniforms:{image:{value:null},normal:{value:new Vector3()},
+    uniforms:{image:{value:null},normal:{value:new Vector3()},highQuality:{value:false},skyAmount:shared.skyAmount,
       rect:{value:new Vector4()},extent:{value:new Vector2()}},
   })
   const holder = new Group()
@@ -196,13 +211,10 @@ export function reflections(scene,renderer) {
   const plane = new Plane(), normal = new Vector3(), point = new Vector3(), eye = new Vector3()
   const forward = new Vector3(), matrix = new Matrix4(), crop = new Matrix4()
   const clip = new Vector4(), q = new Vector4(), size = new Vector2()
-  let groups = [], model, revision, open = false
+  let groups = [], model, revision, open = false, ground = null
 
-  function draw(mesh,camera) {
-    const {vertical,side,n,rect:{left:r,bottom,right:l,top}} = mesh.userData
-    const left = -l, right = -r
-    normal.fromArray(plan3(vertical,side,0,0)).transformDirection(holder.matrixWorld)
-    point.fromArray(plan3(vertical,n,0,0)).applyMatrix4(holder.matrixWorld)
+  // Place the lens behind a mirror and return its uncropped projection.
+  function reflect(camera) {
     plane.setFromNormalAndCoplanarPoint(normal,point)
     // Reflect the camera itself. Its image comes out reversed.
     eye.setFromMatrixPosition(camera.matrixWorld)
@@ -213,9 +225,29 @@ export function reflections(scene,renderer) {
     lens.far = camera.far
     lens.updateMatrixWorld()
     lens.projectionMatrix.copy(camera.projectionMatrix)
+  }
+  // Move the near plane onto the glass (Lengyel, Oblique View Frustum
+  // Depth Projection), so that nothing behind it can appear in front.
+  function clipBehind() {
+    plane.applyMatrix4(lens.matrixWorldInverse)
+    const p = lens.projectionMatrix.elements
+    clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant)
+    q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1,(1+p[10])/p[14])
+    clip.multiplyScalar(2/clip.dot(q))
+    p[2]=clip.x; p[6]=clip.y; p[10]=clip.z+1; p[14]=clip.w
+    lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
+  }
+
+  function draw(mesh,camera) {
+    const {vertical,side,n,rect:{left:r,bottom,right:l,top}} = mesh.userData
+    const left = -l, right = -r
+    normal.fromArray(plan3(vertical,side,0,0)).transformDirection(holder.matrixWorld)
+    point.fromArray(plan3(vertical,n,0,0)).applyMatrix4(holder.matrixWorld)
+    reflect(camera)
     renderer.getDrawingBufferSize(size)
-    const w = Math.max(1,Math.min(targetWidth,Math.ceil((right-left)/2*size.x)))
-    const h = Math.max(1,Math.min(targetHeight,Math.ceil((top-bottom)/2*size.y)))
+    const scale=mesh.userData.scale
+    const w = Math.max(1,Math.min(targetWidth,Math.ceil((right-left)/2*size.x*scale)))
+    const h = Math.max(1,Math.min(targetHeight,Math.ceil((top-bottom)/2*size.y*scale)))
     const sx = 2/(right-left), sy = 2/(top-bottom)
     crop.set(sx,0,0,-sx*(left+right)/2, 0,sy,0,-sy*(bottom+top)/2, 0,0,1,0, 0,0,0,1)
     lens.projectionMatrix.premultiply(crop)
@@ -225,15 +257,7 @@ export function reflections(scene,renderer) {
     material.uniforms.image.value = target.texture
     material.uniforms.extent.value.set(w/target.width,h/target.height)
     material.uniformsNeedUpdate = true
-    // Move the near plane onto the glass (Lengyel, Oblique View Frustum
-    // Depth Projection), so that nothing behind it can appear in front.
-    plane.applyMatrix4(lens.matrixWorldInverse)
-    const p = lens.projectionMatrix.elements
-    clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant)
-    q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1,(1+p[10])/p[14])
-    clip.multiplyScalar(2/clip.dot(q))
-    p[2]=clip.x; p[6]=clip.y; p[10]=clip.z+1; p[14]=clip.w
-    lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
+    clipBehind()
 
     target.viewport.set(0,0,w,h)
     target.scissor.set(0,0,w,h)
@@ -274,8 +298,9 @@ export function reflections(scene,renderer) {
     return mesh
   }
   // seeThrough: the outer windows show the scenery instead of paint.
-  function update(next,camera,walker,seeThrough=false) {
+  function update(next,camera,walker,seeThrough=false,highQuality=false,moving=false) {
     holder.visible = !!camera
+    material.uniforms.highQuality.value=highQuality
     if (!camera) return
     if (model!==next || revision!==next.revision || open!==seeThrough) {
       clear()
@@ -292,6 +317,10 @@ export function reflections(scene,renderer) {
     renderer.getDrawingBufferSize(size)
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(holder.matrix)
     const seen = []
+    // At 5% reflectance a small window contributes very little detail.
+    // Mirrors and dark appliance glass stay sharp even during a walk.
+    const area=size.x*size.y
+    const limit=highQuality ? (moving?2:4) : maxGroups
     for (const group of groups) {
       const side = facingSide(group,walker)
       if (!side) continue
@@ -301,19 +330,72 @@ export function reflections(scene,renderer) {
       if (!rect) continue
       mesh.userData.rect = rect
       const pixels = (rect.right-rect.left)*(rect.top-rect.bottom)/4*size.x*size.y
-      if (pixels>=minPixels) seen.push({group,side,mesh,pixels})
+      const faint=highQuality && seeThrough && group.panes.some(p=>p.kind==='window')
+      mesh.userData.scale=faint ? (moving ? .45 : .75) : 1
+      if (pixels>=minPixels && (!faint || pixels>=area*(moving ? .035 : .008)))
+        seen.push({group,side,mesh,pixels})
     }
     let count = 0
-    for (const {group,side,mesh} of seen.sort((a,b)=>b.pixels-a.pixels)) {
+    for (const {group,side,mesh} of seen.sort((a,b)=>
+      (highQuality && Number(b.group.mirror)-Number(a.group.mirror)) || b.pixels-a.pixels)) {
       if (!sighted(group,side,walker)) continue
       mesh.visible = true
-      if (++count===maxGroups) break
+      if (++count===limit) break
     }
   }
-  return {update,dispose() {
+  // Draw the room as the floor mirrors it. The blur in the material hides
+  // the lower resolution. Call before update() for each new view; samples of
+  // the same view can share the picture and only turn the blur.
+  function floor(camera,sample=0) {
+    shared.floorGloss.value = camera ? 1 : 0
+    if (!camera) {
+      if (ground) releaseFloor()
+      return
+    }
+    renderer.getDrawingBufferSize(size)
+    shared.floorView.value.set(1/size.x,1/size.y,size.y/size.x,5.588*sample)
+    if (sample) return
+    const w = Math.ceil(size.x/2), h = Math.ceil(size.y/2)
+    if (ground?.width!==w || ground?.height!==h) {
+      ground?.dispose()
+      ground = new WebGLRenderTarget(w,h,{type:HalfFloatType,generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
+    }
+    camera.updateMatrixWorld()
+    normal.set(0,1,0)
+    point.set(0,3,0)
+    reflect(camera)
+    clipBehind()
+    shared.floorEye.value.setFromMatrixPosition(camera.matrixWorld)
+    // A target cannot be read while it is being drawn.
+    shared.floorImage.value = null
+    const previous = renderer.getRenderTarget(), visible = holder.visible
+    holder.visible = false
+    renderer.setRenderTarget(ground)
+    renderer.state.buffers.depth.setMask(true)
+    renderer.render(scene,lens)
+    renderer.setRenderTarget(previous)
+    holder.visible = visible
+    shared.floorImage.value = ground.texture
+  }
+  function releaseFloor() {
+    shared.floorImage.value = null
+    ground.dispose()
+    ground = null
+  }
+  // Give back what the next frame draws again.
+  function release() {
+    if (ground) releaseFloor()
+    for (const target of targets) target.dispose()
+  }
+  // Compile the shaders of the mirrored scene, and of the glass showing it.
+  function prepare() {
+    requestShaders(renderer,scene,lens,true)
+    requestShaders(renderer,new Mesh(geometry({panes:[]},1),material),lens)
+  }
+  return {update,floor,prepare,release,dispose() {
+    release()
     clear()
     scene.remove(holder)
     material.dispose()
-    for (const target of targets) target.dispose()
   }}
 }

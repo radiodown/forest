@@ -1,3 +1,4 @@
+import { airCassette } from './installedClimate.js'
 import { clad, cover, crownDrop, crownMolding, isRail, kitchenTiles, skirting } from './roomSurfaces.js'
 import { roomAt } from './movement.js'
 import { windowProfile } from '../plan/windowLayout.js'
@@ -6,7 +7,7 @@ import { paint as p, batch } from './geometry.js'
 import { doorSpec } from './finishes.js'
 import { doorLeaf } from './doorLeaf.js'
 import { slidingDoor } from './slidingDoor.js'
-import { installedServices } from './installedServices.js'
+import { entryCloser, installedServices } from './installedServices.js'
 import { trayCeiling } from './ceiling.js'
 import { ceilingHeightFor } from '../plan/ceilingLayout.js'
 import { furnishedOpening, pantryProjection } from '../plan/paidOptions.js'
@@ -202,6 +203,7 @@ function portals(layers,plan,f) {
         }
       }
       if (entry) {
+        if (plan.selection.closer) entryCloser(upper,o,head)
         for (const y of [588,1700])
           panel(upper,hingeEnd?rail+180:a+38,axis-22,width-256,44,y,3,'#292929')
         panel(upper,lock-19,axis-33,38,66,1160,68,'#444546')
@@ -302,22 +304,7 @@ export function lights(layer,plan,f,faces) {
   if (plan.selection?.air) {
     const ceiling=ceilingHeightFor(plan)
     const {roof:air}=layer('air')
-    for (const {x,z,w,d,model,vertical} of plan.installation.air) {
-      const span=vertical?d:w
-      function grille(inset,offset,y,depth,h,paint) {
-        const length=span-2*inset
-        if (vertical) air.box(x+152-offset-depth,z-length/2,y,depth,length,h,paint)
-        else air.box(x-length/2,z-152+offset,y,length,depth,h,paint)
-      }
-      air.box(x-w/2,z-d/2,ceiling-52,w,d,54,p.trim,12)
-      const premium=model.endsWith('UP')
-      grille(44,48,ceiling-55,91,4,premium?'#383939':'#565c5c')
-      grille(52,195,ceiling-56,38,6,p.frame)
-      if (premium) grille(58,201,ceiling-58,25,5,p.steel)
-      if (Number(plan.selection.air[0])%2)
-        air.round(x+(vertical?-108:w/2-65),z+(vertical?d/2-65:108),ceiling-59,9,8,'#75a89d')
-      for (let i=0;i<4;i++) grille(52,55+i*20,ceiling-57,6,6,p.frame)
-    }
+    for (const unit of plan.installation.air) airCassette(air,unit,ceiling,plan.mirrored)
   }
   return trayCeiling(roof,plan,faces,f)
 }

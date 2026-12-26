@@ -1,3 +1,5 @@
+import { hasModel } from './unit/types.js'
+
 // Keep the original id so saved workspaces open their existing map in 2D.
 export const overview = { id: 'overview', name: '단지 2D', pinned: true, hash: '#site' }
 export const site3D = { id: 'site-3d', name: '단지 3D', pinned: true, hash: '#site-3d' }
@@ -65,6 +67,14 @@ export function remainingTabs(tabs, id, scope = 'single') {
       default: return true
     }
   })
+}
+
+// The tabs whose 3D view stays loaded behind the others, the last one shown
+// first. `before` is the previous result.
+export function loadedViews(before, { tabs, active, returnTab }, limit) {
+  const shown = (returnTab ?? active).id
+  const open = tabs.filter(tab => tab.id === site3D.id || (tab.kind === 'unit' && hasModel(tab.typeId))).map(tab => tab.id)
+  return [shown, ...before.filter(id => id !== shown)].filter(id => open.includes(id)).slice(0, limit)
 }
 
 export function workspaceReducer(state, action) {

@@ -202,7 +202,7 @@ export const TracedPlan=memo(function TracedPlan({plan,layers}) {
       </g>
       <path d={plan.shaftPath} fill="url(#shaft)" fillRule="evenodd"/>
       {layers.fixtures && <g stroke="#8d9ba5" fill="white" strokeWidth="22" data-plan-layer="fixtures">
-        {plan.fittings.map((fitting,i)=>!fitting.optional && <Fitting key={i} {...fitting}/>)}
+        {plan.fittings.map((fitting,i)=>!fitting.optional && !(fitting.item[0]==='hob' && plan.selection.cooktop) && <Fitting key={i} {...fitting}/>)}
       </g>}
     </g>
     {spec?.plantTerrace && <g fill="url(#tile)" stroke="#53616b" strokeWidth="80">

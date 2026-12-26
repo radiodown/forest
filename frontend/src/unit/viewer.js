@@ -10,7 +10,11 @@ import { finishSheets } from './materials.js'
 import { buildModel } from './model.js'
 import { reflections } from './reflections.js'
 import { createRefiner, shiftProjection } from '../render/refine.js'
+import { requestShaders, shadersReady } from '../render/shaders.js'
+import { applianceView } from './applianceViews.js'
 import { powerView } from './powerPoints.js'
+import { homeSun } from '../site/siteMetrics.js'
+import { sunPools, sunShadow, sunVector } from './sunlight.js'
 import { clearAt, move, raise, nearbyDoor, nearbySash, roomAt, planViews, kitchenView, outlookView, viewObstacles } from './movement.js'
 
 const clamp = (n,a,b)=>Math.min(b,Math.max(a,n))
@@ -19,7 +23,7 @@ export const minFov=35, maxFov=105
 const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE']
 const daylight = new Color('#e8f2f6')
 
-export function createViewer(host, plan, ui, options, lastView, outlook) {
+export function createViewer(host, plan, ui, options, lastView, home) {
   const sheets = finishSheets(()=>{
     refiner.load()
     invalidate()
@@ -32,8 +36,22 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
   // Compress highlights by their brightest channel, so pale floors and
   // walls keep the hue of their finish sample next to the windows.
   renderer.toneMapping = NeutralToneMapping
-  const panes = reflections(scene,renderer)
+  const panes = reflections(scene,renderer,sheets.uniforms)
   const canvas = renderer.domElement
+  canvas.dataset.quality=options.highQuality?'high':'standard'
+  let altitude, beam, pools, shadow=null
+  function dropShadow() {
+    shadow?.dispose()
+    shadow=null
+  }
+  function setLight({date,minutes}) {
+    const sun=homeSun(home,date,minutes)
+    altitude=sun.altitude
+    beam=sunVector(sun)
+    pools=()=>sunPools(plan,beam)
+    dropShadow()
+  }
+  setLight(options.light)
   canvas.tabIndex=0
   canvas.setAttribute('aria-label',plan.key+' 3D 세대 · WASD로 이동 · Q와 E로 시점 높이 조절 · 드래그로 회전 · 문과 내창 클릭으로 여닫기')
   host.appendChild(canvas)
@@ -50,9 +68,19 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
 
   const tower=plan.key==='84B'
   const shell=usesPlanProfile(plan.key)
+  // Doors open and close in the plan as well. Returns whether any has moved.
+  function setDoors() {
+    let moved=false
+    for (const door of model.doors) {
+      const isOpen=!doorClosed(door.rooms,door.at.join(),options.toggledDoors)
+      moved||=door.isOpen!==isOpen
+      door.isOpen=isOpen
+    }
+    return moved
+  }
   function cameras() {
     ui.sockets?.(model.sockets)
-    for (const door of model.doors) door.isOpen=!doorClosed(door.rooms,door.at.join(),options.toggledDoors)
+    setDoors()
     model.show({inside:true,...options})
     const obstacles=viewObstacles(model)
     const rooms=planViews(plan,obstacles)
@@ -78,10 +106,12 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
   const listen = (el,type,handler) => el.addEventListener(type,handler,{signal:events.signal})
   const resetInput = () => { keys.clear(); stick.x=stick.z=0 }
   const refiner = createRefiner(renderer,{
-    sample(x,y) {
+    count:()=>options.highQuality?16:12,
+    sample(x,y,i) {
       const camera=inside?indoor:outside
+      mirrorFloor(i)
       shiftProjection(camera,x,y,canvas.width,canvas.height)
-      panes?.update(model,inside && indoor,eye,!!standpoint)
+      panes?.update(model,inside && indoor,eye,sheets.uniforms.seeThrough.value,options.highQuality)
       renderer.render(scene,camera)
       camera.updateProjectionMatrix()
     },
@@ -91,90 +121,152 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
       resizeBuffer()
       return true
     },
+    look:()=>inside && ['ready','off'].find(status=>status===canvas.dataset.scenery),
   })
-  const invalidate = () => {
+  let hidden=false, ready=false
+  function redraw() {
     refiner.interrupt()
-    if (!frame) frame=requestAnimationFrame(draw)
+    if (ready && !hidden && !frame) frame=requestAnimationFrame(draw)
+  }
+  const invalidate = () => {
+    refiner.forget()
+    redraw()
+  }
+  const light = () => model.lighting(options.highQuality,inside,altitude,pools)
+  // Compile whatever is new in the scene, and keep the last picture until then.
+  async function prepare() {
+    ready=false
+    refiner.forget()
+    refiner.suspend()
+    refiner.load()
+    cancelAnimationFrame(frame)
+    frame=0
+    light()
+    requestShaders(renderer,scene,outside)
+    if (inside) panes?.prepare()
+    if (!await shadersReady(renderer)) return
+    ready=true
+    if (!hidden) draw(performance.now())
+    ui.ready()
+    // From above, the visitor can enter a room at any time.
+    if (!inside) panes?.prepare()
   }
 
-  // What the windows look onto. The site model is only loaded on the first
-  // step inside. Until then, or if that fails, the outer panes keep their
-  // paint. The picture belongs to the place that it was drawn from. It can
-  // follow the visitor for a step or two before close trees fray, so draw it
-  // again wherever they come to rest, and on the way there if this device is
-  // quick enough.
-  let scenery=null, standpoint=null, drawing=false, swift=false
-  let sceneryAsked=false, disposed=false
+  // Keep the last complete picture while the scenery is hidden. Turning it
+  // back on at the same spot needs neither a new site model nor a redraw.
+  let scenery=null, standpoint=null, pending=false, swift=false, disposed=false
   const near=60, stride=700
+  let sceneryVersion=0
+  function sceneryStatus(status) {
+    if (canvas.dataset.scenery===status) return
+    canvas.dataset.scenery=status
+    ui.scenery?.(status==='off'?null:status)
+  }
   async function openWindows() {
-    if (!outlook || sceneryAsked && canvas.dataset.scenery!=='failed') return
-    sceneryAsked=true
-    canvas.dataset.scenery='loading'
-    ui.scenery?.('loading')
+    const version=sceneryVersion
+    const cancelled=()=>disposed || hidden || !options.showScenery || version!==sceneryVersion
+    if (pending || cancelled()) return
+    pending=true
+    sceneryStatus('loading')
     try {
       if (!scenery) {
         const {openScenery}=await import('../site/three/scenery.js')
+        if (cancelled()) return
         const coarse=matchMedia('(pointer: coarse)').matches || width*window.devicePixelRatio<900
-        scenery=await openScenery(renderer,outlook.home,{...outlook.light,plan,
-          size:Math.min(renderer.capabilities.maxCubemapSize,coarse?1024:1536),cancelled:()=>disposed})
-        if (!scenery) return
+        const highQuality=options.highQuality
+        const size=coarse?1024:1536
+        const next=await openScenery(renderer,home,{...options.light,plan,highQuality,
+          size:Math.min(renderer.capabilities.maxCubemapSize,size),cancelled})
+        if (!next) return
+        if (cancelled()) return next.dispose()
+        scenery=next
       }
-      if (!await lookOut(0)) return
-      scene.add(scenery.building,scenery.backdrop)
-      indoor.far=200000
-      indoor.updateProjectionMatrix()
-      ui.scenery?.('ready')
-    } catch (error) {
-      if (disposed) return
-      console.error(error)
-      canvas.dataset.scenery='failed'
-      ui.scenery?.('failed')
-    }
-  }
-  const strayed=()=>standpoint ? standpoint.distanceTo(world(eye.x,eye.y,eye.z)) : Infinity
-  async function lookOut(slack) {
-    if (!scenery || drawing || strayed()<=slack) return
-    const from=world(eye.x,eye.y,eye.z), began=performance.now()
-    drawing=true
-    canvas.dataset.scenery='loading'
-    try {
-      if (!await scenery.draw(from)) return
-      // The first picture compiles the shaders. It says nothing about the pace.
+      const from=indoor.position.clone(), began=performance.now()
+      if (!await scenery.draw(from) || cancelled()) return
+      if (!standpoint) {
+        scene.add(scenery.building,scenery.backdrop)
+        indoor.far=200000
+        indoor.updateProjectionMatrix()
+      }
+      // The first picture uploads the whole site. It says nothing about the pace.
       swift=!standpoint || performance.now()-began<250
       standpoint=from
-    } finally { drawing=false }
-    if (strayed()<=near) canvas.dataset.scenery='ready'
-    refiner.load()
-    invalidate()
-    return true
+      refiner.load()
+    } catch (error) {
+      if (cancelled()) return
+      console.error(error)
+      sceneryStatus('failed')
+    } finally {
+      pending=false
+      if (!disposed) invalidate()
+    }
+  }
+  function updateScenery() {
+    if (!options.showScenery) return sceneryStatus('off')
+    if (pending) return sceneryStatus('loading')
+    if (canvas.dataset.scenery==='failed') return
+    // Redraw at rest, and also while walking if the last draw was fast.
+    const slack=!keys.size && !stick.x && !stick.z ? near : swift ? (options.highQuality?1100:stride) : Infinity
+    if (!standpoint || standpoint.distanceTo(indoor.position)>slack) openWindows()
+    else sceneryStatus('ready')
+  }
+
+  // Nothing else has changed since the last picture with or without the
+  // scenery was finished, so switching back to it costs no drawing at all.
+  function toggleScenery() {
+    const status=options.showScenery?'ready':'off'
+    if (hidden || !refiner.recall(status)) return redraw()
+    cancelAnimationFrame(frame)
+    frame=0
+    sceneryStatus(status)
   }
 
   // A manual vertical angle applies to every indoor view until automatic framing resumes.
-  let manualFov=lastView.fov
+  let manualFov=lastView.fov, detailFov
   function autoFov(room) {
     const aspect=indoor.aspect
+    if (detailFov) return clamp(50/aspect,detailFov,101)
+    if (options.highQuality && (room==='거실' || room==='주방' || room.startsWith('침실')))
+      return clamp(95-19*aspect,54,89)
     return room.startsWith('욕실')?clamp(107-14*aspect,76,92):clamp(99-18*aspect,57,91)
   }
   function indoorProjection() {
     indoor.fov=clamp(manualFov ?? autoFov(focus),minFov,maxFov)
     indoor.updateProjectionMatrix()
+    if (socket && model.sockets.includes(socket)) frameSocket(socket)
     ui.projection(indoor.fov,indoor.aspect,manualFov)
   }
   function setFov(value) {
-    manualFov=value==null ? null : clamp(Math.round(value),minFov,maxFov)
+    const fov=value==null ? null : clamp(Math.round(value),minFov,maxFov)
+    if (fov===manualFov) return
+    manualFov=fov
     indoorProjection()
     invalidate()
   }
   function resizeBuffer() {
-    const ratio = Math.min(window.devicePixelRatio,2,Math.sqrt(2600000/(width*height)))
-    renderer.setPixelRatio(ratio*sharpness)
-    renderer.setSize(width,height,false)
+    const ratio = Math.min(window.devicePixelRatio,2,Math.sqrt(2600000/(width*height)))*sharpness
+    // Setting the size clears the picture, even if it stays the same.
+    if (canvas.width===Math.floor(width*ratio) && canvas.height===Math.floor(height*ratio)) return
+    renderer.setDrawingBufferSize(width,height,ratio)
+  }
+  // The view stays loaded behind another tab. Give back everything that it
+  // only draws into, more than a third of its graphics memory.
+  function hide() {
+    hidden=true
+    resetInput()
+    cancelAnimationFrame(frame)
+    frame=0
+    refiner.pause()
+    renderer.setDrawingBufferSize(1,1,1)
+    panes?.release()
+    scenery?.release()
+    dropShadow()
+    // Without another frame, all this would still wait to be carried out.
+    renderer.getContext().flush()
   }
   function resize() {
-    if (!host.clientWidth || !host.clientHeight) {
-      resetInput()
-      return
-    }
+    if (!host.clientWidth || !host.clientHeight) return hide()
+    hidden=false
     width = host.clientWidth
     height = host.clientHeight
     const aspect = width/height
@@ -189,7 +281,22 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     indoorProjection()
     invalidate()
   }
-  const observer = new ResizeObserver(resize)
+  // Follow the size of the view, which is nothing at all behind another tab.
+  // Setting the size clears the canvas, so draw before the browser shows it.
+  function refit() {
+    const resized=host.clientWidth!==width || host.clientHeight!==height
+    // The first report only repeats the size that is already in use.
+    if (!resized && !hidden) return
+    if (resized) resize()
+    else {
+      hidden=false
+      resizeBuffer()
+    }
+    if (hidden || !ready || refiner.recall()) return
+    cancelAnimationFrame(frame)
+    draw(performance.now())
+  }
+  const observer = new ResizeObserver(refit)
   observer.observe(host)
   orbit.addEventListener('change',invalidate)
 
@@ -198,19 +305,40 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     if (socket && (!options.inspectPower || !model.sockets.includes(socket))) socket=null
     if (socket) aimAt(socket)
     // Enabling the furniture while standing in an empty footprint.
-    if (inside && !clearAt(eye.x,eye.z,model.obstacles)) place(focus)
+    if (inside && !clearAt(eye.x,eye.z,model.obstacles)) {
+      place(focus)
+      indoorProjection()
+    }
     invalidate()
   }
   function configure(next,nextPlan=plan) {
-    // A door click already updated the current model. Restore the shared state on rebuild.
-    const changed=nextPlan!==plan || next.layout!==options.layout || next.cutaway!==options.cutaway
+    const rebuilt=nextPlan!==plan
+    const layersChanged=rebuilt || next.layout!==options.layout || next.cutaway!==options.cutaway
+    const lightChanged=next.light!==options.light
+    const lookChanged=lightChanged || next.highQuality!==options.highQuality
+    const sceneryChanged=next.showScenery!==options.showScenery
     options=next
-    if (!changed) return
-    if (nextPlan!==plan) {
+    if (sceneryChanged) toggleScenery()
+    if (lightChanged) setLight(options.light)
+    if (lookChanged) {
+      canvas.dataset.quality=options.highQuality?'high':'standard'
+      // The cube depends on the light and the quality, and so does the nearby
+      // planting. Retain the indoor model, open doors, orbit and eye while
+      // replacing only these.
+      sceneryVersion++
+      if (scenery) {
+        scene.remove(scenery.building,scenery.backdrop)
+        scenery.dispose()
+        scenery=null
+        standpoint=null
+      }
+      sceneryStatus(options.showScenery && inside?'loading':'off')
+      indoorProjection()
+    }
+    if (rebuilt) {
       // Options change interior geometry only. Preserve the renderer,
       // orbit, zoom, and the current eye if it is still in a clear spot.
       const replacement=buildModel(nextPlan,sheets)
-      refiner.load()
       const previousRoom=inside && roomAt(plan,eye.x,eye.z)
       scene.remove(model.root)
       // Keep the shader alive until the replacement has been drawn with it.
@@ -232,21 +360,24 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
         indoorProjection()
       }
     }
-    applyLayers()
+    // A door click has already moved the door itself.
+    if (setDoors() || layersChanged) applyLayers()
+    if (rebuilt || lookChanged) prepare()
   }
-  function place(name) {
-    closeUp=false
-    const [x,z,tx,tz,y=1490,ty] = poses[name]
+  function place(name,pose=poses[name]) {
+    detailFov=pose[6]
+    closeUp=!!detailFov
+    const [x,z,tx,tz,y=1490,ty] = pose
     Object.assign(eye,{x,z,y,yaw:Math.atan2(tx-x,z-tz),
       pitch:ty?Math.atan2(ty-y,Math.hypot(tx-x,tz-z)):
         name.startsWith('욕실')?-.17:name.startsWith('침실')?-.21:-.095})
     focus=name
   }
-  function showRoom(name,focusCanvas=true) {
+  function showRoom(name,focusCanvas=true,pose) {
     if (!poses[name]) return
     socket=null
     resetInput()
-    place(name)
+    place(name,pose)
     indoorProjection()
     if (!inside) {
       inside=true
@@ -259,15 +390,21 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     if (focusCanvas) canvas.focus({preventScroll:true})
     invalidate()
   }
+  // Only a selected outlet needs to be framed above or beside the panel.
+  // Recompute the angles from its position when zooming or rotating the phone.
+  function frameSocket(point) {
+    const [x,y]=ui.socketTarget() ?? [width/2,height/2]
+    const scale=2*Math.tan(indoor.fov*deg/2)/height
+    const dx=point.x-eye.x, dz=eye.z-point.z
+    eye.yaw=Math.atan2(dx,dz)+sign*Math.atan((width/2-x)*scale)
+    eye.pitch=Math.atan2(point.elevation-eye.y,Math.hypot(dx,dz))+Math.atan((y-height/2)*scale)
+  }
   function aimAt(point) {
     const pose=powerView(plan,point,model.obstacles)
     if (pose) Object.assign(eye,pose)
-    else {
-      place(point.room)
-      eye.yaw=Math.atan2(point.x-eye.x,eye.z-point.z)
-      eye.pitch=Math.atan2(point.elevation-eye.y,Math.hypot(point.x-eye.x,point.z-eye.z))
-    }
+    else place(point.room)
     closeUp=true
+    frameSocket(point)
     // Some outlets are intentionally behind installed cabinets. Check
     // the selected sight line only, never on every frame while walking.
     const origin=world(eye.x,eye.y,eye.z)
@@ -336,7 +473,11 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
 
   function walk(dx,forward) {
     if (!dx && !forward) return
-    // Leave outlet level when the visitor starts walking again.
+    // Restore normal walking height and angle after a close-up.
+    if (detailFov) {
+      detailFov=undefined
+      indoorProjection()
+    }
     if (closeUp) {
       eye.y=poses[focus][4]??1490
       eye.pitch=-.15
@@ -383,21 +524,43 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
     }
     invalidate()
   }
+  function mirrorFloor(sample=0) {
+    scenery?.brighten(true)
+    panes?.floor(inside && options.highQuality && indoor,sample)
+    scenery?.brighten(false)
+  }
+  // Sunshine through the windows, in the high-quality mode only.
+  function illuminate() {
+    const {sunColor,sunDirection}=sheets.uniforms
+    if (!beam || !inside || !options.highQuality) {
+      sunColor.value.setScalar(0)
+      if (!options.highQuality) dropShadow()
+      return
+    }
+    shadow??=sunShadow(renderer,sheets.uniforms,beam)
+    shadow.update(scene,model,plan)
+    sunDirection.value.set(beam.x*sign,beam.y,beam.z)
+    // Low sunshine is weaker and warmer.
+    sunColor.value.setRGB(1,.90,.74).lerp(new Color(1,.70,.42),clamp(1-altitude/25,0,1))
+      .multiplyScalar(2.3*Math.min(1,.45+beam.y))
+  }
   const updateZoomLimit = watchZoomLimit(outside, orbit, ui.zoomLimit)
   function draw(now) {
     updateZoomLimit()
     frame=0
     const elapsed=previous ? Math.min(.085,(now-previous)/1000) : 1/60
     previous=now
-    refiner.begin(now)
+    refiner.begin(now,inside && options.highQuality ? .8 : 1)
     moveCamera(elapsed)
-    sheets.uniforms.seeThrough.value=inside && !!standpoint
-    model.lookThrough(inside && !!standpoint)
-    if (scenery) scenery.building.visible=scenery.backdrop.visible=inside
+    light()
+    const seeThrough=inside && options.showScenery && !!standpoint
+    sheets.uniforms.seeThrough.value=seeThrough
+    model.lookThrough(seeThrough)
+    if (scenery) scenery.building.visible=scenery.backdrop.visible=seeThrough
     if (inside) {
       scene.background=daylight
       indoor.position.copy(world(eye.x,eye.y,eye.z))
-      scenery?.follow(indoor.position)
+      if (seeThrough) scenery.follow(indoor.position)
       indoor.rotation.set(eye.pitch,-eye.yaw*sign,0,'YXZ')
       nearby=nearbySash(model.sashes,eye,roomAt(plan,eye.x,eye.z))
       if (!nearby) nearby=nearbyDoor(model.doors,eye,focus)
@@ -406,7 +569,9 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
       nearby=null
       scene.background=null
     }
-    panes?.update(model,inside && indoor,eye,!!standpoint)
+    illuminate()
+    mirrorFloor()
+    panes?.update(model,inside && indoor,eye,seeThrough,options.highQuality,sharpness<1)
     renderer.render(scene,inside?indoor:outside)
     for (const old of retired.splice(0)) old.dispose()
     if (!inside) {
@@ -417,11 +582,9 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
       ui.labels(project, outside.zoom)
     }
     ui.status(inside,focus,nearby?.isOpen,socket,!!nearby?.opening)
-    if (inside && !sceneryAsked) openWindows()
-    else if (inside && standpoint)
-      lookOut(!keys.size && !stick.x && !stick.z ? near : swift ? stride : Infinity).catch(console.error)
+    if (inside) updateScenery()
     // A picture that is about to change is not worth refining.
-    if (!drawing) refiner.end(now)
+    if (!pending || !scenery || !options.showScenery) refiner.end(now)
   }
 
   let drag=null
@@ -518,9 +681,20 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
   // Retain the selected room on a change of floor, hand or expansion.
   if (lastView.inside) showRoom(initialRoom,false)
   else overview()
+  prepare()
   return {
     overview,showRoom,showSocket,zoom,setFov,reset,usePanel,
-    configure,openWindows,
+    showAppliance(id,room) {
+      const pose=applianceView(plan,viewObstacles(model),id,room)
+      const location=pose && roomAt(plan,pose[0],pose[1])
+      if (poses[location]) return showRoom(location,true,pose)
+      // A custom furniture layout can occupy every close-up position.
+      const space=plan.installation.air.find(a=>a.room===room)?.space
+      if (id==='closer') showRoom('현관')
+      else if (id==='air' || id==='ventilation' || id==='curtains') showRoom(poses[space]?space:'거실')
+      else showRoom(id==='fan' || id==='bidet'?'욕실 1':'주방')
+    },
+    configure,openWindows,refit,
     steer(x,z) { stick.x=x; stick.z=z; invalidate() },
     dispose() {
       disposed=true
@@ -531,6 +705,7 @@ export function createViewer(host, plan, ui, options, lastView, outlook) {
       cancelAnimationFrame(frame)
       refiner.dispose()
       panes?.dispose()
+      shadow?.dispose()
       for (const old of [...retired,model]) old.dispose()
       sheets.dispose()
       renderer.dispose()

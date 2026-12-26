@@ -1,7 +1,8 @@
 import { edge } from './geometry.js'
 import { courts, level } from './places.js'
 import { metal, stone, trim, wood } from './details.js'
-import { cafe, elevator } from './plazas.js'
+import { elevator } from './fixtures.js'
+import { cafeTable } from './parts/index.js'
 
 // Rooms exposed along the B1 perimeter. The return of each end wall and
 // the top rail follow the same polyline that cuts the ground slab.
@@ -55,8 +56,8 @@ function library(m) {
   m.hedge([223,551],[238,574],y,1.02,true)
   for (const [x,z] of [[218,547],[226,560],[233,571],[244,583],[263,598]])
     m.tree([x,z],2.84,1,y)
-  cafe(m,246,585,y)
-  cafe(m,252,590,y)
+  cafeTable(m,[246,585],y)
+  cafeTable(m,[252,590],y)
   m.hedge([260,597.4],[277,602.5],y,.79,true)
   m.hedge([230,542],[244,561],0,1.15,true)
 }
@@ -83,7 +84,7 @@ function cafeTerrace(m) {
   shop(m,p[8],p[7],y)
   m.facility('외부 계단 9',()=>m.stairs([458.05,315.7],[458.05,330.4],3.43,y,0,34,3,true))
   elevator(m,4,y,-1)
-  for (const [x,z] of [[467,310],[472,309],[478,308.7],[489,308],[496,308]]) cafe(m,x,z,y)
+  for (const p of [[467,310],[472,309],[478,308.7],[489,308],[496,308]]) cafeTable(m,p,y)
   for (const x of [451,458,466,472,482,498,506]) m.tree([x,288+(x-441)*.17+3.2],2.72,x%3,y)
   m.hedge([449,294],[504,303.5],y,.9,true)
   m.hedge([448.5,300],[448.5,318.2],y,.96)

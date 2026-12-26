@@ -1,12 +1,12 @@
 .complex-view {
-  --sky: radial-gradient(ellipse at 50% 47%, #f4f6f3, #dfe9ed 69%, #ccdbe4);
+  --sky: var(--site-backdrop);
   height: 100%;
   container-type: inline-size;
   background: var(--editor);
   font-size: 13px;
 }
 @media (width > 680px) and (not ((pointer: coarse) and (max-height: 540px))) {
-  .complex-view {
+  .complex-view:not([hidden]) {
     min-height: 350px;
     display: grid;
     grid-template: minmax(165px,1fr) auto / minmax(0,1fr);

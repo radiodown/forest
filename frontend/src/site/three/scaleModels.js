@@ -1,4 +1,5 @@
-import { arc, level } from './places.js'
+import { arc } from './geometry.js'
+import { level } from './places.js'
 import { metres } from '../siteMetrics.js'
 
 // Static entourage for scale only. These do not represent observed

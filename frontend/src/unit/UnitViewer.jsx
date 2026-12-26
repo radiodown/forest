@@ -1,16 +1,18 @@
 import { windowSeat } from './types.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  Armchair, Box, BrickWall, ChevronDown, DoorClosed, DoorOpen, Footprints, Hand, Info,
+  Armchair, Box, BrickWall, ChevronDown, DoorClosed, DoorOpen, Footprints, Hand, Image, ImageOff, Info,
   Map, MapPin, ArrowDownToLine, MoveHorizontal, Plug, ScanEye, SwatchBook, Tags,
 } from 'lucide-react'
 import { ZoomControls } from '../ZoomControls.jsx'
 import { unitStep } from '../zoom.js'
-import { BalconyChoice, Dialog, IconButton } from '../Controls.jsx'
+import { BalconyChoice, Dialog, IconButton, ViewLoading } from '../Controls.jsx'
 import { PaidButton, PaidPanel } from '../PaidOptions.jsx'
 import { usePlan } from '../plan/usePlan.js'
+import { readPreference, usePreference } from '../preferences.js'
 import { doorClosed, openingSides, screenLeaves } from '../plan/doors.js'
 import { openingCenter } from '../plan/wallGeometry.js'
+import { afterPaint } from '../render/afterPaint.js'
 import { kitchenView, roomAt } from './movement.js'
 import { createViewer, minFov, maxFov } from './viewer.js'
 import { preset, fixtureGroup, shownForPlan } from './options.js'
@@ -44,7 +46,7 @@ function MovePad({viewer}) {
   }}><span/></div>
 }
 
-function Minimap({plan,marker,watch,shown,toggledDoors,halfAngle}) {
+const Minimap = memo(function Minimap({plan,marker,watch,shown,toggledDoors,halfAngle}) {
   const dx=2900*Math.sin(halfAngle), dy=-2900*Math.cos(halfAngle)
   return <svg className="unit-map" viewBox={[-500,-430,plan.width+1000,plan.height+900].join(' ')} aria-label="실내 현재 위치"
     onClick={e=>{
@@ -70,6 +72,8 @@ function Minimap({plan,marker,watch,shown,toggledDoors,halfAngle}) {
         if (!path || !shown[fixtureGroup(item)]) return null
         if (bay) return <g key={i} fill="#b7ad99">
           {bay.sides.map(([x,y,width,height],j)=><rect key={j} {...{x,y,width,height}}/>)}
+          {plan.installation.fridge.map(({name,storage,rect:[x,y,width,height]})=>
+            <rect key={name} {...{x,y,width,height}} fill={storage?'#b7ad99':'#83b3cb'} stroke="#f5efe1" strokeWidth="42"/>)}
         </g>
         return <path key={i} d={path} fill={option?'#83b3cb':'#b7ad99'}/>
       })}
@@ -80,7 +84,7 @@ function Minimap({plan,marker,watch,shown,toggledDoors,halfAngle}) {
       </g>
     </g>
   </svg>
-}
+})
 
 function Help({address,plan,wall,selection,close}) {
   return <Dialog title="집 둘러보기" onClose={close}>
@@ -89,6 +93,7 @@ function Help({address,plan,wall,selection,close}) {
         <li><MapPin/>방 이름을 누르면 방에 들어가요.</li>
         <li><Hand/>화면을 끌면 주위를 볼 수 있어요.</li>
         <li><ScanEye/>시야각을 눌러 보이는 범위를 조절하세요. 자동을 누르면 공간에 맞춰져요.</li>
+        <li><Image/>실내에서 창밖 버튼을 누르면 바깥 풍경을 숨기거나 다시 볼 수 있어요.</li>
         <li><Footprints/>왼쪽 아래 동그라미를 밀면 걸어요.</li>
         <li><DoorOpen/>문을 눌러 열고 닫아요.</li>
         <li><Box/>입체 평면도를 누르면 집 전체가 보여요.</li>
@@ -112,8 +117,11 @@ function Help({address,plan,wall,selection,close}) {
 // The site view starts at the same moment.
 const defaultLight={date:'2026-05-15',minutes:660}
 
-// startRoom: begin inside this room instead of above the plan.
-export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startRoom,expansion,furnishing,options:[selection,change],onPlan,toggledDoors,toggleDoor}) {
+// hidden: another tab is open. The view then stays as it is, until it is shown again.
+// arrival: go to this room, not above the plan or to the place of the last visit.
+export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,highQuality,arrival,
+  expansion,furnishing,options:[selection,change],onPlan,toggledDoors,toggleDoor}) {
+  const id=useId()
   const [expanded,setExpanded] = expansion
   const {address,wallData,wall,plan} = usePlan(home,expanded,true,selection)
   const { rooms } = plan
@@ -122,9 +130,11 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
     .filter(name=>roomNames.includes(name))
   const basic=useMemo(()=>({shown:preset('basic',plan.key)}),[plan.key])
   const [layout=basic,setLayout] = furnishing
-  const [status,setStatus] = useState(()=>startRoom ? {inside:true,room:startRoom} : initial)
+  const [status,setStatus] = useState(()=>arrival ? {inside:true,room:arrival.room} : initial)
   const {inside,room,open,sash,socket} = status
   const selectedRoom=inside && roomNames.includes(room) ? room : ''
+  // Kept here, so that the toggle does not render the whole workspace again.
+  const [showScenery,setShowScenery]=usePreference('forest.showScenery',true)
   const [scenery,setScenery]=useState(null)
   const [cutaway,setCutaway] = useState(true)
   const [panel,setPanel] = useState(null)
@@ -138,14 +148,17 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
   const [only,setOnly]=useState(false)
   const [covered,setCovered]=useState(false)
   const inspectPower=panel==='power'
-  const powerButton=useRef(null)
+  const powerButton=useRef(null), powerTarget=useRef(null)
   const locate=point=>viewer.current?.showSocket(point)
   const panelButton = useRef(null), finishButton=useRef(null), paidButton=useRef(null)
   const finishCount=Object.keys(layout.finishes??{}).length
   // Preview hidden outlets without changing the saved furniture switches.
-  const options=useMemo(()=>({cutaway,toggledDoors,inspectPower,layout:inspectPower?
-    {...layout,shown:{...layout.shown,electrical:true},powerOnly:only}:layout}),
-    [layout,cutaway,toggledDoors,inspectPower,only])
+  const visibleLayout=useMemo(()=>inspectPower?
+    {...layout,shown:{...layout.shown,electrical:true},powerOnly:only}:layout,[layout,inspectPower,only])
+  const {date,minutes}={...defaultLight,...siteView.current}
+  const light=useMemo(()=>({date,minutes}),[date,minutes])
+  const options=useMemo(()=>({cutaway,toggledDoors,inspectPower,layout:visibleLayout,showScenery,highQuality,light}),
+    [visibleLayout,cutaway,toggledDoors,inspectPower,showScenery,highQuality,light])
   const [names,setNames] = useState(true)
   const [map,setMap] = useState(true)
   const [zoomLimit,setZoomLimit] = useState(null)
@@ -157,12 +170,13 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
   const [state,setState] = useState('loading')
   const [attempt,setAttempt] = useState(0)
   const [blocked,setBlocked] = useState(false)
-  const viewer = useRef(null), host = useRef(null), labels = useRef(null), marker = useRef(null)
+  const viewer = useRef(null), replaced = useRef(null), host = useRef(null), labels = useRef(null), marker = useRef(null)
   const opts = useRef({plan,options,home})
   const lastView = useRef(status)
   const waiting = expanded && wallData.loading
   const ready = !waiting && state==='ready'
-  const watch = name=>viewer.current?.showRoom(name)
+  const watch = useCallback(name=>viewer.current?.showRoom(name),[])
+  const shown = useMemo(()=>shownForPlan(plan,visibleLayout.shown,visibleLayout.powerOnly),[plan,visibleLayout])
   function closePanel() {
     setPanel(null)
     const opener=inspectPower?powerButton:panel==='paid'?paidButton:panel==='finishes'?finishButton:panelButton
@@ -183,12 +197,37 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
     }
   },[lensOpen])
 
-  useEffect(()=>{
-    opts.current={plan,options,home}
-    viewer.current?.configure(options,plan)
-  },[options,plan,home])
+  // Several homes can be open, and they share these. Catch up on return.
+  useLayoutEffect(()=>{
+    if (hidden) return
+    // If the home has changed meanwhile, the place in the old one is outdated.
+    discard()
+    // First of all the old picture, which stays until any change is ready.
+    viewer.current?.refit()
+    viewer.current?.setFov(indoorFov.current)
+    setShowScenery(readPreference('forest.showScenery') ?? true)
+    // The browser can take its graphics memory back while another tab is open.
+    if (state==='error') setAttempt(n=>n+1)
+  },[hidden])
+  useLayoutEffect(()=>{
+    if (!arrival) return
+    if (viewer.current) viewer.current.showRoom(arrival.room,false)
+    else lastView.current={inside:true,room:arrival.room}
+  },[arrival])
 
   useEffect(()=>{
+    opts.current={plan,options,home}
+    if (!hidden) viewer.current?.configure(options,plan)
+  },[options,plan,home,hidden])
+
+  function discard() {
+    replaced.current?.dispose()
+    replaced.current=null
+  }
+  useEffect(()=>discard,[])
+
+  // A layout effect, so that the loading sign is part of the very next picture.
+  useLayoutEffect(()=>{
     if (waiting) return
     setState('loading')
     setBlocked(false)
@@ -198,6 +237,10 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
       toggleDoor,
       zoomLimit:setZoomLimit,
       sockets:setSockets,
+      socketTarget() {
+        const target=powerTarget.current
+        return target && [target.offsetLeft,target.offsetTop]
+      },
       covered:setCovered,
       scenery:setScenery,
       projection(fov,aspect,manual) {
@@ -268,15 +311,15 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
         setBlocked(true)
         timeout=setTimeout(()=>setBlocked(false),1800)
       },
+      ready() { setState('ready') },
       failed() { setState('error') },
     }
-    const frame=requestAnimationFrame(()=>{
+    const cancel=afterPaint(()=>{
+      // Until now the old picture stayed up behind the loading sign.
+      discard()
       try {
         viewer.current=createViewer(host.current,opts.current.plan,ui,opts.current.options,
-          {...lastView.current,fov:indoorFov.current},
-          {home:opts.current.home,light:siteView?.current.date ?
-            {date:siteView.current.date,minutes:siteView.current.minutes} : defaultLight})
-        setState('ready')
+          {...lastView.current,fov:indoorFov.current},opts.current.home)
       } catch (error) {
         console.error(error)
         ui.failed()
@@ -284,17 +327,17 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
     })
     return ()=>{
       clearTimeout(timeout)
-      cancelAnimationFrame(frame)
-      viewer.current?.dispose()
+      cancel()
+      replaced.current??=viewer.current
       viewer.current=null
     }
   },[address,home.typeId,home.mirrored,expanded,wall,waiting,attempt])
 
   const lensToggle = inside && projection && <IconButton ref={lensButton} className="unit-lens-toggle"
     label="시야각" caption={mobile && '시야각'} icon={ScanEye}
-    aria-expanded={lensOpen} aria-controls={lensOpen?'unit-lens':undefined} onClick={()=>setLensOpen(!lensOpen)}/>
+    aria-expanded={lensOpen} aria-controls={lensOpen?id+'lens':undefined} onClick={()=>setLensOpen(!lensOpen)}/>
   const lens = inside && projection && lensOpen &&
-    <div id="unit-lens" className={mobile?'unit-bar unit-lens':'unit-lens'}>
+    <div id={id+'lens'} className={mobile?'unit-bar unit-lens':'unit-lens'}>
       <label className="unit-fov">{mobile && '시야각'}
         <input type="range" min={minFov} max={maxFov} value={projection.degrees}
           aria-label="시야각" aria-valuetext={projection.degrees+'도'}
@@ -306,8 +349,7 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
     </div>
   const help = <IconButton ref={infoButton} label="집 둘러보기 도움말" text="도움말" icon={Info} onClick={()=>setInfo(true)}/>
 
-  return <div className="unit-view" hidden={hidden} data-type={plan.key} data-inside={inside} data-panel={!!panel && ready}
-    data-docked={ready && inspectPower}
+  return <div className="unit-view" hidden={hidden} data-type={plan.key} data-inside={inside} data-panel={!!panel && state!=='error'}
     onPointerDown={e=>{ if (more && !e.target.closest('.unit-options')) setMore(false) }}
     onKeyDownCapture={e=>{
       if (lensOpen && e.key==='Escape') {
@@ -336,13 +378,12 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
             <small>{r.area.toFixed(1)} m²</small>}
         </button>)}
     </div>
-    <div hidden={!ready||!inside||!map}><Minimap {...{plan,marker,watch,toggledDoors}} halfAngle={projection?.halfAngle ?? 0}
-      shown={shownForPlan(plan,options.layout.shown,options.layout.powerOnly)}/></div>
+    <div hidden={!ready||!inside||!map}><Minimap {...{plan,marker,watch,shown,toggledDoors}} halfAngle={projection?.halfAngle ?? 0}/></div>
     {state==='error' ? <div className="unit-alternatives" role="alert">
       <p>3D 화면을 열지 못했습니다. 브라우저의 WebGL 2 지원과 그래픽 가속 설정을 확인하세요.</p>
       <button onClick={()=>setAttempt(n=>n+1)}>다시 시도</button>
       <button onClick={onPlan}>{plan.key} 도면 열기</button>
-    </div> : !ready ? <p className="unit-loading" role="status">{plan.key} 공간을 구성하는 중…</p> : <>
+    </div> : <div className="unit-tools" inert={!ready}>
       <div className="unit-navigation">
         <div className="unit-bar unit-mode">
           <IconButton label="입체 평면도" text="평면도" icon={Box} aria-pressed={!inside} onClick={()=>viewer.current.overview()}/>
@@ -369,36 +410,43 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
         {!mobile && <BalconyChoice expanded={expanded} onChange={setExpanded}/>}
         <PaidButton plan={plan} caption={mobile && '옵션'} buttonRef={paidButton} open={panel==='paid'}
           onClick={()=>{setMore(false);setPanel(panel==='paid'?null:'paid')}}/>
-        <button className="unit-more" ref={moreButton} aria-expanded={more} aria-controls="unit-extra"
+        <button className="unit-more" ref={moreButton} aria-expanded={more} aria-controls={id+'extra'}
           onClick={()=>setMore(!more)}>더보기<ChevronDown size={14}/></button>
-        <div id="unit-extra" className="unit-extra" onClick={()=>{ if (more) closeMore() }}>
+        <div id={id+'extra'} className="unit-extra" onClick={()=>{ if (more) closeMore() }}>
           <IconButton ref={finishButton} label="마감재" caption={mobile && '마감재'} count={finishCount} icon={SwatchBook}
             tooltip={finishCount ? `마감재 · ${finishCount}개 선택` : '마감재'}
-            aria-expanded={panel==='finishes'} aria-controls={panel==='finishes'?'unit-materials':undefined}
+            aria-expanded={panel==='finishes'} aria-controls={panel==='finishes'?id+'panel':undefined}
             onClick={()=>setPanel(panel==='finishes'?null:'finishes')}/>
           <IconButton ref={panelButton} label="가구 표시" caption={mobile && '가구'} text="가구" icon={Armchair} aria-expanded={panel==='furniture'}
-            aria-controls={panel==='furniture'?'unit-furniture':undefined} onClick={()=>setPanel(panel==='furniture'?null:'furniture')}/>
+            aria-controls={panel==='furniture'?id+'panel':undefined} onClick={()=>setPanel(panel==='furniture'?null:'furniture')}/>
           <IconButton ref={powerButton} label="전기·통신" caption={mobile && '전기'} text="전기" tooltip="전기·통신 · 콘센트와 분전반 위치" icon={Plug}
-            aria-expanded={inspectPower} aria-controls={inspectPower?'unit-power':undefined}
+            aria-expanded={inspectPower} aria-controls={inspectPower?id+'panel':undefined}
             onClick={()=>{setOnly(false);setPanel(inspectPower?null:'power')}}/>
           {inside ? <>
             <IconButton label="미니맵" caption={mobile && '미니맵'} icon={Map} aria-pressed={map} onClick={()=>setMap(!map)}/>
+            <IconButton label="창밖 풍경" text="창밖" caption={mobile && '창밖'} icon={showScenery?Image:ImageOff}
+              tooltip={showScenery?'창밖 풍경 숨기기':'창밖 풍경 표시'} aria-pressed={showScenery}
+              onClick={()=>setShowScenery(!showScenery)}/>
             {mobile && lensToggle}
           </> : <>
             <IconButton label={cutaway?'벽 세우기':'벽 낮추기'} icon={BrickWall} caption={mobile && '벽'} aria-pressed={!cutaway}
               onClick={()=>setCutaway(!cutaway)}/>
-            {!inspectPower && <IconButton label="공간 이름과 면적" caption={mobile && '이름'} text="공간 이름" icon={Tags} aria-pressed={names} onClick={()=>setNames(!names)}/>}
+            <IconButton label="공간 이름과 면적" caption={mobile && '이름'} text="공간 이름" icon={Tags}
+              disabled={inspectPower} aria-pressed={names && !inspectPower} onClick={()=>setNames(!names)}/>
           </>}
           {!mobile && help}
         </div>
       </div>
       {mobile && lens}
-      {panel==='paid' && <PaidPanel {...{plan,change}} expand={()=>setExpanded(true)} close={closePanel}/>}
-      {panel==='furniture' && <FurniturePanel {...{layout,setLayout,plan}} close={closePanel}/>}
-      {inspectPower && <ElectricalPanel {...{plan,sockets,locate,only,setOnly}} selected={socket} close={closePanel}/>}
-      {inspectPower && socket && covered && !only &&
-        <button className="unit-covered" onClick={()=>setOnly(true)}><Plug size={15}/>가구 뒤 전기 설비 보기</button>}
-      {panel==='finishes' && <FinishPanel {...{layout,setLayout,plan,watch}} currentRoom={inside?room:null} close={closePanel}/>}
+      {panel==='paid' && <PaidPanel {...{plan,change}} expand={()=>setExpanded(true)} close={closePanel}
+        showAppliance={(id,room)=>{closePanel();viewer.current?.showAppliance(id,room)}}/>}
+      {panel==='furniture' && <FurniturePanel id={id+'panel'} {...{layout,setLayout,plan}} close={closePanel}/>}
+      {inspectPower && <ElectricalPanel id={id+'panel'} {...{plan,sockets,locate,only,setOnly}} selected={socket} close={closePanel}/>}
+      {inspectPower && <div className="unit-power-target" ref={powerTarget}>
+        {socket && covered && !only &&
+          <button className="unit-covered" onClick={()=>setOnly(true)}><Plug size={15}/>가구 뒤 전기 설비 보기</button>}
+      </div>}
+      {panel==='finishes' && <FinishPanel id={id+'panel'} {...{layout,setLayout,plan,watch}} currentRoom={inside?room:null} close={closePanel}/>}
       {wallData.error && expanded && <button className="unit-retry" onClick={wallData.retry}>기준 벽 사용 중 · 층별 벽 다시 불러오기</button>}
       <ZoomControls step={unitStep} onZoom={factor=>viewer.current.zoom(factor)}
         limit={inside ? (projection?.degrees<=minFov ? 'in' : projection?.degrees>=maxFov ? 'out' : null) : zoomLimit}
@@ -406,7 +454,7 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
         {!inside && <IconButton label="도면 방향으로 위에서 보기" text="위에서" icon={ArrowDownToLine}
           onClick={()=>viewer.current.overview(true)}/>}
       </ZoomControls>
-      {inside && room===windowSeat && scenery && <p className="unit-outlook" role="status">
+      {inside && showScenery && room===windowSeat && scenery && <p className="unit-outlook" role="status">
         {scenery==='loading' ? '창밖 풍경을 그리는 중…' : scenery==='failed' ? <>
           창밖 풍경을 불러오지 못했습니다. <button onClick={()=>viewer.current.openWindows()}>다시 시도</button>
         </> : <>
@@ -419,7 +467,8 @@ export default function UnitViewer({hidden,mobile,home,siteView,indoorFov,startR
         {sash?<MoveHorizontal size={16}/>:open?<DoorClosed size={16}/>:<DoorOpen size={16}/>}
         {sash?(open?'내창 닫기':'내창 열기'):blocked?'한 걸음 물러나세요':open?'문 닫기':'문 열기'} <kbd>F</kbd>
       </button>}
-    </>}
+    </div>}
+    {!ready && state!=='error' && <ViewLoading>{plan.key} 3D를 불러오는 중…</ViewLoading>}
     {info && <Help {...{address,plan,wall}} selection={layout.finishes} close={()=>{
       setInfo(false)
       requestAnimationFrame(()=>{

@@ -1,5 +1,7 @@
+import { bathDryer, diffuser } from './installedClimate.js'
 import { paint as p } from './geometry.js'
 import { wallPanel } from '../plan/optionLayout.js'
+import { entryDrive } from '../plan/applianceSpecs.js'
 import { roomAt } from '../plan/pointInRoom.js'
 import { ceilingHeightFor, trayHeightFor } from '../plan/ceilingLayout.js'
 import { cover } from './roomSurfaces.js'
@@ -24,8 +26,22 @@ export function panelFinish(plan,face,f) {
   if (!vertical && side>0 && plan.key!=='84B' && !other?.startsWith('침실')) return f.cabinet
 }
 
+export function entryCloser(upper,opening,head) {
+  const {edge,motor}=entryDrive(opening)
+  const {start,end}=edge
+  const y=head-104
+  cover(upper,motor,y+3,44,15,p.graphite,20)
+  cover(upper,motor,y,50,55,p.steel,35)
+  cover(upper,motor,y+4,3,2,p.graphite,90)
+  cover(upper,edge,y-42,21,53,p.deviceEdge,21)
+  cover(upper,edge,y-37,9,3,p.graphite,74)
+  cover(upper,{...edge,start:start+135,end:end-135},y-18,8,19,p.nickel,51)
+  for (const u of [start+139,end-139])
+    cover(upper,{...edge,start:u-12,end:u+12},y-23,24,24,p.device,48)
+}
+
 export function installedServices({roof,upper,slice},plan,faces,f,vanity) {
-  const {ceiling,glazing,entries}=plan.installation
+  const {ceiling,glazing}=plan.installation
   const top=ceilingHeightFor(plan), trayHeight=trayHeightFor(plan)
   const {box,round}=roof
   for (const {kind,x,z,w,d,y} of ceiling) {
@@ -47,19 +63,9 @@ export function installedServices({roof,upper,slice},plan,faces,f,vanity) {
       vanity.box(l+5,t+5,y-2,w-10,d-10,4,led)
       vanity.round(x,z,y-6,13,5,'#66635d')
     } else if (kind==='fan') {
-      box(l,t,top-25,w,d,26,p.trim,14)
-      // FHD3-C150P oval light ring and circular outlet.
-      roof.oval(x,z,top-26,w-23,d-110,12,'#857f78')
-      roof.oval(x,z,top-31,w-40,d-127,12,['#ecfbff','light'])
-      roof.oval(x,z,top-36,w-57,d-144,12,p.trim)
-      round(x+86,z,top-44,56,9,p.frame)
-      round(x+86,z,top-46,48,4,'#323539')
-      for (let i=-1;i<=1;i++) round(x-61,z+i*24,top-44,5,4,downlight)
+      bathDryer(roof,{x,z,w,d},top,plan.mirrored)
     } else if (kind==='diffuser') {
-      round(x,z,top-11,77,12,p.frame)
-      round(x,z,top-14,65,5,'#595853')
-      round(x,z,top-27,56,16,p.trim,52)
-      round(x,z,top-29,9,4,p.steel)
+      diffuser(roof,{x,z,w,d},top)
     }
   }
   for (const {opening,side,track} of glazing) {
@@ -71,17 +77,11 @@ export function installedServices({roof,upper,slice},plan,faces,f,vanity) {
     const motor={...face,end:opening.start+78}
     cover(upper,motor,top-280,252,66,p.trim,offset-13)
     cover(upper,motor,top-250,5,68,p.steel,offset-14)
-    for (let a=opening.start+120;a<opening.end-20;a+=154)
-      cover(roof,{...face,start:a,end:a+12},top-44,16,16,p.trim,offset+12)
-  }
-  if (plan.selection.closer) {
-    for (const o of entries) {
-      const side=-o.side
-      const end=o.hingeEnd?o.end-60:o.start+634
-      const edge={...o,side,start:end-574,end}
-      cover(upper,edge,2100,104,92,p.steel,35)
-      cover(upper,edge,2107,14,96,'#505250',34)
-      cover(upper,{...edge,start:end-225,end:end-46},2071,29,39,p.black,70)
+    cover(upper,motor,top-46,18,70,p.frame,offset-15)
+    cover(upper,{...motor,start:motor.start+34,end:motor.start+44},top-268,7,3,p.deviceEdge,offset+52)
+    for (let a=opening.start+120;a<opening.end-20;a+=154) {
+      cover(roof,{...face,start:a,end:a+12},top-38,10,16,p.trim,offset+12)
+      cover(roof,{...face,start:a-4,end:a+16},top-47,10,5,p.frame,offset+17)
     }
   }
   if (plan.selection.entryFinish || plan.selection.hall) {

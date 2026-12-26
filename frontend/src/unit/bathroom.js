@@ -3,7 +3,7 @@ import { sample } from './finishes.js'
 import { roomAt } from './movement.js'
 import { paint as p } from './geometry.js'
 
-const ceramic='#fffefa'
+const ceramic=['#fffefa','porcelain']
 const ledge=['#e2d6c8','stone']
 const {nickel}=p
 
@@ -242,21 +242,40 @@ function showerScreen({base,glass,upper},x,z,w,d) {
   base.rod(x+w-95,edge-length+61,960,x+w-95,edge-61,960,10,p.steel)
 }
 
+// PLAT Natural has a flat lid with a straight rear joint. A thin
+// champagne-coloured hinge strip crosses the width at the controller.
+function flatNatural({bowl,box},x,z) {
+  bowl(x+330,z,[[0,511,300,112,58],[12,525,310,115,58],[194,548,331,119,63],
+    [332,625,362,142,56],[376,658,377,155,39],[388,651,373,155,40]],ceramic)
+  bowl(x+329,z,[[388,648,365,156,41],[397,651,369,157,40]],p.frame)
+  bowl(x+331,z,[[397,658,378,158,39],[415,658,378,158,39],[421,656,376,157,39]],ceramic)
+  box(x+9,z-177,412,145,354,47,ceramic,16)
+  box(x+150,z-166,419,11,332,37,['#bda680','satin'],3)
+  box(x+154,z-161,450,3,322,8,p.steel,1)
+  box(x+159,z-158,420,5,316,34,p.seam)
+  // The front is round like the ceramic body. The hinge end is square.
+  bowl(x+408,z,[[421,486,358,155,13],[450,486,358,155,13],[458,471,345,150,11]],ceramic)
+  box(x+92,z-26,459,2,52,1,p.deviceEdge)
+}
+
 function toilet(base,x,z,spec) {
   const {box,bowl,round,block}=base
   const {bidet,integrated}=spec
-  bowl(x+330,z,[[0,493,274,118],[154,538,299,117],[332,652,378,145],
-    [390,658,384,150],[403,644,372,147]],ceramic)
-  const back=integrated?155:bidet?199:180
-  bowl(x+(back+651)/2,z,[[403,637-back,337,124],[418,643-back,342,126]],p.frame)
-  bowl(x+(back+651)/2,z,[[418,651-back,351,126],[428,651-back,351,128],
-    [integrated?455:463,638-back,340,126]],ceramic)
-  if (bidet) {
-    box(x+5,z-174,205,232,348,integrated?250:274,ceramic,24)
-    box(x+28,z-80,integrated?454:478,24,160,4,p.steel,2)
-    box(x+back,z-152,integrated?454:478,12,304,4,nickel)
-    if (integrated) box(x+568,z-43,455,19,86,2,nickel,1)
-  } else {
+  if (integrated) flatNatural(base,x,z)
+  else {
+    bowl(x+330,z,[[0,493,274,118],[154,538,299,117],[332,652,378,145],
+      [390,658,384,150],[403,644,372,147]],ceramic)
+    const back=bidet?199:180
+    bowl(x+(back+651)/2,z,[[403,637-back,337,124],[418,643-back,342,126]],p.frame)
+    bowl(x+(back+651)/2,z,[[418,651-back,351,126],[428,651-back,351,128],
+      [463,638-back,340,126]],ceramic)
+    if (bidet) {
+      box(x+5,z-174,205,232,348,274,ceramic,24)
+      box(x+28,z-80,478,24,160,4,p.steel,2)
+      box(x+back,z-152,478,12,304,4,nickel)
+    }
+  }
+  if (!bidet) {
     box(x+5,z-209,312,175,418,402,ceramic,26)
     box(x+4,z-213,709,178,426,6,p.frame)
     box(x,z-218,715,184,436,38,ceramic,15)

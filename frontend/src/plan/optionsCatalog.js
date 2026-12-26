@@ -1,4 +1,6 @@
 import { wideBoards } from './flooring.js'
+import { fridgeChoices } from './fridgeLayout.js'
+import { cooktops, dishwashers } from './applianceSpecs.js'
 import { optionData } from './optionData.js'
 
 const airGrades=['일반','일반 공기청정','고급','고급 공기청정']
@@ -109,7 +111,7 @@ export function optionSections(typeId,selection={}) {
   const small=['63','74'].includes(typeId), ph=baths>2
   const dualEntry=baths===4
   const {entry,entryFinish,kitchen,stone,ceramic,living,hall,floor,wardrobePage,powderPage,
-    dress,dress4,bedroom,fridge,fridgeSides,hood,tap,bowl,lights,curtains,windows}=data
+    dress,dress4,bedroom,hood,tap,bowl,lights,curtains,windows}=data
   const layout=[
     toggle('entry','현관중문',entry,small?'신발장 옆 가벽 철거 · 3연동 슬라이딩':dualEntry?'원슬라이딩 · 메인·서브현관':'원슬라이딩'),
     toggle('kitchen','주방특화',kitchen[0],kitchen[1]),
@@ -150,20 +152,13 @@ export function optionSections(typeId,selection={}) {
       '동화자연마루'),
   ]
   const kitchenGear=[
-    group('fridge','빌트인 냉장고',[
-      choice('object','M62BAAA332 + '+fridgeSides[0],fridge[0]),
-      choice('objectPair','M62BAAA332 + Z334AAA151',6200),
-      choice('collection','BC1L4AA + BC1F4AA'+(fridgeSides[1]?' + '+fridgeSides[1]:''),fridge[1]),
-      choice('collectionTrio','BC1L4AA + BC1F4AA + BC1K4AA',6400),
-    ],'LG전자 오브제컬렉션'),
-    group('dishwasher','식기세척기',[choice('die5','DIE5PT',1190),choice('die6','DIE6PT',1450)],'LG전자 · 14인용'),
-    group('cooktop','전기쿡탑',[
-      choice('hybrid','인덕션 2구·하이라이트 1구',850,'LG BEY3GSBIE'),
-      choice('black','블랙 인덕션 3구',1050,'LG BEI3ASB4BIE'),
-      choice('white','화이트 인덕션 3구',1200,'LG BEI3ANHLBIE'),
-    ]),
+    group('fridge','빌트인 냉장고',fridgeChoices(data),'기본 시공은 냉장고 설치 공간을 비워 둡니다.'),
+    group('dishwasher','식기세척기',Object.entries(dishwashers).map(([id,{model,dry}])=>
+      choice(id,model,id==='die6'?1450:1190,'LG전자 · 14인용 · '+dry)),'LG전자 · 14인용'),
+    group('cooktop','전기쿡탑',Object.entries(cooktops).map(([id,{label,model,detail}])=>
+      choice(id,label,({hybrid:850,black:1050,white:1200})[id],'LG '+model+' · '+detail))),
   ]
-  if (hood) kitchenGear.push(toggle('hood','렌지후드',hood,'힘펠 아일랜드형'))
+  if (hood) kitchenGear.push(toggle('hood','렌지후드',hood,'힘펠 HOOD-I 아일랜드형 · 분리형 필터 2개'))
   if (bowl!==false) kitchenGear.push(toggle('bowl','사각싱크볼',bowl??320,'리젠스 LQCR 9545 · 엠보 마감'))
   if (tap!==false) kitchenGear.push(toggle('tap','외산 주방 수전',tap??600,'Nobili MANIA'))
 

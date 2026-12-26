@@ -2,12 +2,12 @@ import { X } from 'lucide-react'
 import { IconButton } from '../Controls.jsx'
 import { basicEquipment, fixtureOptions, optionFixtures, preset, presets, toggleItems } from './options.js'
 
-export default function FurniturePanel({layout,setLayout,plan,close}) {
+export default function FurniturePanel({id,layout,setLayout,plan,close}) {
   const {shown}=layout
   const installed=optionFixtures(plan)
   const equipment=plan.spec?.terraces && !plan.expanded ? {...basicEquipment,name:'월패드·스위치·주방 TV'} : basicEquipment
   const items=[...fixtureOptions(plan).filter(item=>!installed.has(item.id)),equipment]
-  return <section className="unit-panel" id="unit-furniture" aria-label="가구와 옵션 설정">
+  return <section id={id} className="unit-panel" aria-label="가구와 옵션 설정">
     <header>
       <h2>가구 표시</h2>
       <IconButton label="가구 표시 닫기" text="닫기" icon={X} size={17} onClick={close}/>

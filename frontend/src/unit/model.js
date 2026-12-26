@@ -8,6 +8,7 @@ import { finishSheets, surfaceMaterial } from './materials.js'
 import { lights, structure } from './structure.js'
 import { fittings } from './fittings.js'
 import { clearAt } from './movement.js'
+import { sunLayer } from './sunlight.js'
 import { drawing, shownForPlan } from './options.js'
 
 // Plumbing is authored against the left wall. Reflect or transpose a
@@ -30,10 +31,12 @@ function orient(mesh,flipX,swap) {
 // The caller owns the finish sheets and can share them between models.
 export function buildModel(plan,sheets=finishSheets()) {
   const layers = new Map()
+  const ceilingLamps=[], taskLamps=[]
   function layer(id,flipX=false,swap=false) {
     const key=[id,flipX,swap].join()
     if (!layers.has(key)) layers.set(key,{id,flipX,swap,parts:{
-      base:batch(), upper:batch(), slice:batch(), roof:batch(), glass:batch(),
+      base:batch(), upper:batch(id==='overhead'?taskLamps:null), slice:batch(),
+      roof:batch(id==='shell'?ceilingLamps:null), glass:batch(),
     }})
     return layers.get(key).parts
   }
@@ -43,7 +46,7 @@ export function buildModel(plan,sheets=finishSheets()) {
   const kitchenLights=fittings(layer,plan,f,faces)
   const sockets=electrical(layer('electrical'),plan,faces)
   const controls=equipment(layer('equipment'),plan,faces,sockets)
-  const surface = surfaceMaterial(plan,sheets,boxLights,kitchenLights,controls)
+  const surface = surfaceMaterial(plan,sheets,{boxLights,kitchenLights,controls,ceilingLamps,taskLamps})
   const root = new Group()
   if (plan.mirrored) {
     root.scale.x = -1
@@ -64,6 +67,7 @@ export function buildModel(plan,sheets=finishSheets()) {
   }) : null
   function attach(part,material=surface.material) {
     const mesh = part.mesh(material)
+    if (material===surface.material) mesh.layers.enable(sunLayer)
     root.add(mesh)
     return mesh
   }
@@ -140,6 +144,7 @@ export function buildModel(plan,sheets=finishSheets()) {
     uniforms.vanityOn.value=fullHeight && !!shown.vanity
     uniforms.coveLight.value = inside && !!plan.selection.lightLiving
     uniforms.cabinetLight.value = plan.key==='84A' && fullHeight && !!shown.overhead && !plan.selection?.kitchen
+    uniforms.taskLightsOn.value=inside && !!shown.overhead
     uniforms.stripCount.value = fullHeight && shown.overhead && kitchenLights ? kitchenLights.strips.length : 0
     uniforms.displayOn.value = fullHeight && !!shown.tall && uniforms.displayRun.value.z>0
     update()
@@ -188,7 +193,7 @@ export function buildModel(plan,sheets=finishSheets()) {
   }
   function lookThrough(open) { windowGlass.opacity=open ? .05 : clearGlass.opacity }
   return {root,doors,windows,lookThrough,sashes,sockets,controls,obstacles,show,pickPanel,pickDoor,toggleDoor,toggleSash,dispose,
-    blocked:surface.blocked,
+    blocked:surface.blocked, lighting:surface.lighting,
     // Changes with anything that shows, hides, moves or repaints a surface.
     get revision() { return revision }}
 }

@@ -1,39 +1,8 @@
-import { edge, rectangle } from './geometry.js'
-import { arc, between, courts, level, lightwell, plaza, plazaEdge } from './places.js'
+import { between, edge, rectangle } from './geometry.js'
+import { courts, level, lightwell, plaza, plazaEdge } from './places.js'
 import { metal, stone, trim, wood } from './details.js'
-import fixtures from '../cad/fixtures.json' with {type:'json'}
-
-export function cafe(m,x,z,y) {
-  m.contact([x,z],y,1.97,1.04)
-  for (const [size,h,thick] of [[.32,.045,.045],[.058,.71,.7],[.65,.77,.065]])
-    m.solid(arc(x,z,size,size,0,330,11),y+h-thick,y+h,h>.72?trim:metal)
-  for (const side of [-1,1]) {
-    const u = x+side*1.06
-    m.box(u-.27,z-.29,u+.27,z+.29,y+.39,y+.45,wood)
-    for (const d of [-.24,.24]) {
-      for (const v of [-.23,.23]) m.box(u+d-.027,z+v-.027,u+d+.027,z+v+.027,y,y+.41,metal)
-    }
-    m.beam([u+side*.25,z-.28],[u+side*.25,z+.28],y+.45,y+.82,.06,metal)
-  }
-}
-
-export function elevator(m,number,low,side=1) {
-  m.facility('외부 엘리베이터 '+number,()=>lift(m,...fixtures.lift[number-1],low,side))
-}
-
-function lift(m,x,z,low,side) {
-  m.box(x-1.85,z-1.82,x+1.85,z+1.82,low,3.93,trim,'#a4a49d','tile')
-  m.box(x-1.94,z-1.94,x+1.94,z+1.94,3.93,4.1,stone,trim)
-  m.box(x-1.59,z-1.59,x+1.59,z+1.59,4.1,4.14,'#999c99')
-  const b = z+side*1.84
-  m.beam([x-1,b],[x+1,b],low,3.91,.16,metal)
-  for (const y of [0,low]) {
-    m.wall([x-.88,b+side*.085],[x+.88,b+side*.085],y,y+2.58,trim,'glass',.5)
-    m.beam([x-1.13,b+side*.25],[x+1.13,b+side*.25],y+2.51,y+2.62,.63,metal)
-  }
-  m.beam([x+1.86,z-.65],[x+1.86,z+.65],low,3.93,.045,'#465760')
-  for (const d of [-.5,.5]) m.box(x+1.87,z+d-.07,x+1.97,z+d+.07,low,3.93,metal)
-}
+import { elevator } from './fixtures.js'
+import { cafeTable, planter } from './parts/index.js'
 
 function sunken(m) {
   const y = level.plaza
@@ -82,12 +51,8 @@ function sunken(m) {
     }
   }
   elevator(m,6,y,-1)
-  for (const [x,z] of [[466.2,391.1],[470.9,381.4],[483.2,391.2]]) {
-    m.solid(arc(x,z,.84,.84,0,330,11),y,y+.69,stone,'#46382d')
-    m.shrub([x,z],y+.69,.97,'#639045',1.57)
-  }
-  for (const [x,z] of [[468.4,387.5],[470.8,384.8],[479.7,385.8],[481.8,389.3]])
-    cafe(m,x,z,y)
+  for (const p of [[466.2,391.1],[470.9,381.4],[483.2,391.2]]) planter(m,p,y)
+  for (const p of [[468.4,387.5],[470.8,384.8],[479.7,385.8],[481.8,389.3]]) cafeTable(m,p,y)
   m.floor(rectangle(472.8,end,484.2,411.6),.032,trim,'paver')
 }
 
@@ -155,8 +120,8 @@ function pedestrian(m) {
   m.rail([182.2,463],[182.2,489],y,5.4)
   for (const z of [480,485]) m.tree([178.6,z],2.7,0,y)
   m.hedge([165,462],[176,462],y,.89,true)
-  cafe(m,176,465,y)
-  cafe(m,171,465,y)
+  cafeTable(m,[176,465],y)
+  cafeTable(m,[171,465],y)
 }
 
 export function plazas(m) {

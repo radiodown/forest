@@ -270,7 +270,8 @@ export function finishes({key,paid={},selection:options={}},selection={}) {
   return optionFinishes({key,paid},{
     room,groups,...slots,ceiling,trim,cabinet,natural,vanityTop,vanityFront,bathTile,
     hood:spec===large?['#a78b73','metal',-1,'브론즈']:['#bec0bd','metal',-1,'실버'],
-    fridgeDoor:['#ede9e0','applianceGlass',-1,'글라스 베이지'],
+    fridgeDoor:['#ecded6','applianceGlass',-1,'글라스 베이지'],
+    fridgeWindow:['#10151c','blackGlass',-1,'노크온 블랙글라스'],
     window:frame,roomDoor:roomFilm,turningDoor:film(spec.window,'doorFilm'),
     rack:roomFilm,pantry,kitchenPantry,lower,tall:key==='113'?pantry:lower,
   })

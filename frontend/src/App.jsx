@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Box, Building2, ChevronRight, DraftingCompass, House, Keyboard, Layers, Maximize, Minimize,
   MapPin, PanelLeft, Settings,
 } from 'lucide-react'
-import { BalconyChoice, Dialog, IconButton, IconButtons, StatusBar, TypeIcon } from './Controls.jsx'
+import { BalconyChoice, Dialog, IconButton, IconButtons, StatusBar, TypeIcon, ViewLoading } from './Controls.jsx'
 import { Explorer, modes } from './Explorer.jsx'
 import { complex } from './complex/complex.js'
 import { migrateFavorites } from './favorites.js'
@@ -12,41 +12,30 @@ import { MyHome } from './home/MyHome.jsx'
 import { Search } from './Search.jsx'
 import { SettingsPanel } from './SettingsPanel.jsx'
 import { Tabs } from './Tabs.jsx'
+import { lazyView } from './lazyView.jsx'
 import { PlanViewer } from './plan/PlanViewer.jsx'
+import { readPreference, usePreference, writePreference } from './preferences.js'
 import { resolveHome } from './plan/placement.js'
 import { floors, locate } from './site/site.js'
 import { SitePanels } from './site/SitePanels.jsx'
 import { hasModel, modelTypes, windowSeat } from './unit/types.js'
-import { initialWorkspace, myHomeTab, overview, planTab, settingsTab, site3D, siteTabs, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
+import {
+  initialWorkspace, loadedViews, myHomeTab, overview, planTab, settingsTab, site3D, siteTabs, unitTab, workspaceReducer, workspaceSnapshot,
+} from './workspace.js'
 
-const UnitViewer = lazy(() => import('./unit/UnitViewer.jsx'))
-const SiteViewer = lazy(() => import('./site/SiteWorkspace.jsx'))
+const UnitViewer = lazyView(() => import('./unit/UnitViewer.jsx'))
+const SiteViewer = lazyView(() => import('./site/SiteWorkspace.jsx'))
+
+// Building a 3D view again takes up to a second, so the last ones stay loaded
+// behind the other tabs. A living room fills 750 MB of graphics memory while
+// it is shown, and 450 MB while it is not. Few browsers tell how much there is.
+const max3D = matchMedia('(pointer: coarse)').matches ? 1 : navigator.deviceMemory >= 16 ? 3 : 2
 
 // A phone can be wider than 680px when held sideways.
 const mobileLayout = matchMedia('(max-width: 680px), (pointer: coarse) and (max-height: 540px)')
 function subscribeLayout(notify) {
   mobileLayout.addEventListener('change', notify)
   return () => mobileLayout.removeEventListener('change', notify)
-}
-
-function readPreference(key) {
-  try { return JSON.parse(localStorage.getItem(key)) }
-  catch { return null }
-}
-
-function writePreference(key, value) {
-  try {
-    if (value === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, JSON.stringify(value))
-    return true
-  } catch { return false }
-}
-
-function usePreference(key, fallback) {
-  const [value, setValue] = useState(() =>
-    readPreference(key) ?? (typeof fallback === 'function' ? fallback() : fallback))
-  useEffect(() => { writePreference(key, value) }, [key, value])
-  return [value, setValue]
 }
 
 function useFavorites(buildings) {
@@ -223,6 +212,7 @@ function Workbench({ theme, setTheme }) {
   // Camera, home and time of day of the 3D site. Homes use the same light.
   const siteView = useRef({})
   const indoorFov = useRef(null)
+  const [highQuality, setHighQuality] = usePreference('forest.highQuality', false)
   useEffect(() => {
     function openLinkedTab() {
       const tab = linkedTab()
@@ -240,7 +230,9 @@ function Workbench({ theme, setTheme }) {
   const inMyHome = active.kind === 'home'
   const showingPlan = active.kind === 'plan'
   const view = returnTab ?? active
-  // Changing display preferences should not recreate the current room or its camera.
+  const [previous3D, setPrevious3D] = useState([])
+  const loaded3D = loadedViews(previous3D, workspace, max3D)
+  if (String(loaded3D) !== String(previous3D)) setPrevious3D(loaded3D)
   const showingModel = !inMyHome && view.kind === 'unit' && hasModel(view.typeId)
   const [layouts,setLayouts] = useState({})
   const furnishingFor = id=>[layouts[id],value=>setLayouts(prev=>({...prev,[id]:value}))]
@@ -295,10 +287,13 @@ function Workbench({ theme, setTheme }) {
     chooseHome(typeId, {buildingId,line,floor})
     openTab(tab(findType(typeId)))
   }
-  // Only for the visit that starts here. Coming back later opens the plan.
+  // Only for the visit that starts here. A later one goes on where this one
+  // ended, or from the plan if the view had to be unloaded.
   const [arrival, setArrival] = useState(null)
   useEffect(() => { if (active.id !== arrival?.tabId) setArrival(null) }, [active, arrival])
   const onOutlook = row => {
+    // The viewer reads this whenever it is shown.
+    writePreference('forest.showScenery', true)
     setArrival({ tabId:unitTab(findType(row.typeId)).id, room:windowSeat })
     onLine(row, unitTab)
   }
@@ -343,6 +338,7 @@ function Workbench({ theme, setTheme }) {
   }, [showShortcuts, mobile])
 
   const currentViewer = home && viewerProps(home)
+  const viewerFor = tab => active.id === tab.id ? currentViewer : viewerProps(selectedHome(tab.typeId))
   const path = !inSettings && !inMyHome && (!mobile || active.typeId) && <div className="path">
     {!mobile && <span className="complex-path"><Layers size={15} />{complex.name}<ChevronRight size={13} /></span>}
     {active.typeId ? <>
@@ -411,21 +407,20 @@ function Workbench({ theme, setTheme }) {
           {!mobile && tabList}
           {!mobile && path}
           <section id="workspace" role="tabpanel" aria-labelledby={'tab-' + active.id}>
-            <SitePanels saved={siteView} {...{active,complex,building,siteStatus,mobilePanel,onSelect,onLine,onOutlook,showLifts,setShowLifts}}
+            <SitePanels saved={siteView} loaded3D={loaded3D.includes(site3D.id)}
+              {...{active,complex,building,siteStatus,mobilePanel,onSelect,onLine,onOutlook,showLifts,setShowLifts,highQuality}}
               onUnit={row=>onLine(row,unitTab)} onShowPlan={() => openTab(overview)}>
-              <Suspense fallback={<p role="status">단지 도면을 불러오는 중…</p>}>
-                <SiteViewer {...{complex,building,site,siteStatus,mobilePanel,onLine,onSelect}} onSite={setSite} active={active.id===overview.id}/>
-              </Suspense>
+              <SiteViewer loading={<p role="status">단지 도면을 불러오는 중…</p>}
+                {...{complex,building,site,siteStatus,mobilePanel,onLine,onSelect}} onSite={setSite} active={active.id===overview.id}/>
             </SitePanels>
             {tabs.filter(tab => tab.kind === 'plan').map(tab =>
               <PlanViewer key={tab.id} mobile={mobile} active={active.id === tab.id}
-                {...(active.id === tab.id ? currentViewer : viewerProps(selectedHome(tab.typeId)))}
-                unit={findType(tab.typeId)} />)}
-            {showingModel && <Suspense fallback={inSettings ? null : <p role="status">{view.typeId} 3D 뷰어를 불러오는 중…</p>}>
-              <UnitViewer key={view.typeId} mobile={mobile} hidden={inSettings} {...currentViewer} furnishing={furnishingFor(view.typeId)}
-                siteView={siteView} indoorFov={indoorFov} startRoom={arrival?.tabId === view.id ? arrival.room : undefined}
-                onPlan={() => onPlan(view.typeId)} />
-            </Suspense>}
+                {...viewerFor(tab)} unit={findType(tab.typeId)} />)}
+            {tabs.filter(tab => tab.kind === 'unit' && loaded3D.includes(tab.id)).map(tab =>
+              <UnitViewer key={tab.id} mobile={mobile} hidden={active.id !== tab.id}
+                loading={<ViewLoading backdrop="unit">{tab.typeId} 3D를 불러오는 중…</ViewLoading>}
+                {...viewerFor(tab)} furnishing={furnishingFor(tab.typeId)} {...{siteView, indoorFov, highQuality}}
+                arrival={arrival?.tabId === tab.id ? arrival : null} onPlan={() => onPlan(tab.typeId)} />)}
             {active.kind === 'unit' && !showingModel && <div className="unit-alternatives">
               <p>현재 3D는 {modelTypes.join(' · ')}에서 볼 수 있습니다.</p>
               {modelTypes.map(id=><button key={id} onClick={() => onOpen(id)}>{id} 3D 열기</button>)}
@@ -433,7 +428,8 @@ function Workbench({ theme, setTheme }) {
             </div>}
             {inMyHome && <MyHome {...editor} area={unit?.area}
               onPlan={() => previewHome(planTab)} onUnit={() => previewHome(unitTab)} />}
-            {inSettings && <SettingsPanel {...{ theme, setTheme, showInfo, setShowInfo, compact, setCompact, iconButtons, setIconButtons }} />}
+            {inSettings && <SettingsPanel {...{ theme, setTheme, showInfo, setShowInfo, compact, setCompact, iconButtons, setIconButtons,
+              highQuality, setHighQuality }} />}
           </section>
         </main>
       </div>

@@ -62,6 +62,11 @@
   --gold: #986000;
 }
 
+:root {
+  --unit-backdrop: radial-gradient(ellipse at 50% 48%, var(--active), var(--editor) 76%);
+  --site-backdrop: radial-gradient(ellipse at 50% 47%, #f4f6f3, #dfe9ed 69%, #ccdbe4);
+}
+
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 body, h2, dl, dd { margin: 0; }
 button, input { color: inherit; font: inherit; }
@@ -162,6 +167,34 @@ nav button.icon-button[data-text] { width: 44px; font-size: 11px; padding: 0; }
 .view-zoom .icon-button { width: 100%; height: 34px; color: inherit; }
 .view-zoom .icon-button:disabled { opacity: .36; }
 .view-zoom .icon-button:last-child { border-top: 1px solid var(--border); }
+.view-loading { height: 100%; display: grid; place-items: center; }
+:is(.unit-view,.complex-stage) > .view-loading { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.view-loading p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--popup);
+  color: var(--text);
+  font-weight: 500;
+  line-height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 2px 12px #0002;
+}
+.view-loading i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The compositor turns this even while building a model blocks the page. */
+  .view-loading i { animation: view-loading 900ms linear infinite; }
+  @keyframes view-loading { to { transform: rotate(1turn); } }
+}
 @container (max-width: 785px) {
   .view-zoom { --edge: 8px; }
   .balcony-choice label { padding-inline: 6px; font-size: 12px; }
@@ -526,6 +559,7 @@ dialog header { margin-bottom: 12px; }
   padding: 18px 0;
   cursor: pointer;
 }
+.setting-row small { display: block; margin-top: 5px; color: var(--text); font-size: 13px; line-height: 1.55; }
 .setting-row + .setting-row { border-top: 1px solid var(--line); }
 .setting-row + h2 { margin-top: 20px; }
 input[role="switch"] {

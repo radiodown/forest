@@ -1,7 +1,8 @@
 import {
   AddEquation, CustomBlending, FloatType, FramebufferTexture, HalfFloatType, Mesh, NoBlending, OneFactor,
-  OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderTarget,
+  OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector4, WebGLRenderTarget,
 } from 'three'
+import { requestShaders } from './shaders.js'
 
 // Both viewers only draw on demand. While the picture rests, spend a few
 // more frames on it: shift the camera by less than a pixel each time and
@@ -76,9 +77,17 @@ const vertexShader = /* glsl */ `
   void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }
 `
 const pass = blending => new ShaderMaterial({
-  vertexShader, fragmentShader:'uniform sampler2D image; uniform float weight; varying vec2 at;\n'+
-    'void main() { gl_FragColor = texture2D(image,at)*weight; }',
-  uniforms:{image:{value:null},weight:{value:1}},
+  vertexShader, fragmentShader:/* glsl */ `
+    uniform sampler2D image, still, marked;
+    uniform float weight, keep, mark;
+    varying vec2 at;
+    void main() {
+      gl_FragColor = texture2D(image,at)*weight;
+      if (keep>0.) gl_FragColor += texture2D(still,at)*keep;
+      if (mark>0.) gl_FragColor += texture2D(marked,at)-texture2D(still,at);
+    }
+  `,
+  uniforms:{image:{value:null},weight:{value:1},still:{value:null},keep:{value:0},marked:{value:null},mark:{value:0}},
   depthTest:false, depthWrite:false, ...blending,
 })
 
@@ -88,28 +97,99 @@ function accumulator(renderer) {
   if (!renderer.extensions.has('EXT_color_buffer_float')) return null
   // Half floats round every addition, which darkens the sum by a visible step.
   const type = renderer.extensions.has('EXT_float_blend') ? FloatType : HalfFloatType
-  const scene = new Scene(), camera = new OrthographicCamera(-1,1,1,-1,0,1)
+  const scene = new Scene(), camera = new OrthographicCamera(-1,1,1,-1,0,1), full = new Vector4()
   const add = pass({blending:CustomBlending,blendEquation:AddEquation,blendSrc:OneFactor,blendDst:OneFactor})
   const show = pass({blending:NoBlending})
   const quad = new Mesh(new PlaneGeometry(2,2),add)
   quad.frustumCulled = false
   scene.add(quad)
-  let frame, sum
+  for (const material of [show,add]) {
+    quad.material = material
+    requestShaders(renderer,scene,camera,material===add)
+  }
+  // final: the finished picture that the canvas shows, either `rest` or one
+  // of those that were finished under a name.
+  let frame, sum, still, marked, rest, final
+  const finished = new Map()
   function release() {
-    frame?.dispose()
-    sum?.dispose()
-    frame = sum = null
+    for (const picture of [frame,sum,still,marked,rest]) picture?.dispose()
+    frame = sum = still = marked = rest = final = null
+    show.uniforms.mark.value = 0
+    show.uniforms.marked.value = null
+  }
+  function snapshot() {
+    const {width,height} = renderer.domElement
+    const picture = new FramebufferTexture(width,height)
+    renderer.copyFramebufferToTexture(picture)
+    return picture
   }
   function draw(material,image,weight,target) {
     material.uniforms.image.value = image
     material.uniforms.weight.value = weight
     quad.material = material
     renderer.setRenderTarget(target)
+    // three.js rounds the viewport but truncates the canvas. Copies one pixel
+    // larger than the canvas would stretch the picture when it comes to rest.
+    const {width,height} = renderer.domElement
+    if (!target) renderer.state.viewport(full.set(0,0,width,height))
     renderer.render(scene,camera)
     renderer.setRenderTarget(null)
   }
+  function present(image,weight,keep=0) {
+    show.uniforms.still.value = still
+    show.uniforms.keep.value = keep
+    draw(show,image,weight,null)
+  }
+  function forget() {
+    for (const picture of finished.values()) picture.dispose()
+    finished.clear()
+    if (final!==rest) final = null
+  }
   return {
-    add(index) {
+    // Put a finished picture back on the canvas, by default the last one.
+    recall(name) {
+      const picture = name ? finished.get(name) : final, {width,height} = renderer.domElement
+      if (picture?.image.width!==width || picture.image.height!==height) return false
+      if (name) release()
+      final = picture
+      present(picture,1)
+      return true
+    },
+    forget,
+    // Remember the first picture. add() then fades from it to the average,
+    // because a few samples of a changed light look worse than none.
+    hold() {
+      release()
+      still = snapshot()
+      present(still,1)
+    },
+    // The canvas shows the first picture once more, now with a highlight.
+    // Lay only the difference over whatever the average has become.
+    mark(visible) {
+      marked?.dispose()
+      marked = visible ? snapshot() : null
+      show.uniforms.marked.value = marked
+      show.uniforms.mark.value = visible ? 1 : 0
+    },
+    again() { draw(show,show.uniforms.image.value,show.uniforms.weight.value,null) },
+    // Keep the picture without the buffers that it came from, for later
+    // highlights and for recall().
+    finish(name) {
+      const {mark} = show.uniforms, visible = mark.value
+      mark.value = 0
+      if (sum) present(sum.texture,show.uniforms.weight.value)
+      final = snapshot()
+      if (name) {
+        finished.get(name)?.dispose()
+        finished.set(name,final)
+      } else rest = final
+      frame?.dispose()
+      sum?.dispose()
+      frame = sum = null
+      mark.value = visible
+      present(final,1)
+    },
+    add(index,count) {
       const {width,height} = renderer.domElement
       if (frame && (frame.image.width!==width || frame.image.height!==height)) release()
       if (!frame) {
@@ -121,11 +201,13 @@ function accumulator(renderer) {
       renderer.autoClear = index===0
       draw(add,frame,1,sum)
       renderer.autoClear = clear
-      draw(show,sum.texture,1/(index+1),null)
+      const done = (index+1)/count, share = still ? done*done*(3-2*done) : 1
+      present(sum.texture,share/(index+1),1-share)
     },
     release,
     dispose() {
       release()
+      forget()
       add.dispose()
       show.dispose()
       quad.geometry.dispose()
@@ -134,31 +216,58 @@ function accumulator(renderer) {
 }
 
 // sample(x,y,index,count) draws the view shifted by that part of a pixel.
+// highlight() draws an ordinary frame with the highlighted parts, or returns
+// false if there are none. sample() then leaves them out, and an undisturbed
+// frame with the index -1 comes first, from which the picture fades.
 // resolution(scale) resizes the drawing buffer, which clears it, and
 // returns whether it had to. restore() runs when a new
-// frame interrupts the refinement halfway.
-export function createRefiner(renderer,{sample,resolution,restore,count=12}) {
+// frame interrupts the refinement halfway. look() may name the finished
+// picture. It is then kept for recall(name) until forget().
+export function createRefiner(renderer,{sample,resolution,restore,look,highlight,count=12}) {
   const canvas = renderer.domElement
   const pace = pacing()
   const average = accumulator(renderer)
-  let timer=0, frame=0, probe=0, last=0, index=0, offsets=[]
-  // The first frame compiles the shaders. It says nothing about the pace.
+  let timer=0, frame=0, probe=0, last=0, index=0, offsets=[], lastDraw=-Infinity
+  // The first frame uploads the whole model. It says nothing about the pace.
   let loading=true, counted=false
+  // held: the average has begun. resting: it is complete. stale: but it
+  // still shows the previous highlight.
+  let held=false, resting=false, stale=false
   // Tells the visual checks when the picture is final.
   function mark(settled) {
     const value = String(settled)
     if (canvas.dataset.settled!==value) canvas.dataset.settled = value
   }
+  function redrawHighlight() {
+    stale = false
+    // The sun may be off its centre for the last sample.
+    if (index>0) restore?.()
+    average.mark(highlight())
+    average.again()
+  }
   function step() {
     frame = 0
+    if (index<0) {
+      sample(0,0,index++,offsets.length)
+      average.hold()
+      held = stale = true
+    }
+    if (stale) {
+      redrawHighlight()
+      if (resting) mark(true)
+      else frame = requestAnimationFrame(step)
+      return
+    }
     const [x,y] = offsets[index]
     sample(x,y,index,offsets.length)
-    if (offsets.length>1) average.add(index)
+    if (offsets.length>1) average.add(index,offsets.length)
+    else highlight?.()
     if (++index<offsets.length) frame = requestAnimationFrame(step)
     else {
       index = 0
-      // The canvas keeps the finished picture without these buffers.
-      average?.release()
+      resting = held
+      const name = look?.()
+      if (offsets.length>1 || name) average?.finish(name)
       mark(true)
     }
   }
@@ -167,8 +276,9 @@ export function createRefiner(renderer,{sample,resolution,restore,count=12}) {
     pace.rest()
     const cleared = resolution(1)
     // Without float targets, or in no time, a single sharp frame has to do.
-    offsets = sampleOffsets(average ? pace.samples(count) : 1)
-    index = 0
+    const budget = typeof count==='function' ? count() : count
+    offsets = sampleOffsets(average ? pace.samples(budget) : 1)
+    index = offsets.length>1 && highlight ? -1 : 0
     if (offsets.length>1 || cleared) step()
     else mark(true)
   }
@@ -176,10 +286,11 @@ export function createRefiner(renderer,{sample,resolution,restore,count=12}) {
     clearTimeout(timer)
     cancelAnimationFrame(frame)
     timer = frame = 0
+    held = resting = stale = false
     mark(false)
+    average?.release()
     if (!index) return
     index = 0
-    average?.release()
     restore?.()
   }
   function note(now) {
@@ -191,16 +302,26 @@ export function createRefiner(renderer,{sample,resolution,restore,count=12}) {
     note(now)
     timer = setTimeout(settle,settleDelay)
   }
+  function suspend() {
+    interrupt()
+    cancelAnimationFrame(probe)
+    probe = 0
+    lastDraw = -Infinity
+    pace.rest()
+  }
   return {
     // Call around every ordinary frame, with the time of that frame.
-    begin(now) {
+    begin(now,motionScale=1) {
       interrupt()
       // While walking, the next frame comes before its own probe.
       if (probe) {
         cancelAnimationFrame(probe)
         note(now)
       }
-      resolution(pace.scale)
+      // A single click stays sharp. Consecutive draws include pointer drags
+      // and walks while a new window panorama is still in progress.
+      resolution(Math.min(pace.scale,now-lastDraw<70 ? motionScale : 1))
+      lastDraw=now
     },
     end(now) {
       last = now
@@ -208,13 +329,33 @@ export function createRefiner(renderer,{sample,resolution,restore,count=12}) {
       loading = false
       probe = requestAnimationFrame(paused)
     },
+    // Only the highlight has changed. The light on the picture stays as it is.
+    retint() {
+      if (held) {
+        stale = true
+        if (resting) mark(false)
+        if (!frame) frame = requestAnimationFrame(step)
+      } else if (!highlight()) sample(0,0,-1)
+    },
     // The next frame uploads something new. Leave it out of the pace.
     load() { loading = true },
     // The picture is out of date. Stop until the next ordinary frame.
-    interrupt,
+    interrupt, suspend,
+    // Nobody is looking. A finished picture stays available for recall().
+    pause() { if (canvas.dataset.settled!=='true') suspend() },
+    // Show a finished picture again without drawing the scene, either the one
+    // with this name, or the last one after the canvas has been cleared.
+    // Returns false if there is none. Forget those with a name when anything
+    // but the look changes.
+    recall(name) {
+      if (name) suspend()
+      if (!average?.recall(name)) return false
+      mark(true)
+      return true
+    },
+    forget() { average?.forget() },
     dispose() {
-      interrupt()
-      cancelAnimationFrame(probe)
+      suspend()
       average?.dispose()
     },
   }

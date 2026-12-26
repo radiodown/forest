@@ -1,7 +1,7 @@
 import { floorTile } from './flooring.js'
 import { fittingOption, kitchenDisplay, optionOutlets } from './paidOptions.js'
 import { drawingDatum } from './drawingDatum.js'
-import { fridgeOpening } from './optionLayout.js'
+import { fridgeOpening } from './fridgeLayout.js'
 import { insideRing } from './pointInRoom.js'
 import { areaBasis } from './exclusiveArea.js'
 

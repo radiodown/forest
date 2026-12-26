@@ -1,6 +1,6 @@
 import {
   BufferGeometry, Color, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
-  MeshLambertMaterial, ShapeUtils, Vector2,
+  MeshLambertMaterial, ShapeUtils, Vector2, Vector3,
 } from 'three'
 
 // Heights are stored in steps of 20 cm above the ground level of the site,
@@ -84,7 +84,7 @@ export function blocks(data) {
 
 // Crowns on the wooded slopes, so that the nearest hill does not look mown.
 // wooded(x,z) reads the ground picture. Further away its grain is enough.
-export function crowns(data,wooded,reach=1900) {
+export function crowns(data,wooded,reach=1900,leafMap=null) {
   const places = []
   let seed = 4177
   function random() {
@@ -97,25 +97,56 @@ export function crowns(data,wooded,reach=1900) {
     if (r>reach || r<230 || (r>1100 && random()<.35) || !wooded(u,v)) continue
     places.push([u,v,r>1100 ? size*1.25 : size])
   }
-  const mesh = new InstancedMesh(new IcosahedronGeometry(1,1),new MeshLambertMaterial(),places.length)
-  const matrix = new Matrix4(), color = new Color()
-  places.forEach(([x,z,size],i)=>{
-    matrix.makeScale(size,size*1.08,size).setPosition(x,heightAt(patchAt(data,x,z),x,z)+size*.35,z)
-    mesh.setMatrixAt(i,matrix)
-    mesh.setColorAt(i,color.setHSL(.235+random()*.06,.27+random()*.13,.22+random()*.11))
-  })
-  mesh.frustumCulled = false
-  return mesh
+  const geometry = new IcosahedronGeometry(1,1)
+  const material = new MeshLambertMaterial({map:leafMap,vertexColors:!!leafMap})
+  const cells = new Map()
+  if (leafMap) {
+    // Roughen the silhouette once for the whole hillside. Vary the
+    // proportions and reuse the garden's texture without adding vertices.
+    const {position} = geometry.attributes
+    const colors = []
+    for (let i=0;i<position.count;i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+      const r = 1+.17*Math.sin(x*19+z*31+y*11)
+      position.setXYZ(i,x*r,y*r,z*r)
+      const shade = r*(1.05+.45*y)
+      colors.push(shade,shade,shade)
+    }
+    geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
+    // The six cameras see different parts of the hills. Let each cull
+    // entire cells rather than submitting every tree on every face.
+    for (const place of places) {
+      const key = Math.floor(place[0]/475)+16*Math.floor(place[1]/475)
+      if (!cells.has(key)) cells.set(key,[])
+      cells.get(key).push(place)
+    }
+  } else cells.set(0,places)
+  const group = new Group()
+  const matrix = new Matrix4(), color = new Color(), scale = new Vector3()
+  for (const cell of cells.values()) {
+    const mesh = new InstancedMesh(geometry,material,cell.length)
+    cell.forEach(([x,z,size],i)=>{
+      if (leafMap) matrix.makeRotationY(i*2.399).scale(scale.set(size,size*(.86+.55*random()),size))
+      else matrix.makeScale(size,size*1.08,size)
+      matrix.setPosition(x,heightAt(patchAt(data,x,z),x,z)+size*.35,z)
+      mesh.setMatrixAt(i,matrix)
+      mesh.setColorAt(i,color.setHSL(.235+random()*.06,.27+random()*.13,.22+random()*.11))
+    })
+    mesh.frustumCulled = !!leafMap
+    if (!leafMap) return mesh
+    group.add(mesh)
+  }
+  return group
 }
 
 // Everything beyond the site boundary, in the coordinates of the site model.
-export function surroundings(data,pictures,facade,wooded) {
+export function surroundings(data,pictures,facade,wooded,leafMap) {
   const group = new Group()
   patchNames.forEach((name,i)=>{
     const hole = i ? data[patchNames[i-1]].size : 0
     group.add(new Mesh(terrain(data[name],hole),new MeshLambertMaterial({map:pictures[name]})))
   })
   group.add(new Mesh(blocks(data),new MeshLambertMaterial({map:facade,vertexColors:true})))
-  group.add(crowns(data,wooded))
+  group.add(crowns(data,wooded,1900,leafMap))
   return group
 }

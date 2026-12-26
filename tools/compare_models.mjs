@@ -3,7 +3,7 @@
 // Build every home type, option and site level in Chrome and fingerprint the
 // vertices, colours, canvas textures, shader inputs and plan data. A refactor
 // that only moves code around must not change a single one of them.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,11 +18,13 @@ if (!['save','check'].includes(mode)) {
   process.exit(2)
 }
 
-// A private server and cache, so a running `npm run dev` is left alone.
+// A private server and cache, so that `npm run dev` and a second comparison
+// can run at the same time.
+const cacheDir = await mkdtemp(join(tmpdir(),'forest-compare-'))
 const server = await createServer({
   root:join(root,'frontend'), configFile:join(root,'frontend/vite.config.js'), logLevel:'error',
-  cacheDir:join(tmpdir(),'forest-compare-models'),
-  server:{port:5199,strictPort:false,hmr:false,watch:null},
+  cacheDir,
+  server:{port:20000+process.pid%20000,strictPort:false,hmr:false,watch:null},
   optimizeDeps:{noDiscovery:true,include:['three','three/addons/utils/BufferGeometryUtils.js',
     'three/addons/controls/OrbitControls.js']},
 })
@@ -38,6 +40,7 @@ try {
 } finally {
   await browser.close()
   await server.close()
+  await rm(cacheDir,{recursive:true,force:true})
 }
 
 if (mode==='save') {

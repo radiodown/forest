@@ -29,10 +29,10 @@ export function SocketPins({sockets,locate}) {
     </button>)
 }
 
-export default function ElectricalPanel({plan,sockets,selected,locate,only,setOnly,close}) {
+export default function ElectricalPanel({id,plan,sockets,selected,locate,only,setOnly,close}) {
   const current=useRef(null)
   useEffect(()=>{current.current?.scrollIntoView({block:'nearest'})},[selected])
-  return <section className="unit-panel unit-power" id="unit-power" aria-label="전기·통신 위치">
+  return <section id={id} className="unit-panel unit-power" aria-label="전기·통신 위치">
     <header>
       <h2>전기·통신 <small>{sockets.length}곳</small></h2>
       <IconButton label="전기·통신 닫기" text="닫기" icon={X} size={17} onClick={close}/>

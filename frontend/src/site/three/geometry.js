@@ -1,8 +1,14 @@
 import {
-  BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2,
+  BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, ShapeUtils, Vector2, Vector3,
 } from 'three'
-import { mixed } from '../coordinates.js'
-export { mixed, rectangle, toPlan, toWorld } from '../coordinates.js'
+import { between } from '../coordinates.js'
+export { arc, between, rectangle, toPlan, toWorld } from '../coordinates.js'
+
+// A smooth line through the given plan points, in n equal steps.
+export function curve(nodes,n) {
+  return new CatmullRomCurve3(nodes.map(([x,z])=>new Vector3(x,0,z)))
+    .getSpacedPoints(n).map(v=>[v.x,v.z])
+}
 
 export function contains(ring,[x,z]) {
   let inside = false
@@ -87,5 +93,5 @@ export function outside(ring,p,q) {
     if (t>0 && t<1 && s>=0 && s<=1) cuts.push(t)
   })
   cuts.sort((a,b)=>a-b)
-  return cuts.slice(1).map((t,i)=>[cuts[i],t]).filter(([a,b])=>!contains(ring,mixed(p,q,(a+b)/2)))
+  return cuts.slice(1).map((t,i)=>[cuts[i],t]).filter(([a,b])=>!contains(ring,between(p,q,(a+b)/2)))
 }

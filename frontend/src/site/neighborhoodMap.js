@@ -1,5 +1,5 @@
 import data from './cad/neighborhood.json' with { type:'json' }
-import { mixed, rectangle } from './coordinates.js'
+import { between, rectangle } from './coordinates.js'
 
 // Both the SVG map and the 3D ground texture draw the same paths in metres.
 export const { radius, buildings } = data
@@ -11,8 +11,8 @@ export const roadPaths = [4,0].flatMap(border=>Array.from(streets,([width,d])=>(
 })))
 
 export function fieldLines(field) {
-  const left = mixed(field[0],field[1],.5), right = mixed(field[2],field[3],.5)
-  const [x,z] = mixed(left,right,.5)
+  const left = between(field[0],field[1],.5), right = between(field[2],field[3],.5)
+  const [x,z] = between(left,right,.5)
   return 'M'+left+'L'+right+'M'+(x-5)+' '+z+'a5 5 0 1 0 10 0a5 5 0 1 0 -10 0'
 }
 

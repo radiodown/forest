@@ -1,7 +1,6 @@
 import { metal, stone, trim, wood } from './details.js'
-import { rectangle } from './geometry.js'
-import { arc } from './places.js'
-import { cafe } from './plazas.js'
+import { arc, rectangle } from './geometry.js'
+import { cafeTable } from './parts/index.js'
 
 // Local FL callouts on A5-1010 / A5-1001. The double-height gym is
 // visible through the opening in B1. The two pools have different depths.
@@ -164,7 +163,7 @@ export function clubhouse(m,level,deck) {
     m.facility('골프연습장',()=>golf(m,-9.8))
     m.facility('미디어실',()=>media(m,-9.8))
     for (const [x,z] of [[468,365],[469,362],[477,379],[481,379]])
-      m.facility(z<370?'골프라운지':'파크라운지',()=>cafe(m,x,z,-9.8))
+      m.facility(z<370?'골프라운지':'파크라운지',()=>cafeTable(m,[x,z],-9.8))
     return
   }
   m.facility('수영장',()=>swimming(m,-6.6))
@@ -173,10 +172,10 @@ export function clubhouse(m,level,deck) {
     ['카페테리아',465,316,504.8,327.7],['파크라운지',463,353,488,391],['골프',496,356,536,381]])
     m.facility(name,()=>m.floor(rectangle(...box),-5.3,stone,'paver'))
   m.facility('카페테리아',()=>{
-    for (const x of [468,475,482,489,496,502]) for (const z of [318.4,324]) cafe(m,x,z,-5.3)
+    for (const x of [468,475,482,489,496,502]) for (const z of [318.4,324]) cafeTable(m,[x,z],-5.3)
   })
   m.facility('파크라운지',()=>{
-    for (const x of [467,473,479,484]) for (const z of [358,365,386]) cafe(m,x,z,-5.3)
+    for (const x of [467,473,479,484]) for (const z of [358,365,386]) cafeTable(m,[x,z],-5.3)
   })
   m.facility('필라테스',()=>{
     for (const x of [417,420,423,426]) for (const z of [335.2,340.1])

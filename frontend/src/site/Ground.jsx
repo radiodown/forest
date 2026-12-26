@@ -48,8 +48,8 @@ export const Ground = memo(function Ground({clip,appendix,showPlaces}) {
       <ellipse cx={art.at[0]} cy={art.at[1]} rx={artWidth} ry={artHeight} fill="#bedf85" stroke="#fff" strokeWidth="3"/>
       <ellipse cx={art.at[0]} cy={art.at[1]} rx={artWidth+3} ry={artHeight+3} fill="none" stroke="#9fbf7e" strokeWidth="1.8"/>
       <g fill="#badacb" stroke="#f9fff5" strokeWidth="2">
-        {workouts.map(({name,at,mapPad:[x,y,width,height]})=>
-          <rect key={name} x={at[0]+x} y={at[1]+y} width={width} height={height} rx="8"/>)}
+        {workouts.map(({name,at:[x,y],size:[width,height]})=>
+          <rect key={name} x={x-width/2} y={y-height/2} width={width} height={height} rx="8"/>)}
       </g>
       {plays.map(({name,at,scale})=><Play key={name} at={at} scale={scale}/>)}
       {treePaths.map((d,i)=><path key={i} d={d} fill={['#b6d5ac','#99c5a1','#7cb295','#619d80'][i]} fillOpacity=".78" stroke="#eaf2da" strokeWidth=".38"/>)}

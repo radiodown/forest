@@ -5,10 +5,10 @@ import fixtures from '../cad/fixtures.json' with {type:'json'}
 import amenities from '../cad/amenities.json' with {type:'json'}
 import { metres } from '../siteMetrics.js'
 import { details, metal, stone, trim } from './details.js'
-import { contains, rectangle, toWorld } from './geometry.js'
+import { between, contains, rectangle, toWorld } from './geometry.js'
 import { parkingColors } from './materials.js'
 import { parking, paths } from './parking.js'
-import { between, planShape } from './places.js'
+import { planShape } from './places.js'
 import { clubhouse, zones } from './clubhouse.js'
 
 // Finished floors, not the top of the structural slab. The B2 garage

@@ -5,19 +5,18 @@
   overflow: hidden;
   container: unit / size;
   user-select: none;
-  background: radial-gradient(ellipse at 50% 48%,var(--active),var(--editor) 76%);
+  background: var(--unit-backdrop);
   --edge: 16px;
   --tool: color-mix(in srgb,var(--popup) 94%,transparent);
   --pressed: color-mix(in srgb,var(--blue) 18%,var(--popup));
 }
-.unit-canvas, .unit-loading, .unit-labels { position: absolute; inset: 0; }
+.unit-canvas, .unit-labels { position: absolute; inset: 0; }
 .unit-canvas canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .unit-canvas canvas:active { cursor: grabbing; }
 .unit-canvas canvas:focus { outline: none; }
 .unit-canvas canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .unit-view[data-inside="false"] canvas { filter: drop-shadow(0 18px 16px #0003); }
 .unit-view .unit-alternatives { position: relative; }
-.unit-loading { display: grid; place-items: center; color: var(--text); }
 .unit-labels { pointer-events: none; }
 .unit-labels[aria-hidden="true"] { visibility: hidden; }
 .unit-labels button {
@@ -59,8 +58,11 @@
 .unit-rooms select { opacity: 0; position: absolute; inset: 0; width: 100%; }
 .unit-retry { top: calc(var(--float-top) + 63px); left: var(--edge); padding: 7px; }
 .unit-door { left: 50%; bottom: 76px; transform: translateX(-50%); padding: 9px 13px; gap: 8px; }
+.unit-power-target {
+  position: absolute; top: calc((100% + var(--float-top) - var(--sheet)) / 2); left: calc((100% - var(--side)) / 2);
+}
 .unit-covered {
-  top: calc((100% - var(--sheet)) / 2); left: calc((100% - var(--side)) / 2);
+  top: 0; left: 0;
   transform: translate(-50%,-50%); padding: 9px 12px; gap: 6px; color: var(--blue);
 }
 .unit-outlook {
@@ -187,25 +189,22 @@
 .unit-socket-pin .unit-socket-icon { border: 1px solid white; box-shadow: 0 1px 4px #0006; }
 .unit-socket-pin:is(:hover,:focus-visible) { z-index: 1; }
 .unit-socket-pin:is(:hover,:focus-visible) .unit-socket-icon { scale: 1.25; }
-.unit-navigation { display: contents; }
+.unit-tools, .unit-navigation { display: contents; }
 .unit-extra { display: contents; }
 .unit-options .unit-more { display: none; }
 @media not ((max-width: 680px) or ((pointer: coarse) and (max-height: 540px))) {
-/* Move controls clear of every panel. Only docked panels resize the 3D view. */
+/* Move controls clear of the panels without resizing the canvas or its labels. */
 .unit-view[data-panel="true"] { --side: 332px; --sheet: 0px; }
 .unit-view:has(.paid-panel) { --side: 386px; }
-.unit-view[data-docked="true"] :is(.unit-canvas,.unit-labels) { right: var(--side); bottom: var(--sheet); }
 .unit-view[data-panel="true"] :is(.unit-rooms,.unit-door) { left: calc((100% - var(--side)) / 2); }
 .unit-view[data-panel="true"] :is(.unit-rooms,.move-pad,.view-zoom) { bottom: calc(var(--edge) + var(--sheet)); }
 .unit-view[data-panel="true"] :is(.view-zoom,.unit-map) { right: calc(var(--edge) + var(--side)); }
 .unit-view[data-panel="true"] .unit-door { bottom: calc(70px + var(--sheet)); }
 @container unit (width < 1110px) {
   .unit-view[data-panel="true"] .unit-rooms button:nth-child(n+4) { display: none; }
-  .unit-view[data-docked="true"] .unit-labels small { display: none; }
 }
 @container unit (width < 880px) {
   .unit-view[data-panel="true"] .unit-rooms button,
-  .unit-view[data-docked="true"] .unit-labels:not([data-power="true"]),
   .unit-view[data-panel="true"] .unit-map { display: none; }
 }
 @container unit (width < 710px) and (height >= 410px) {
@@ -214,21 +213,19 @@
   .unit-presets { margin-top: 0; }
   .unit-socket-pin .unit-socket-icon { width: 16px; height: 16px; }
   .unit-socket-pin svg { width: 11px; height: 11px; }
-  .unit-view:has(.unit-power)[data-inside="false"] .unit-rooms { left: var(--edge); transform: none; }
 }
 @container unit (height < 410px) {
   .unit-panel { top: calc(var(--float-top) + 54px); right: 8px; bottom: 8px; }
   .unit-presets { margin-top: 0; }
 }
 @container unit (width < 785px) {
-  .unit-view > :is(.unit-bar,.unit-map,.move-pad,.view-zoom), .unit-mode { --edge: 9px; }
+  .unit-tools > :is(.unit-bar,.move-pad,.view-zoom), .unit-mode { --edge: 9px; }
   .unit-rooms button:nth-child(n+4) { display: none; }
   .unit-labels small { display: none; }
   .unit-labels button { font-size: 10px; padding: 2px 4px; }
 }
 @container unit (width < 600px) {
   .unit-options { top: calc(var(--float-top) + 58px); left: 9px; right: auto; }
-  .unit-view[data-docked="true"][data-inside="false"] :is(.unit-canvas,.unit-labels) { top: calc(var(--float-top) + 60px); }
   .unit-map { top: calc(var(--float-top) + 112px); width: 91px; }
   .unit-outlook { top: calc(var(--float-top) + 112px); max-width: calc(100% - 125px); }
   .unit-retry { top: calc(var(--float-top) + 107px); }
@@ -331,8 +328,6 @@
     --edge: 8px;
     --above-nav: calc(var(--above-tools) + 50px);
     --panel-height: min(36cqh, 360px);
-    --side: 0px;
-    --sheet: 0px;
   }
   .unit-view .unit-navigation {
     bottom: var(--above-tools);
@@ -380,8 +375,7 @@
   .unit-panel .unit-item label, .unit-panel .unit-product { word-break: keep-all; }
   .unit-view[data-panel="true"] :is(.move-pad,.unit-door) { bottom: calc(var(--above-nav) + var(--panel-height) + 6px); }
   .unit-view[data-panel="true"] :is(.unit-map,.unit-outlook) { display: none; }
-  .unit-view[data-docked="true"] { --sheet: calc(var(--above-nav) + var(--panel-height)); }
-  .unit-view[data-docked="true"] :is(.unit-canvas,.unit-labels) { inset: var(--float-top) var(--side) var(--sheet) 0; }
+  .unit-power-target { --side: 0px; --sheet: calc(var(--above-nav) + var(--panel-height)); }
   .unit-socket-pin .unit-socket-icon { width: 16px; height: 16px; }
   .unit-socket-pin svg { width: 11px; height: 11px; }
   @container unit (width < 300px) {
@@ -432,7 +426,7 @@
         width: var(--panel-width);
         height: auto;
       }
-      .unit-view[data-docked="true"] { --side: calc(var(--panel-width) + 64px); --sheet: var(--above-nav); }
+      .unit-power-target { --side: calc(var(--panel-width) + 64px); --sheet: var(--above-nav); }
       .unit-view[data-panel="true"] :is(.move-pad,.unit-door) { bottom: var(--above-nav); }
       .unit-view[data-panel="true"] .unit-door { left: 148px; }
       .unit-view[data-panel="true"] .unit-lens { width: min(310px,100% - var(--panel-width) - 76px); }

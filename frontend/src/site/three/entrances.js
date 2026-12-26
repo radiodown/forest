@@ -1,11 +1,12 @@
-import { edge, rectangle } from './geometry.js'
-import { arc, between, courts, level } from './places.js'
-import { metal, stone, trim, wood } from './details.js'
-import { elevator } from './plazas.js'
+import { arc, between, edge, rectangle } from './geometry.js'
+import { courts, level } from './places.js'
+import { metal, stone, trim, wood, yellow } from './details.js'
+import { elevator } from './fixtures.js'
 import fixtures from '../cad/fixtures.json' with {type:'json'}
 import { parking } from './parking.js'
+import { busBay, centreLine, crosswalk, guardBooth } from './parts/index.js'
 
-const asphalt = '#fafafa', yellow = '#ffbf45', dark = '#393939'
+const asphalt = '#fafafa', dark = '#393939'
 const brand = 'I PARK   운정 아이파크 포레스트'
 
 // A local frame in which the viewer approaches the gate from +v.
@@ -86,38 +87,6 @@ function portico(m,points,y,top,depth=2.5) {
   }
 }
 
-function booth(m,x,z,y,turn=0) {
-  const w = turn?3.46:2.15, d = turn?2.14:3.46
-  m.box(x-w,z-d,x+w,z+d,y,y+.92,'#656366')
-  m.box(x-w,z-d,x+w,z+d,y+.92,y+2.91,trim,metal,'glass')
-  for (const u of [x-w,x+w]) for (const v of [z-d,z+d])
-    m.box(u-.1,v-.1,u+.1,v+.1,y+.92,y+3,metal)
-  m.box(x-w-.48,z-d-.48,x+w+.48,z+d+.48,y+2.91,y+3.23,metal,stone)
-}
-
-function crossing(m,a,b,y,width=4) {
-  const {at,length} = edge([a,b],0)
-  for (let i=.48;i<length-.23;i+=1.05)
-    m.beam(at(i,-width/2),at(i,width/2),y+.032,y+.041,.55,trim)
-}
-
-function lane(m,a,b,y) {
-  const {at,length} = edge([a,b],0)
-  for (const d of [-.15,.15]) m.beam(at(0,d),at(length,d),y+.03,y+.04,.11,yellow)
-}
-
-// Five marked bus bays and one short drop-off marking in the north lane.
-function pickup(m,a,b,y) {
-  const {at,length} = edge([a,b],0)
-  m.beam(a,b,y+.025,y+.054,3.57,'#747a74')
-  for (const d of [-1.73,1.73]) m.beam(at(0,d),at(length,d),y+.054,y+.068,.106,trim)
-  for (const u of [0,length]) m.beam(at(u,-1.78),at(u,1.78),y+.054,y+.068,.09,trim)
-  m.marking(at(1.84,-.75),at(length-.27,-.75),y+.081,1.32,'승  하  차','#ffe39b')
-  m.marking(at(1.84,.71),at(length-.27,.71),y+.081,1.38,'어린이버스')
-  m.beam(at(.88,-1.37),at(.88,1.37),y+.054,y+.072,1.17,trim)
-  for (let k=0;k<5;k++) m.beam(at(.71,k*.49-1.12),at(.71,k*.49-.81),y+.072,y+.08,.43,metal)
-}
-
 function retail(m) {
   const y = level.south
   // L-shaped podium and the three glazed storeys alongside gate 1.
@@ -182,14 +151,14 @@ function south(m) {
   }
   m.face([[427.7,582],[427.7,520.6],[427.7,520.6],[427.7,582]],[y,y,.3,y+.31],stone)
   m.wall([415.2,520.6],[427.8,520.6],y,0,stone)
-  lane(m,[435.1,606],[435.1,541],y)
+  centreLine(m,[435.1,606],[435.1,541],y)
   for (const x of [428.3,443.2]) m.beam([x,606],[x,575],y+.029,y+.04,.17,trim)
   for (let z=552;z<606;z+=5) m.beam([431.1,z],[431.1,z+2.42],y+.03,y+.04,.14,trim)
-  crossing(m,[416.2,602.7],[443.4,602.7],y,3.9)
-  m.facility('어린이 버스 승하차 구역 1',()=>pickup(m,[444.98,582.2],[444.98,591.04],y))
-  m.facility('어린이 버스 승하차 구역 2',()=>pickup(m,[444.98,591.04],[444.98,599.88],y))
+  crosswalk(m,[416.2,602.7],[443.4,602.7],y,3.9)
+  m.facility('어린이 버스 승하차 구역 1',()=>busBay(m,[444.98,582.2],[444.98,591.04],y))
+  m.facility('어린이 버스 승하차 구역 2',()=>busBay(m,[444.98,591.04],[444.98,599.88],y))
   m.facility('경비실 1 · 셔틀스테이션 1',()=>{
-    booth(m,441.9,556.7,y)
+    guardBooth(m,[441.9,556.7],y)
     m.sign([439.73,559.69],[439.73,553.7],y+.21,y+.75,'셔틀스테이션 1')
   })
   for (const x of [445,451]) {
@@ -214,7 +183,7 @@ function south(m) {
   m.floor(rectangle(384,621,517,627),y,trim,'paver')
   m.floor(rectangle(413,606,448,627),y,trim,'paver')
   m.floor([[415.8,606],[415.8,627],[443.8,627],[443.8,606]],y+.018,asphalt,'asphalt')
-  lane(m,[435.1,606],[435.1,627],y)
+  centreLine(m,[435.1,606],[435.1,627],y)
   for (const x of [420.7,427.5,431.1]) {
     for (const z of [606,613,620]) m.beam([x,z],[x,z+3.5],y+.033,y+.04,.17,trim)
   }
@@ -234,20 +203,20 @@ function east(m) {
   }
   m.floor([[894.5,482.2],[921,482.2],[936,482.8],[936,489],[934.4,498.1],[894.5,499.4]],y+.018,asphalt,'asphalt')
   m.floor([[924,472],[931.3,470],[936,477],[936,482.82],[921,482.2]],y+.022,asphalt,'asphalt')
-  lane(m,[935.3,490.5],[895.3,490.5],y)
+  centreLine(m,[935.3,490.5],[895.3,490.5],y)
   // Four outdoor retail bays beside the crosswalk (one accessible).
   m.floor(rectangle(901.1,498.8,924.8,524.5),y+.021,asphalt,'asphalt')
-  crossing(m,[907.5,501.4],[918,501.4],y)
+  crosswalk(m,[907.5,501.4],[918,501.4],y)
   m.facility('상가 옥외 주차장',()=>parking(m,fixtures.outdoor,y+.045))
   for (const z of [506.56,509.63,512.69,516.17])
     m.beam([923.8,z-1.08],[923.8,z+1.08],y+.046,y+.2,.39,metal)
   m.floor([[909,482],[914,479],[920,479],[924,482]],y+.055,'#82a456')
   m.hedge([913,481],[920.5,481],y+.05,.73,true)
   m.facility('경비실 2 · 셔틀스테이션 2',()=>{
-    booth(m,899.1,478.4,y,true)
+    guardBooth(m,[899.1,478.4],y,true)
     m.sign([902.58,480.38],[902.58,476.42],y+.2,y+.7,'셔틀스테이션 2')
   })
-  m.facility('어린이 버스 승하차 구역 3',()=>pickup(m,[909.54,476.5],[918.44,476.5],y))
+  m.facility('어린이 버스 승하차 구역 3',()=>busBay(m,[909.54,476.5],[918.44,476.5],y))
   m.facility('외부 계단 7',()=>m.stairs([916.3,467.1],[894.5,461.2],6.5,y,0,22,2,true))
   // Emergency ramp curving up behind external stair 7.
   const ramp = [
@@ -284,9 +253,9 @@ function north(m) {
     else retaining(m,a,b,y)
   }
   m.floor([[556.5,340.4],[557,328],[565,309.65],[580,310.6],[573.5,330],[572.5,340.4]],y+.016,asphalt,'asphalt')
-  lane(m,[572.4,309.65],[564.5,332],y)
-  lane(m,[564.5,332],[564.5,340.4],y)
-  crossing(m,[554,324.6],[554,331.4],y)
+  centreLine(m,[572.4,309.65],[564.5,332],y)
+  centreLine(m,[564.5,332],[564.5,340.4],y)
+  crosswalk(m,[554,324.6],[554,331.4],y)
   m.solid(arc(579.1,326.7,4.5,4.88).slice(0,-1),y,y+.23,stone,'#8bac68')
   m.hedge([577,324.6],[580,329],y+.24,.86,true)
   m.tree([580,326],3.2,0,y+.23)
@@ -297,11 +266,11 @@ function north(m) {
   // continues into the notch below 223, not into the vehicle lanes.
   m.facility('외부 계단 8',()=>m.stairs([545,335],[545,350.1],11.76,y,0,34,3,true))
   m.facility('경비실 3 · 셔틀스테이션 3',()=>{
-    booth(m,553.2,335.1,y)
+    guardBooth(m,[553.2,335.1],y)
     m.sign([555.3,331.62],[551.1,331.62],y+.18,y+.74,'셔틀스테이션 3')
   })
-  m.facility('어린이 버스 승하차 구역 4',()=>pickup(m,[577.05,334.29],[585.94,334.29],y))
-  m.facility('어린이 버스 승하차 구역 5',()=>pickup(m,[590.38,332.37],[590.38,323.5],y))
+  m.facility('어린이 버스 승하차 구역 4',()=>busBay(m,[577.05,334.29],[585.94,334.29],y))
+  m.facility('어린이 버스 승하차 구역 5',()=>busBay(m,[590.38,332.37],[590.38,323.5],y))
   m.facility('어린이 승하차 구역 6',()=>m.marking([571.22,316.14],[573.87,317.08],y+.068,1.05,'승하차'))
   m.wall([591.9,340.26],[574,340.26],y+.12,-1.86,trim,'glass',3.2)
   m.beam([592,340.1],[574,340.1],-2.13,-1.65,1.42,dark)

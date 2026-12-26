@@ -7,7 +7,7 @@ test.beforeEach(async({page})=>{
 
 test('실내 시야각을 공간과 세대 간에 유지하고 자동 맞춤으로 복원한다',async({page})=>{
   await page.goto('/')
-  const view=page.locator('.unit-view')
+  const view=page.locator('.unit-view:visible')
   const button=name=>view.getByRole('button',{name,exact:true})
   const picker=view.getByLabel('공간 선택',{exact:true})
   const slider=view.getByRole('slider',{name:'시야각'})

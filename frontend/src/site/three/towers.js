@@ -1,9 +1,13 @@
-import { CanvasTexture, Mesh, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, Mesh, MeshBasicMaterial, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { heights } from '../amenities.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import cad from '../cad/amenities.json' with { type:'json' }
 import { facade, metres } from '../siteMetrics.js'
 import { contains, edge, outside, rectangle, surfaces, toWorld } from './geometry.js'
+
+// Only the shadow camera includes this layer. Hidden foreground towers
+// still shade the site but cost no facade pass or pointer intersections.
+export const shadowOnly = 1
 
 // Architectural sections, heights from GL. The first residential slab
 // is 650 mm above grade. Seven towers have two taller top storeys.
@@ -153,6 +157,39 @@ export function facadeTexture() {
 }
 
 const numberCell = id=>[(Number(id)-201)%5*22,Math.floor((Number(id)-201)/5)*50]
+
+// Reuse the window strips in the atlas. A sky gradient in the reflected
+// direction gives the glass depth without a second pass over the site.
+export function facadeMaterial(map,highQuality) {
+  const material = new MeshLambertMaterial({map,vertexColors:true})
+  if (!highQuality) return material
+  material.onBeforeCompile = shader=>{
+    shader.vertexShader = 'varying vec2 facade;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      // panel() emits four consecutive vertices starting at bottom left.
+      bool right = fract(uv.x*8.)>.5;
+      float corner = uv.y>0. ? (right ? 2. : 3.) : (right ? 1. : 0.);
+      facade = vec2(float(gl_VertexID)-corner,position.y);
+    `)
+    shader.fragmentShader = 'varying vec2 facade;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      float tile = floor(vMapUv.x*8.), height = fract(vMapUv.y);
+      vec2 span = tile<2.5 ? vec2(.2,.91) : tile<3.5 ? vec2(.44,.85) : vec2(.1,.85);
+      float glass = step(.5,tile)*(1.-step(4.5,tile)*step(tile,6.5))*step(span.x,height)*step(height,span.y);
+      float detail = 1.-smoothstep(.22,.75,fwidth(vMapUv.y));
+      if (glass>0.) {
+        vec3 view = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+        vec3 reflected = transformDirectionByInverseViewMatrix(reflect(-view,normal),viewMatrix);
+        float sky = smoothstep(-.25,.42,reflected.y+.006*facade.y);
+        float bay = fract(floor(facade.x+.5)*.618034+floor(vMapUv.y)*.414214);
+        float edge = pow(max(0.,1.-abs(dot(view,normal))),3.);
+        vec3 tint = mix(vec3(.71,.80,.85),vec3(1.16,1.34,1.50),sky);
+        diffuseColor.rgb *= mix(vec3(1.),tint*(.82+.44*bay)+.34*edge,detail);
+      }
+    `)
+  }
+  return material
+}
 
 // A door annotation is outside its building. Project it onto a broad
 // outward facing wall, allowing for the recessed sides of L-shaped cores.

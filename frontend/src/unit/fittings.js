@@ -1,5 +1,5 @@
 import { ceilingHeightFor } from '../plan/ceilingLayout.js'
-import { electricCooktop, gasRange, sinkBowl } from './appliances.js'
+import { gasRange, sinkBowl } from './appliances.js'
 import { alongWall, paint as p } from './geometry.js'
 import { bathroom, bathroomSpec } from './bathroom.js'
 import { openingProfile } from './structure.js'
@@ -8,7 +8,8 @@ import { kitchenDisplay, pantryBoards, pantryContents } from './kitchenDisplay.j
 import { counterFaces, facing } from './roomSurfaces.js'
 
 import { bounds as envelope, cabinetRun } from '../plan/optionLayout.js'
-import { builtInFridge, dishwasherFront, independentHood } from './installedKitchen.js'
+import { builtInFridge } from './fridge.js'
+import { dishwasherFront, electricCooktop, independentHood } from './installedKitchen.js'
 
 // Local u runs along the cabinet, v from its back towards the aisle.
 function run(points,direction) {
@@ -127,7 +128,11 @@ function storage({base,upper},points,front,f,id,powderStyle) {
   }
 }
 
-function counter({base},points,sinks,front,f,dishwasher,model) {
+function counter({base},points,sinks,fitting,f,plan) {
+  const front=fitting.item[6]
+  const {cooking,dishwasher:machine}=plan.installation
+  const dishwasher=machine?.counter===fitting?machine:null
+  const oven=cooking?.hob && cooking.counter===fitting?cooking:null
   const [x,z,w,d] = envelope(points)
   // 171-P has separate bowls on the back wall and on the island.
   const sink=sinks.find(([,a,b])=>a>x && a<x+w && b>z && b<z+d)
@@ -141,10 +146,22 @@ function counter({base},points,sinks,front,f,dishwasher,model) {
   base.polygon(points,12,70,'#a3998e',hole)
   base.polygon(points,82,788,f.lowerDoor,hole)
   base.polygon(points,870,38,f.top,hole)
-  const {box,length,depth}=run(points,front)
+  const {box,length,depth,start:origin}=run(points,front)
   box(base,1,depth-1,82,length-2,3,788,'#948b81')
-  const runs=dishwasher?[[0,dishwasher.offset],[dishwasher.offset+dishwasher.width,length]]:[[0,length]]
-  for (const [start,end] of runs) {
+  // Partition the lower doors around both appliances, including the
+  // return in 84C where the oven and dishwasher share a counter.
+  const gaps=[]
+  if (dishwasher) gaps.push([dishwasher.offset,dishwasher.width])
+  if (oven) {
+    const left=(oven.vertical?oven.z:oven.x)-origin-300
+    gaps.push([left,600])
+    box(base,left+3,depth,82,594,5,247,f.lowerDoor,2)
+    box(base,left+3,depth,800,594,5,43,f.lowerDoor,2)
+  }
+  let cursor=0
+  for (const [end,width] of [...gaps.sort((a,b)=>a[0]-b[0]),[length,0]]) {
+    const start=cursor
+    cursor=end+width
     if (end-start<12) continue
     const n=Math.max(1,Math.round((end-start)/542)),span=(end-start)/n
     for (let i=0;i<n;i++) {
@@ -152,7 +169,7 @@ function counter({base},points,sinks,front,f,dishwasher,model) {
       box(base,start+i*span+3,depth,603,span-6,5,240,f.lowerDoor,2)
     }
   }
-  if (dishwasher) dishwasherFront(box,base,depth,dishwasher,f.lowerDoor,model)
+  if (dishwasher) dishwasherFront(base,dishwasher,f.lowerDoor,plan.mirrored)
 }
 
 // The VR kitchens have an open, lit space above the doors. A raised
@@ -302,7 +319,7 @@ function planKitchen(upper,plan,counters,f,special,standalone) {
 // The open bay runs along the bathroom wall in 84A and the pantry wall in
 // 84B. Only the two sides occupy the floor. Door splits and heights are
 // illustrative because the plan locates the opening in plan view only.
-function fridgeCabinet({base,upper},{vertical,sides,opening,reverse},finish) {
+function emptyFridgeBay({base,upper},{vertical,sides,opening,reverse},finish) {
   const reveal='#b7aea2'
   function face(part,[x,z,w,d],y,height,count) {
     const span=(vertical?d:w)/count
@@ -446,8 +463,8 @@ export function fittings(layer,plan,f,faces) {
     } else if (display) {
       kitchenDisplay(layers,layer('displayDecor').upper,fitting,f)
     } else if (kind==='fridge') {
-      fridgeCabinet(layers,bay,f.lower)
-      if (options.fridge) builtInFridge(layers,bay,plan.installation.fridge,f)
+      if (options.fridge) builtInFridge(layers,bay,plan,f)
+      else emptyFridgeBay(layers,bay,f.lower)
     } else if (kind==='storage') {
       if (fitting.mirror) {
         const [mx,mz,w,d]=fitting.mirror
@@ -465,12 +482,11 @@ export function fittings(layer,plan,f,faces) {
         else storage(layers,ring,item[6],f,id,fitting.powderStyle)
       }
     } else if (kind==='counter') {
-      const machine=plan.installation?.dishwasher
-      rings.forEach(ring=>counter(layers,ring,sinks,item[6],f,machine?.counter===fitting?machine:null,options.dishwasher))
+      rings.forEach(ring=>counter(layers,ring,sinks,fitting,f,plan))
     } else if (kind==='sink' || kind==='hob') {
       const top=counters.find(({item:[,l,t,w,d]})=>l<x && l+w>x && t<z && t+d>z)
       if (kind==='sink') sinkBowl(base,plan,item,top.item[6])
-      else if (options.cooktop) electricCooktop(base,x,z,run(top.rings[0],top.item[6]),options.cooktop)
+      else if (options.cooktop) electricCooktop(base,plan)
       else gasRange(base,x,z,run(top.rings[0],top.item[6]))
     } else {
       const spec=bathroomSpec(plan,item,faces)
@@ -478,7 +494,7 @@ export function fittings(layer,plan,f,faces) {
     }
   }
   const {upper}=layer('overhead')
-  const hood=options.hood || (options.kitchen && !plan.spec?.terraces)
+  const hood=!!plan.installation.cooking?.hood
   // Estimate a 150 mm reveal from the sink windows in the tours. Keep
   // the existing 2400 mm upper limit under the higher penthouse ceiling.
   const special=options.kitchen ? {

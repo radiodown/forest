@@ -121,6 +121,14 @@ export function Dialog({ title, onClose, children }) {
   )
 }
 
+// Over a 3D view while it is built, or in its place with the view's own
+// backdrop ('unit' or 'site') while its code is still on the way.
+export function ViewLoading({ backdrop, children }) {
+  return <div className="view-loading" role="status" style={backdrop && { background:`var(--${backdrop}-backdrop)` }}>
+    <p><i aria-hidden="true" />{children}</p>
+  </div>
+}
+
 export function MapCredit() {
   return <span className="map-credit">© <a href="https://www.openstreetmap.org/copyright"
     target="_blank" rel="noreferrer">OpenStreetMap</a></span>

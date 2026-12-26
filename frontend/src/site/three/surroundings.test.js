@@ -6,7 +6,7 @@ import { getPlan } from '../../plan/catalog.js'
 import { buildModel } from '../../unit/model.js'
 import { clearAt, outlookView, roomAt } from '../../unit/movement.js'
 import { modelTypes } from '../../unit/types.js'
-import { Color, Vector3 } from 'three'
+import { Color, Texture, Vector3 } from 'three'
 import { perimeter } from '../landscape.js'
 import { nearest } from '../siteMetrics.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
@@ -72,6 +72,22 @@ test('나무는 숲에만 심는다',()=>{
   const mesh = crowns(data,x=>x>1000,1200)
   assert.ok(mesh.count>50)
   for (let i=0;i<mesh.count;i++) assert.ok(mesh.instanceMatrix.array[i*16+12]>1000)
+})
+
+test('고품질 산림은 수목 위치를 유지하고 구역별로 같은 메시와 잎 텍스처를 공유한다',()=>{
+  const wooded=(x,z)=>x>1000 || z>1000
+  const standard=crowns(data,wooded,1200)
+  const map=new Texture()
+  const {children}=crowns(data,wooded,1200,map)
+  const positions=mesh=>Array.from({length:mesh.count},(_,i)=>
+    mesh.instanceMatrix.array.slice(i*16+12,i*16+15).join())
+  assert.ok(children.length>1)
+  assert.deepEqual(children.flatMap(positions).sort(),positions(standard).sort())
+  for (const child of children) {
+    assert.ok(child.frustumCulled)
+    assert.equal(child.geometry,children[0].geometry)
+    assert.equal(child.material.map,map)
+  }
 })
 
 test('단지 약도에는 창밖 풍경과 위치·높이가 같은 가까운 건물만 남는다',()=>{

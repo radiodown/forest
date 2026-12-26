@@ -1,6 +1,6 @@
 import {
-  CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
-  ShapeGeometry, SRGBColorSpace,
+  Box2, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry,
+  ShapeGeometry, SRGBColorSpace, Vector2,
 } from 'three'
 import { clearings, outdoorNamed, playPads, plays, workouts } from '../facilityData.js'
 import { boundary, estate, trails, trees, walks } from '../landscape.js'
@@ -8,22 +8,23 @@ import { metres, nearest } from '../siteMetrics.js'
 import cad from '../cad/amenities.json' with { type:'json' }
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import { toPlan } from './geometry.js'
+import { daycarePlots } from './daycare.js'
 import { details, stone, trim } from './details.js'
 import { entrances } from './entrances.js'
 import { frontages } from './frontages.js'
 import { reserves, siteFixtures } from './fixtures.js'
-import { noise } from './materials.js'
-import { daycarePlots, gardenArea, parks, shelters } from './parks.js'
+import { foliage } from './foliage.js'
+import { noise, ownTexture } from './materials.js'
+import { gardenArea, parks, shelters } from './parks.js'
 import { corner, courts, gardenShape, level, lightwell, plaza, podium } from './places.js'
 import { plazas } from './plazas.js'
 import { scaleModels } from './scaleModels.js'
 
-const lawn = '#92b175'
-const path = '#e6dfd1'
 const padColors = ['#e7bd87','#d98962','#f3ac6f']
 const left = 15, top = 179, width = 1024, depth = 512
 
-function gardenMap() {
+function gardenMap(highQuality) {
+  const lawn = '#92b175', path = '#e6dfd1'
   const canvas = document.createElement('canvas')
   const scale = 4
   canvas.width = width*scale
@@ -99,37 +100,67 @@ function gardenMap() {
       (x-artX)**2/(artWidth+2)**2+(y-artY)**2/(artHeight+2)**2>=1
   }
   // Keep crowns off the facades, so that they neither grow through a wall
-  // nor fill the windows of the lower floors.
-  const walls = Object.values(envelopes).map(([{ring}])=>ring)
-  const beside = ({cx,cy,r}) => walls.some(ring=>nearest([cx,cy],ring).d*metres<r*.75+2)
+  // nor fill the windows of the lower floors. Most trees are nowhere near a
+  // building, so look at the bounds of its walls first.
+  const walls = Object.values(envelopes).map(([{ring}])=>({ring,
+    box:new Box2().setFromPoints(ring.map(([x,y])=>new Vector2(x,y)))}))
+  const at = new Vector2()
+  function beside({cx,cy,r}) {
+    const reach = r*.75+2
+    at.set(cx,cy)
+    return walls.some(({ring,box})=>box.distanceToPoint(at)*metres<reach && nearest([cx,cy],ring).d*metres<reach)
+  }
   let planting = trees.filter(({cx,cy})=>plantable(cx,cy))
   for (const {cx,cy,r,species} of trees) {
     const x = cx+Math.round(Math.cos(cy)*6), y = cy+Math.round(Math.sin(cx)*6)
     if (plantable(x,y)) planting.push({cx:x,cy:y,r:r*.86,species:(species+1)%4})
   }
   for (let i=0;i<2150;i++) {
-    const cx = Math.round(143+random()*785), cy = Math.round(268+random()*330)
-    if (plantable(cx,cy)) planting.push({cx,cy,r:2.25+random()*2.1,species:i%13===1?4:i%4})
+    // Draw the size even where nothing grows, so that moving one facility
+    // does not rearrange the trees of the whole site.
+    const cx = Math.round(143+random()*785), cy = Math.round(268+random()*330), r = 2.25+random()*2.1
+    if (plantable(cx,cy)) planting.push({cx,cy,r,species:i%13===1?4:i%4})
   }
   planting = planting.filter(tree=>!beside(tree))
   // Subtle variation on paths and turf at eye level. Only touch the
   // painted area, once, before baking the shadows under the planting.
+  const turfNoise = highQuality ? 16 : 32, pathNoise = highQuality ? 8 : 12
   for (let i=0;i<pixels.length;i+=4) {
     if (!pixels[i+3]) continue
-    const shift = (random()-.5)*(pixels[i+1]>pixels[i]?32:12)
+    const green = pixels[i+1]>pixels[i]
+    const shift = (random()-.5)*(green ? turfNoise : pathNoise)
+    // The grass mask also determines tree positions. Grade its colours
+    // after planting so a quality change cannot move a tree at a path edge.
+    if (highQuality && green) {
+      const vivid = pixels[i+1]-pixels[i+2]>70
+      pixels[i]-=14
+      pixels[i+1]-=vivid ? 21 : 16
+      pixels[i+2]+=vivid ? 6 : -6
+    }
     pixels[i]+=shift
     pixels[i+1]+=shift
     pixels[i+2]+=shift
   }
-  ctx.putImageData(raster,0,0)
+  // The canvas had to stay in main memory to be read. From here on, let the
+  // graphics card paint: it shades the trees and passes the picture on to
+  // WebGL in a fraction of the time. Drawing the first canvas on the second
+  // would leave a copy of 33 MB in the browser's image cache on every visit.
+  const shaded = document.createElement('canvas')
+  shaded.width = canvas.width
+  shaded.height = canvas.height
+  const over = shaded.getContext('2d')
+  over.putImageData(raster,0,0)
+  over.setTransform(ctx.getTransform())
+  over.clip(new Path2D(boundary))
   for (const {cx,cy,r} of planting) {
-    const shade = ctx.createRadialGradient(cx,cy,0,cx,cy,r*1.6)
-    shade.addColorStop(0,'#1e422e80')
+    const radius = r*(highQuality ? 1.83 : 1.6)
+    const shade = over.createRadialGradient(cx,cy,0,cx,cy,radius)
+    shade.addColorStop(0,highQuality ? '#163328af' : '#1e422e80')
     shade.addColorStop(1,'#1e422e00')
-    ctx.fillStyle = shade
-    ctx.fillRect(cx-r*1.6,cy-r*1.6,r*3.2,r*3.2)
+    over.fillStyle = shade
+    over.fillRect(cx-radius,cy-radius,2*radius,2*radius)
   }
-  const texture = new CanvasTexture(canvas)
+  const texture = ownTexture(shaded)
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 8
   return {texture,planting}
@@ -159,10 +190,10 @@ function foundation(m) {
   })
 }
 
-export function grounds() {
+export function grounds(highQuality=false,receive) {
   const root = new Group()
-  const {texture,planting} = gardenMap()
-  const model = details()
+  const {texture,planting} = gardenMap(highQuality)
+  const model = details(highQuality)
   foundation(model)
   plazas(model)
   entrances(model)
@@ -170,11 +201,12 @@ export function grounds() {
   siteFixtures(model)
   parks(model)
   scaleModels(model)
-  for (const [i,{cx,cy,r,species}] of planting.entries()) {
+  const shrubs = highQuality ? ['#5b804f','#8e9a55','#516f48','#3e664d'] : ['#64904f','#9bac4a','#558051','#396d4b']
+  for (const {cx,cy,r,species} of planting) {
     model.tree([cx,cy],r,species,0,true)
-    if (i%2===0) for (let k=0;k<4;k++)
+    if ((cx+cy)%2===0) for (let k=0;k<4;k++)
       model.shrub([cx+Math.cos(k*1.54)*1.25,cy+Math.sin(k*1.54)*1.25],0,.7+k*.16,
-        ['#64904f','#9bac4a','#558051','#396d4b'][k])
+        shrubs[k])
   }
   const geometry = new ShapeGeometry(gardenShape())
   const {position,uv} = geometry.attributes
@@ -199,6 +231,8 @@ export function grounds() {
   shadow.position.set(-2,-6.7,-2)
   const {facilities} = model
   garden.userData.areaAt = point=>facilities.get(gardenArea(...toPlan(point)))
-  root.add(garden,shadow,model.build())
+  const structures = model.build()
+  if (highQuality) root.userData.focusLeaves = foliage(structures,receive)
+  root.add(garden,shadow,structures)
   return root
 }

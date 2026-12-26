@@ -4,7 +4,7 @@ import { outerFaces, outerRing } from '../../unit/stack.js'
 import { heights } from '../amenities.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import { metres } from '../siteMetrics.js'
-import { contains, edge, mixed, outside, toWorld } from './geometry.js'
+import { contains, edge, between, outside, toWorld } from './geometry.js'
 import { floorBase, homeWindow } from './towers.js'
 
 // From the site to the axes of a home's own model and back, both in metres:
@@ -64,7 +64,7 @@ export function placeHome(plan,home) {
 function closest(p,a,b) {
   const u = b[0]-a[0], v = b[1]-a[1]
   const t = Math.max(0,Math.min(1,((p[0]-a[0])*u+(p[1]-a[1])*v)/(u*u+v*v || 1)))
-  const at = mixed(a,b,t)
+  const at = between(a,b,t)
   return [Math.hypot(p[0]-at[0],p[1]-at[1]),at]
 }
 
@@ -144,8 +144,8 @@ export function restOfBuilding(geometry,plan,home,light) {
       index.push(first,first+1,first+2,first,first+2,first+3)
       if (rings.some(ring=>onRing(ring,p,q))) {
         const low = position.getY(a), high = position.getY(f)
-        ends.push({corners:[[a,b,from],[f,c,from]],low,high,at:mixed(p,q,from)},
-          {corners:[[a,b,to],[f,c,to]],low,high,at:mixed(p,q,to)})
+        ends.push({corners:[[a,b,from],[f,c,from]],low,high,at:between(p,q,from)},
+          {corners:[[a,b,to],[f,c,to]],low,high,at:between(p,q,to)})
       }
     }
   }

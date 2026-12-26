@@ -108,7 +108,7 @@ test('모바일 세대 3D에서 공간 선택과 옵션을 화면 하단에서 �
     const bounds=await canvas.boundingBox()
     const plus=await button('확대').boundingBox()
     await button('마감재').tap()
-    await expect(page.locator('#unit-materials')).toBeInViewport({ratio:1})
+    await expect(page.locator('.unit-materials')).toBeInViewport({ratio:1})
     expect(await page.locator('.unit-view .view-zoom').boundingBox()).toEqual(b)
     await button('실내 탐색').tap()
     const slider=page.getByRole('slider',{name:'시야각'})

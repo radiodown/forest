@@ -7,7 +7,7 @@ import { finish } from './materials.js'
 import { raycastRuns } from './picking.js'
 
 const up = new Vector3(0,1,0)
-const reflective = new Set(['mirror','frosted','cabinetGlass'])
+const reflective = new Set(['mirror','frosted','cabinetGlass','blackGlass'])
 
 // Materials shared by furniture and equipment. Change a colour here to
 // change it everywhere. Finishes chosen by the buyer are in finishes.js.
@@ -25,6 +25,10 @@ export const paint = {
   bronze:['#64534a','metal'], darkBronze:['#57453a','metal'], graphite:['#332e2a','metal'],
   device:['#44454a','satin'], deviceEdge:['#82848a','satin'],
 }
+
+// The LED rim of a bedroom light shares its diffuser. Cove lights have
+// their own continuous strip shader, not a solid rectangular light.
+const diffusers = new Set([paint.glow,paint.downlight])
 
 // Same shape as three's RoundedBoxGeometry, which also derives texture
 // coordinates that these surfaces never use. Work out the directions of a
@@ -65,7 +69,7 @@ export function alongWall({x,z,vertical,flip=false,depth=0}) {
 
 // Author in plan order (x, z, elevation), in mm. Dimensions follow the same
 // order. Each switchable layer becomes a single static buffer on the GPU.
-export function batch() {
+export function batch(lamps) {
   const pieces = [], occluders = [], obstacles = [], panes = []
   const ranges=[]
   let offset=0
@@ -86,6 +90,11 @@ export function batch() {
     geo.setAttribute('surface',new Float32BufferAttribute(new Float32Array(count).fill(finish[name]),1))
     geo.setAttribute('swatch',new Float32BufferAttribute(new Float32Array(count).fill(swatch),1))
     pieces.push(geo)
+    if (lamps && diffusers.has(paint)) {
+      geo.computeBoundingBox()
+      const {min,max}=geo.boundingBox
+      lamps.push({x:(min.x+max.x)/2,y:min.y,z:(min.z+max.z)/2,w:max.x-min.x,d:max.z-min.z})
+    }
     if (shade && name!=='light') {
       geo.computeBoundingBox()
       const {min,max} = geo.boundingBox
@@ -147,14 +156,16 @@ export function batch() {
     add(geo.rotateX(-Math.PI/2).translate(0,y,0),paint,false)
   }
   // Join rounded sections from the outer skirt over the rim to the drain.
-  // Each section specifies elevation, width, depth and corner radius.
+  // Elevation, width, depth, front radius and optional hinge-end radius.
   function bowl(x,z,sections,paint) {
     const vertices=[], indices=[]
     let ring
-    for (const [y,w,d,r] of sections) {
+    for (const [y,w,d,front,back=front] of sections) {
       ring=[]
       for (let corner=0;corner<4;corner++) {
-        const a=x+(corner===0 || corner===3 ? 1 : -1)*(w/2-r)
+        const right=corner===0 || corner===3
+        const r=right?front:back
+        const a=x+(right?1:-1)*(w/2-r)
         const b=z+(corner<2 ? 1 : -1)*(d/2-r)
         for (let i=0;i<=8;i++) {
           const angle=(corner+i/8)*Math.PI/2

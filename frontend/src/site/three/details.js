@@ -2,18 +2,18 @@ import {
   Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
   IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
 } from 'three'
-import { edge, rectangle, surfaces, toWorld } from './geometry.js'
+import { between, edge, rectangle, surfaces, toWorld } from './geometry.js'
 import { metres } from '../siteMetrics.js'
-import { between } from './places.js'
 import { lettering, noise, textureFor } from './materials.js'
 
-export const stone = '#e8e5dd', metal = '#313c41', trim = '#f6f4ed', wood = '#ae7952'
-const leaves = ['#85a249','#5c8a43','#356c4d','#a5b950','#dbb9bd']
+export const stone = '#e8e5dd', metal = '#313c41', trim = '#f6f4ed', wood = '#ae7952', yellow = '#ffbf45'
 const blooms = ['#dc9dcc','#b895ce','#f9e5d8','#ebeeba']
 
 // Plan points stay in the native CAD system until the last step. Heights
 // are always metres. Batch built surfaces by material, not by object.
-export function details() {
+export function details(highQuality=false) {
+  const leaves = highQuality ? ['#809e67','#5b835d','#37684f','#95a967','#d5ada5'] :
+    ['#85a249','#5c8a43','#356c4d','#a5b950','#dbb9bd']
   const layers = new Map()
   const planting = {crown:[],trunk:[],fir:[],shrub:[]}
   const random = noise(570)
@@ -133,7 +133,10 @@ export function details() {
     const radius = r*.75
     const high = 1.7+radius*.55
     planting.trunk.push([x,z,y+high/2,.11,high,.11,'#685744'])
-    const tint = new Color(leaves[species]).multiplyScalar(1.08+random()*.46)
+    // Random planting takes its look from its place, not from its turn. Then
+    // a tree more or less changes nothing elsewhere.
+    const vary = baked ? noise(Math.imul(x,73856093)^Math.imul(z,19349663)) : random
+    const tint = new Color(leaves[species]).multiplyScalar(1.08+vary()*.46)
     if (!baked) contact([x,z],y,r*.97)
     if (species===2) {
       for (let i=0;i<5;i++)
@@ -142,11 +145,11 @@ export function details() {
     } else {
       planting.crown.push([x,z,y+high+radius*.79,radius*.84,radius*1.12,radius*.85,tint])
       for (let i=0;i<4;i++) {
-        const angle = i*1.57+random()
-        const s = radius*(.5+random()*.24)
+        const angle = i*1.57+vary()
+        const s = radius*(.5+vary()*.24)
         // The smaller outer lobes can reuse the lower-detail shrub mesh.
         planting.shrub.push([x+radius*.62*Math.cos(angle),z+radius*.62*Math.sin(angle),
-          y+high+radius*(.15+random()*.9),s,s*1.17,s,tint.clone().multiplyScalar(.78+random()*.42)])
+          y+high+radius*(.15+vary()*.9),s,s*1.17,s,tint.clone().multiplyScalar(.78+vary()*.42)])
       }
     }
   }
@@ -189,7 +192,7 @@ export function details() {
         values.push(t,t,t)
       }
       geo.setAttribute('color',new Float32BufferAttribute(values,3))
-      if (name==='crown' || name==='fir') geo.computeVertexNormals()
+      if ((name==='crown' && !highQuality) || name==='fir') geo.computeVertexNormals()
       // Cull entire planting beds outside the camera and the local shadow
       // frustum. Geometry and material remain shared between these cells.
       const cells = new Map()

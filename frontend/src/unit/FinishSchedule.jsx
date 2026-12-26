@@ -3,6 +3,8 @@ import { IconButton } from '../Controls.jsx'
 import atlas from './finishes.json' with { type:'json' }
 import details from './finishDetails.json' with { type:'json' }
 import { boardDimensions, boardSize, floorTiles } from '../plan/flooring.js'
+import { fridgeHeight } from '../plan/fridgeLayout.js'
+import { bathFan, ovenModel } from '../plan/applianceSpecs.js'
 import { openingSides } from '../plan/doors.js'
 import { finishURL, finishes, floorURL, isFloor, panelURL, productName, tileSize, windowSwatches } from './finishes.js'
 import { furnishedOpening } from '../plan/paidOptions.js'
@@ -34,7 +36,7 @@ function Swatch({paint,label}) {
   </div>
 }
 
-export function FinishPanel({plan,layout,setLayout,close,watch,currentRoom}) {
+export function FinishPanel({id,plan,layout,setLayout,close,watch,currentRoom}) {
   const f=finishes(plan,layout.finishes)
   const count=Object.keys(layout.finishes??{}).length
   function choose(group,id) {
@@ -43,7 +45,7 @@ export function FinishPanel({plan,layout,setLayout,close,watch,currentRoom}) {
     else next[group]=id
     setLayout({...layout,finishes:next})
   }
-  return <section id="unit-materials" className="unit-panel unit-materials" aria-label="마감재 선택">
+  return <section id={id} className="unit-panel unit-materials" aria-label="마감재 선택">
     <header>
       <h2>{plan.typeId} 마감재</h2>
       <button className="unit-reset" disabled={!count} onClick={()=>setLayout({...layout,finishes:{}})}>
@@ -86,6 +88,8 @@ export function FinishPanel({plan,layout,setLayout,close,watch,currentRoom}) {
 
 export default function FinishSchedule({plan,selection,f=finishes(plan,selection),watch,currentRoom}) {
   const upgrades=f.groups.filter(g=>g.active.id!=='basic').map(g=>g.title)
+  const {fridge,cooking,dishwasher,air}=plan.installation
+  if (fridge.length) upgrades.push('빌트인 냉장고')
   if (plan.selection.entryFinish) upgrades.push('현관 방화문 측벽')
   if (f.shelf) upgrades.push('드레스룸 선반·벽 패널')
   const changed=upgrades.length>0
@@ -123,10 +127,12 @@ export default function FinishSchedule({plan,selection,f=finishes(plan,selection
     ...(vanity?[['화장대 상판',f.vanityTop],['화장대 전면 · PET',f.vanityFront]]:[]),
     ...(displayCase?[['파우더룸 유리 장식장 상판 · 추정',f.shelf]]:[]),
     ['주방 상판',f.top],['주방 벽',f.splash],['주방 상부장 도어',f.upperDoor],['주방 하부장 도어',f.lowerDoor],
-    ...(plan.fittings.some(({item})=>item[5]==='tall')?[['주방 키큰장',f.tall]]:[]),
+    ...(plan.fittings.some(({item})=>item[5]==='tall') || fridge.some(m=>m.name==='키큰장')?[['주방 키큰장',f.tall]]:[]),
+    ...(plan.fittings.some(r=>r.bay)?[['냉장고장',f.lower]]:[]),
     ...(plan.fittings.some(r=>r.display)?[['주방 장식장 상판 · 뒷벽',f.displayStone]]:[]),
     ['주방 후드 · 금속',f.hood],
-    ...(plan.installation.fridge.some(m=>!m.storage)?[['빌트인 냉장고 도어',f.fridgeDoor]]:[]),
+    ...(fridge.length?[['빌트인 냉장고 도어',f.fridgeDoor]]:[]),
+    ...(fridge.some(m=>m.doors===4)?[['4도어 냉장고 우측 상단',f.fridgeWindow]]:[]),
     ['욕실 바닥',f.bathTile],
     ...Array.from(walls.values(),({names,paint})=>[[...names].join(' · ')+' 벽',paint]),
     ['발코니 바닥',f.room('발코니').floor],['발코니 벽 · 천장',f.room('발코니').wall],
@@ -179,10 +185,26 @@ export default function FinishSchedule({plan,selection,f=finishes(plan,selection
       {plan.expanded && ' 발코니·다용도실 단창은 시트 품번이 없어 무늬 없는 밝은 PVC로 표현했습니다.'}</p>
     <p>타일은 화면의 가로 × 세로 방향으로 표기합니다.</p>
     {swatches(rows.filter(row=>!local(row)))}
-    {plan.installation.fridge.length>0 && <p>빌트인 냉장고 · {plan.installation.fridge.map(m=>m.name).join(' + ')}</p>}
-    {plan.installation.fridge.some(m=>m.scaled) && <p>가전 선택 후 칸막이 상세 치수가 없어 기본 도면의 개구부 폭에 맞춘 예시입니다.</p>}
-    {plan.selection.dishwasher && <p>식기세척기 · LG {plan.selection.dishwasher.toUpperCase()}PT · 하부장 동일 마감</p>}
-    {plan.selection.fan && <p>욕실팬 · 힘펠 FHD3-C150P</p>}
+    {fridge.length>0 && <p><strong>LG전자 오브제컬렉션</strong> · 폭 × 높이 × 깊이<br/>
+      {fridge.map(({name,title,width,depth,storage})=><span key={name}>
+        {storage?'냉장고장 · '+name:<>{title} · {name}<br/>{width} × {fridgeHeight} × {depth} mm</>}<br/>
+      </span>)}
+    </p>}
+    {fridge.some(m=>m.scaled) && <p>옵션용 칸막이 치수가 없어 도면과 3D에서는 제품 폭을 줄여 표시했습니다.</p>}
+    {cooking?.hob && <p><strong>LG {cooking.hob.model}</strong> · {cooking.hob.label}<br/>
+      {cooking.hob.detail}<br/>상판 약 {cooking.hob.width} × {cooking.hob.depth} mm · 동급 제품 기준<br/>
+      하부 전기오븐 · 삼성 {ovenModel} · 36 L</p>}
+    {cooking?.hood && <p>독립형 렌지후드 · 힘펠 HOOD-I · {f.hood[3]}<br/>분리형 필터 2개 · 양측 조명</p>}
+    {dishwasher && <p><strong>LG {dishwasher.model}</strong> · 식기세척기 14인용<br/>
+      {dishwasher.dry}<br/>598 × 815 × 573 mm · 도어는 하부장과 같은 마감</p>}
+    {air.length>0 && <p><strong>LG 휘센 시스템 에어컨</strong> · {air[0].premium?'고급형 이중 날개':'일반형'}
+      {air[0].purifier?' · 공기청정':''}<br/>
+      {air.map(({room,model})=><span key={room}>{room} · {model}<br/></span>)}
+      실내기 그릴 크기와 표시창 숫자는 예시입니다.</p>}
+    {plan.selection.ventilation && <p>각실제어 환기시스템 · HDC랩스 I-Clean 전동 디퓨저</p>}
+    {plan.selection.curtains && <p>전동커튼 · {plan.selection.curtains==='full'?'전실':'거실·안방'}<br/>한쪽 구동부와 양방향 레일 · 원단 미포함</p>}
+    {plan.selection.closer && <p>현관도어 오토클로저 · 상부 개폐기<br/>380 × 50 × 55 mm</p>}
+    {plan.selection.fan && <p>욕실팬 · 힘펠 휴젠뜨 3 {bathFan.model}<br/>{bathFan.width} × {bathFan.depth} mm · 무드 조명과 원형 송풍구</p>}
     {!bath && plan.selection.bidet && <p>일체형 비데 · 아메리칸 스탠다드 플랫내추럴</p>}
     {!bath && plan.selection.lightBath && <p>욕실 거울장 하부 센서등 · HDC랩스 ICD-H-1754</p>}
     {sinks.map(({bowl,tap})=><p key={bowl}>{bowl==='CANOVA 540'?'아일랜드 보조':'주방'} 싱크볼 {bowl} · 수전 {tap}</p>)}

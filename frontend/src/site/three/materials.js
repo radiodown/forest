@@ -14,6 +14,17 @@ export function noise(seed=1) {
   }
 }
 
+// The texture of a large canvas that belongs to a single view. WebGL keeps a
+// copy of its own, so give back the canvas once that copy has been made.
+export function ownTexture(canvas) {
+  const texture = new CanvasTexture(canvas)
+  texture.onUpdate = ()=>{
+    canvas.width = canvas.height = 0
+    texture.onUpdate = null
+  }
+  return texture
+}
+
 const tiles = new Map()
 
 // Draw each tile once. The street and both basement levels share it, and
@@ -123,7 +134,7 @@ export function lettering() {
   canvas.height = 2048
   const ctx = canvas.getContext('2d')
   const rows = new Map()
-  const map = new CanvasTexture(canvas)
+  const map = ownTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 8
   function label(text,ratio,tint) {

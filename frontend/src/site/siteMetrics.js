@@ -215,6 +215,15 @@ export function sunlight(row,floor,date,minutes) {
   return {face, sun, status, night, blocker, facing}
 }
 
+// The sun as seen from a home whose living-room windows face +Z. `clear`
+// tells whether no other tower stands between the sun and that facade.
+export function homeSun(row,date,minutes) {
+  const face=facade(row), sun=sunAt(date,minutes), height=eye(row.floor)
+  const [nx,nz]=face.direction, [u,v]=sun.direction
+  return {altitude:sun.altitude,direction:[u*nz-v*nx,u*nx+v*nz],
+    clear:sun.altitude>0 && !sunBlocker(face,height,sun,solarBlockers(face,height),true)}
+}
+
 // The site latitude has a sunrise before noon and a sunset after noon year-round.
 function horizonCrossing(day,start,end,rising) {
   while (end-start>1) {
