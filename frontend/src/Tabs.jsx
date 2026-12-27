@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, Box, CopyX, DraftingCompass, FoldHorizontal, House, Layers, Pin, Settings, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Box, CopyX, DraftingCompass, FoldHorizontal, House, Layers, Pin, Settings, Sofa, X } from 'lucide-react'
 import { IconButton, TypeIcon } from './Controls.jsx'
 import { remainingTabs, site3D } from './workspace.js'
 
@@ -134,6 +134,7 @@ export function Tabs({ tabs, active, dispatch }) {
               onClick={() => dispatch({ type: 'open', tab })}>
               {tab.kind === 'settings' ? <Settings size={16} />
                 : tab.kind === 'home' ? <House className="blue" size={16} />
+                : tab.kind === 'decor' ? <Sofa className="blue" size={17} />
                 : tab.id === site3D.id ? <Box className="mint" size={17} />
                 : tab.kind === 'plan' ? <DraftingCompass className="blue" size={17} />
                 : tab.typeId ? <TypeIcon id={tab.typeId} /> : <Layers className="blue" size={17} />}

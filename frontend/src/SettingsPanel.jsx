@@ -41,7 +41,7 @@ export function SettingsPanel({ theme, setTheme, showInfo, setShowInfo, compact,
       <label className="setting-row">
         <span>
           <span id="quality-label">고품질 모드</span>
-          <small id="quality-description">창으로 드는 햇빛과 바닥 반사, 건물 사이의 음영, 나뭇잎까지 표현해요. 이동 중에는 해상도를 자동으로 조절해요.</small>
+          <small id="quality-description">창으로 드는 햇빛과 바닥 반사, 집꾸미기 조명, 건물 사이의 음영과 나뭇잎을 더 섬세하게 표현해요. 이동 중에는 해상도를 자동으로 조절해요.</small>
         </span>
         <input type="checkbox" role="switch" aria-labelledby="quality-label" aria-describedby="quality-description"
           checked={highQuality} onChange={event => setHighQuality(event.target.checked)} />

@@ -99,13 +99,16 @@ function SunPanel({ analysis, onClose }) {
   </div>
 }
 
-export default function Site3D({ hidden, complex, building, siteStatus, mobilePanel, saved, onSelect, onLine, onUnit, onOutlook, onShowPlan, showLifts, setShowLifts, highQuality }) {
+// asleep: only the last picture is left, until this tab is shown again.
+export default function Site3D({ hidden, asleep, complex, building, siteStatus, mobilePanel, siteLight, onSelect, onLine, onUnit, onOutlook, onShowPlan, showLifts, setShowLifts, highQuality }) {
   const host = useRef(null)
   const compass = useRef(null)
   const pin = useRef(null)
   const tooltip = useRef(null)
   const viewer = useRef(null)
-  const [labels,setLabels] = useState(saved.labels ?? true)
+  // Where the last viewer was, and its picture if the view fell asleep.
+  const left = useRef(null)
+  const [labels,setLabels] = useState(true)
   const [panel,setPanel] = useState('')
   const [zoomLimit,setZoomLimit] = useState(null)
   const sunButton = useRef(null)
@@ -113,47 +116,60 @@ export default function Site3D({ hidden, complex, building, siteStatus, mobilePa
     setPanel('')
     sunButton.current?.focus({preventScroll:true})
   }
+  // waking: loading, but behind the last picture.
   const [state,setState] = useState('loading')
+  const showing = state==='ready' || state==='waking'
   const [attempt,setAttempt] = useState(0)
   const [sheet,setSheet] = useState('')
   const {data,error,retry} = useResource(sheets['./cad/'+sheet+'.json'] ?? null)
   const [place,setPlace] = useState(()=>{
-    if (saved.view) return saved.view.place ?? ''
     const id = new URLSearchParams(location.search).get('sitePlace')
     return places.find(p=>p.id===id)?.id ?? ''
   })
   const [plans,setPlans] = useState({})
   const selectedPlace = places.find(p=>p.id===place)
   const level = selectedPlace?.level
-  const shafts = useMemo(()=>showLifts && !place && state==='ready' ? liftShafts(building.id) : [],
-    [showLifts,place,state,building.id])
+  const shafts = useMemo(()=>showLifts && !place && showing ? liftShafts(building.id) : [],
+    [showLifts,place,showing,building.id])
   const frame = mode=>viewer.current?.frameView(mode)
   const facility = planFacility(selectedPlace)
   const site = {floor:level ?? 'G',place:facility,detail:!!level && facility?.detail}
   const analysis = useSiteAnalysis(building,site,plans[level],
-    ({floor})=>frame(floor==='G'?'all':floor.toLowerCase()),
-    {home:saved.home,date:saved.date ?? '2026-05-15',minutes:saved.minutes ?? 660})
+    ({floor})=>frame(floor==='G'?'all':floor.toLowerCase()),siteLight.current)
   const {home,options:{date,minutes}} = analysis
   const pick = useEffectEvent(id=>onSelect(complex.buildings.find(b=>b.id===id)))
-  const current = useEffectEvent(()=>({home,date,minutes,place}))
+  const current = useEffectEvent(()=>({home,date,minutes,place,plans}))
+  // By now `asleep` has its new value.
+  const close = useEffectEvent(()=>{
+    if (viewer.current) left.current = asleep ? viewer.current.leave() : viewer.current.dispose()
+    viewer.current = null
+  })
 
   // The browser can take its graphics memory back while another tab is open.
   useLayoutEffect(()=>{ if (!hidden && state==='failed') setAttempt(n=>n+1) },[hidden])
   // A layout effect, so that the loading sign is part of the very next picture.
   useLayoutEffect(()=>{
-    setState('loading')
+    if (asleep) return
+    const stage = host.current
+    const last = left.current
+    // The view of another building starts somewhere else.
+    if (last?.picture && last.id!==current().home.buildingId) {
+      last.picture.remove()
+      last.picture = null
+    }
+    setState(last?.picture ? 'waking' : 'loading')
     function failed(event) {
       event?.preventDefault()
+      last?.picture?.remove()
       setState('failed')
     }
-    const stage = host.current
     stage.addEventListener('webglcontextlost',failed,true)
     const cancel = afterPaint(()=>{
       try {
         const initial = current()
-        const view = saved.view ?? (initial.place ? {mode:initial.place,place:initial.place} : null)
+        const view = last ?? (initial.place ? {mode:initial.place,place:initial.place} : null)
         viewer.current = createSiteViewer(stage,complex.buildings,view,
-          {highQuality,home:initial.home,light:[initial.date,initial.minutes],
+          {highQuality,home:initial.home,light:[initial.date,initial.minutes],plans:initial.plans,
             pick:id=>pick(id),compass:compass.current,pin:pin.current,tooltip:tooltip.current,
             zoomLimit:setZoomLimit,onPlace:setPlace,onSheet:setSheet,onLifts:setShowLifts,onReady:()=>setState('ready')})
       } catch (error) {
@@ -164,10 +180,9 @@ export default function Site3D({ hidden, complex, building, siteStatus, mobilePa
     return ()=>{
       cancel()
       stage.removeEventListener('webglcontextlost',failed,true)
-      if (viewer.current) saved.view = viewer.current.dispose()
-      viewer.current = null
+      close()
     }
-  },[complex,saved,attempt,setShowLifts,highQuality])
+  },[complex,attempt,setShowLifts,highQuality,asleep])
   useEffect(()=>{
     if (state!=='ready' || sheet!=='G') return
     return afterPaint(()=>{
@@ -181,12 +196,8 @@ export default function Site3D({ hidden, complex, building, siteStatus, mobilePa
     setPlans(prev=>({...prev,[sheet]:data}))
     setSheet('')
   },[sheet,data,state])
-  useEffect(()=>{
-    saved.home = home
-    viewer.current?.select(home)
-  },[home,saved])
-  useEffect(()=>{viewer.current?.setLifts(shafts)},[shafts])
-  useEffect(()=>{saved.labels = labels},[labels,saved])
+  useEffect(()=>{viewer.current?.select(home)},[home])
+  useEffect(()=>{ if (state==='ready') viewer.current?.setLifts(shafts) },[shafts,state])
   useEffect(()=>{
     if (state!=='ready' || location.hash!=='#site-3d') return
     const url = new URL(location.href)
@@ -195,9 +206,9 @@ export default function Site3D({ hidden, complex, building, siteStatus, mobilePa
     if (url.href!==location.href) history.replaceState(history.state,'',url)
   },[place,state])
   useEffect(()=>{
-    Object.assign(saved,{date,minutes})
+    siteLight.current = {date,minutes}
     viewer.current?.sunlight(date,minutes)
-  },[date,minutes,saved])
+  },[date,minutes,siteLight])
   return <div className="complex-view" hidden={hidden} onKeyDown={event=>{
     if (panel==='sun' && event.key==='Escape') {
       event.stopPropagation()
@@ -223,7 +234,7 @@ export default function Site3D({ hidden, complex, building, siteStatus, mobilePa
     </div>
     <div className="complex-stage">
       <div className="complex-canvas" ref={host}>
-        <div className="complex-labels" hidden={(!labels && !level) || !!sheet || state!=='ready'}>
+        <div className="complex-labels" hidden={(!labels && !level) || !!sheet || !showing}>
           {complex.buildings.map(b=><button type="button" key={b.id} data-building={b.id}
             aria-label={b.name+' 선택'} aria-pressed={building.id===b.id} title={b.name+' · 최고 '+b.floors+'층'}
             onClick={()=>level && building.id===b.id ? viewer.current?.entrance(b.id) : onSelect(b)}
@@ -244,11 +255,11 @@ export default function Site3D({ hidden, complex, building, siteStatus, mobilePa
           <path fill="#263d4b" d="M24 15 17 32 24 28Z"/>
         </svg>
       </button>
-      {state==='ready' && <ZoomControls limit={zoomLimit} step={siteStep}
+      {showing && <ZoomControls limit={zoomLimit} step={siteStep}
         onZoom={factor=>viewer.current?.zoomBy(factor)} resetLabel="전체 보기" resetText="전체" onReset={()=>frame('all')}/>}
       <ViewLayers open={panel==='layers'} onOpenChange={open=>setPanel(open?'layers':'')} selected={selectedPlace} frame={frame}/>
       {panel==='sun' && !level && <SunPanel analysis={analysis} onClose={closeSun}/>}
-      {state==='loading' && <ViewLoading>단지 3D를 불러오는 중…</ViewLoading>}
+      {(state==='loading' || state==='waking') && <ViewLoading late={state==='waking'}>단지 3D를 불러오는 중…</ViewLoading>}
       {state==='failed' && <div className="site-preview" role="status">
         <h2>단지 3D를 표시할 수 없습니다</h2>
         <span>브라우저의 WebGL 2와 그래픽 가속 설정을 확인해 주세요.</span>

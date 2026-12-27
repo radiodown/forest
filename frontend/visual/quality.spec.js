@@ -70,6 +70,37 @@ test('고품질 모드를 바꿔도 방과 수동 시야각을 유지하고 이�
   expect(errors).toEqual([])
 })
 
+test('집꾸미기 조명은 저녁에도 화면 설정의 고품질 모드를 따른다',async({page})=>{
+  const {settings,toggle,errors}=qualityControls(page)
+  await page.setViewportSize({width:1024,height:720})
+  await page.addInitScript(()=>{
+    localStorage.setItem('forest.decorQuality','true')
+    localStorage.setItem('forest.showScenery','false')
+  })
+  await page.goto('/#decor')
+  const canvas=page.locator('.unit-canvas canvas')
+  const evening=page.getByRole('button',{name:'저녁 조명'})
+  await expect(canvas).toHaveAttribute('data-quality','standard')
+  await expect(page.getByRole('button',{name:'고품질 조명'})).toHaveCount(0)
+  await page.getByRole('group',{name:'가구 종류'}).getByRole('button',{name:'조명'}).click()
+  await page.getByRole('button',{name:/^Artemide 톨로미오 플로어 .* 추가$/}).click()
+  await page.getByRole('button',{name:'선택 해제'}).click()
+  await page.getByRole('button',{name:'실내 탐색'}).click()
+  await evening.click()
+  await expect(canvas).toHaveAttribute('data-settled','true')
+  await expect(canvas).toHaveAttribute('data-quality','standard')
+  for (const high of [true,false]) {
+    await settings.click()
+    await expect(toggle).toHaveAccessibleDescription(/집꾸미기 조명/)
+    await toggle.setChecked(high)
+    await page.locator('#tab-decor').click()
+    await expect(canvas).toHaveAttribute('data-quality',high?'high':'standard')
+    await expect(canvas).toHaveAttribute('data-settled','true')
+    await expect(evening).toHaveAttribute('aria-pressed','true')
+  }
+  expect(errors).toEqual([])
+})
+
 test('좁은 화면에서도 선택을 저장하고 다시 열면 단지 3D에 반영한다',async({page})=>{
   await page.setViewportSize({width:320,height:720})
   const {settings,toggle,errors}=qualityControls(page)
@@ -116,7 +147,8 @@ test('고품질 조경과 야간 창밖 보기에서 모두 렌더링을 끝낸�
 test('창밖을 불러오는 도중 품질을 전환해도 최신 설정으로 마무리한다',async({page})=>{
   const {settings,toggle,errors}=qualityControls(page)
   const image=Promise.withResolvers()
-  await page.route('**/surroundings-inner.webp',route=>image.resolve(route),{times:1})
+  await page.route(url=>url.pathname.endsWith('/surroundings-inner.webp') && !url.searchParams.has('import'),
+    route=>image.resolve(route),{times:1})
   await page.addInitScript(()=>localStorage.setItem('forest.workspace',
     JSON.stringify({tabIds:['overview','unit-84B'],activeId:'unit-84B'})))
   await page.goto('/')

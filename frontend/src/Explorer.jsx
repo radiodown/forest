@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Box, Building2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown,
-  DraftingCompass, Folder, FolderOpen, LayoutDashboard, Star,
+  DraftingCompass, Folder, FolderOpen, LayoutDashboard, Sofa, Star,
 } from 'lucide-react'
 import { FavoriteButton, IconButton, TypeIcon } from './Controls.jsx'
 import { buildingTree } from './favorites.js'
@@ -13,6 +13,7 @@ export const modes = {
   types: { label: '세대 3D', text: '세대 3D', icon: LayoutDashboard },
   plans: { label: '세대 도면', text: '도면', icon: DraftingCompass },
   favorites: { label: '즐겨찾기', icon: Star },
+  decor: { label: '집꾸미기', text: '꾸미기', icon: Sofa },
 }
 
 function SelectionInfo({ building, active, unit, onOpen, place }) {

@@ -5,6 +5,7 @@ export const overview = { id: 'overview', name: '단지 2D', pinned: true, hash:
 export const site3D = { id: 'site-3d', name: '단지 3D', pinned: true, hash: '#site-3d' }
 export const siteTabs = [overview, site3D]
 export const myHomeTab = { id: 'my-home', name: '내집', kind: 'home', hash: '#my-home' }
+export const decorTab = { id: 'decor', name: '집꾸미기', kind: 'decor', hash: '#decor' }
 export const settingsTab = { id: 'settings', name: '화면 설정', kind: 'settings' }
 const isPanel = tab => tab.kind === 'settings' || tab.kind === 'home'
 
@@ -29,7 +30,7 @@ export function initialWorkspace(complex, saved) {
   const reference = complex.buildings.find(item => item.id === '216' && item.typeIds?.includes('84B'))
   const building = reference ?? complex.buildings[0]
   if (Array.isArray(saved?.tabIds) && saved.tabIds.includes(overview.id)) {
-    const available = [settingsTab, myHomeTab, ...(complex.unitTypes ?? []).flatMap(type => [unitTab(type), planTab(type)])]
+    const available = [settingsTab, myHomeTab, decorTab, ...(complex.unitTypes ?? []).flatMap(type => [unitTab(type), planTab(type)])]
     const byId = new Map(available.map(tab => [tab.id, tab]))
     const tabs = [...siteTabs]
     for (const id of new Set(saved.tabIds)) {
@@ -69,11 +70,12 @@ export function remainingTabs(tabs, id, scope = 'single') {
   })
 }
 
-// The tabs whose 3D view stays loaded behind the others, the last one shown
-// first. `before` is the previous result.
-export function loadedViews(before, { tabs, active, returnTab }, limit) {
+// The open tabs whose 3D view has been shown, the last one first. With a
+// limit, an older one comes back only when it is shown again. `before` is the
+// previous result.
+export function recent3D(before, { tabs, active, returnTab }, limit) {
   const shown = (returnTab ?? active).id
-  const open = tabs.filter(tab => tab.id === site3D.id || (tab.kind === 'unit' && hasModel(tab.typeId))).map(tab => tab.id)
+  const open = tabs.filter(tab => tab.id === site3D.id || tab.kind === 'decor' || (tab.kind === 'unit' && hasModel(tab.typeId))).map(tab => tab.id)
   return [shown, ...before.filter(id => id !== shown)].filter(id => open.includes(id)).slice(0, limit)
 }
 

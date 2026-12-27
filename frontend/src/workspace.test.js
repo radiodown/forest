@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initialWorkspace, loadedViews, overview, planTab, settingsTab, site3D, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
+import { decorTab, initialWorkspace, recent3D, overview, planTab, settingsTab, site3D, unitTab, workspaceReducer, workspaceSnapshot } from './workspace.js'
 
 const first = { id: '101' }
 const second = { id: '103' }
@@ -169,7 +169,7 @@ test('최근에 본 3D 탭만 한도까지 불러 둔 채 유지하고 닫은 �
   let state = initial, loaded = []
   const step = (next, limit = 2) => {
     state = next
-    loaded = loadedViews(loaded, state, limit)
+    loaded = recent3D(loaded, state, limit)
     return loaded
   }
   assert.deepEqual(step(state), [])
@@ -183,4 +183,31 @@ test('최근에 본 3D 탭만 한도까지 불러 둔 채 유지하고 닫은 �
   assert.deepEqual(step(open(state, site3D)), [site3D.id, unit84B.id])
   assert.deepEqual(step(close(state, unit84B)), [site3D.id])
   assert.deepEqual(step(open(state, unit84A), 1), [unit84A.id])
+})
+
+test('한 번 본 3D 탭은 모두 기억하고 밀려난 탭은 다시 볼 때만 불러온다', () => {
+  const [unit84A, unit84B] = ['84A','84B'].map(id => unitTab({ id, name:id }))
+  let state = initial, opened = [], loaded = []
+  const step = next => {
+    state = next
+    opened = recent3D(opened, state)
+    loaded = recent3D(loaded, state, 2)
+    return [opened, loaded]
+  }
+  for (const tab of [unit84A, unit84B]) step(open(state, tab))
+  assert.deepEqual(step(open(state, site3D)), [[site3D.id, unit84B.id, unit84A.id], [site3D.id, unit84B.id]])
+  // A place that becomes free does not load a view that nobody looks at.
+  assert.deepEqual(step(close(state, unit84B)), [[site3D.id, unit84A.id], [site3D.id]])
+  assert.deepEqual(step(open(state, unit84A)), [[unit84A.id, site3D.id], [unit84A.id, site3D.id]])
+})
+
+test('집꾸미기 탭은 하나만 열리고 새로고침해도 남으며 3D 보기로 센다', () => {
+  const complex = { buildings: [first] }
+  const state = open(open(open(initial, decorTab), overview), decorTab)
+  assert.deepEqual(state.tabs, [overview, site3D, decorTab])
+  assert.deepEqual(reload(complex, state).active, decorTab)
+  assert.deepEqual(recent3D([site3D.id], state, 2), [decorTab.id, site3D.id])
+  // It stays loaded behind the settings.
+  assert.deepEqual(recent3D([decorTab.id], open(state, settingsTab), 1), [decorTab.id])
+  assert.equal(close(state, decorTab).active, overview)
 })

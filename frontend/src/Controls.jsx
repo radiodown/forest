@@ -123,8 +123,8 @@ export function Dialog({ title, onClose, children }) {
 
 // Over a 3D view while it is built, or in its place with the view's own
 // backdrop ('unit' or 'site') while its code is still on the way.
-export function ViewLoading({ backdrop, children }) {
-  return <div className="view-loading" role="status" style={backdrop && { background:`var(--${backdrop}-backdrop)` }}>
+export function ViewLoading({ backdrop, late, children }) {
+  return <div className={late ? 'view-loading late' : 'view-loading'} role="status" style={backdrop && { background:`var(--${backdrop}-backdrop)` }}>
     <p><i aria-hidden="true" />{children}</p>
   </div>
 }

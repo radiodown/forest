@@ -190,6 +190,16 @@ nav button.icon-button[data-text] { width: 44px; font-size: 11px; padding: 0; }
   border-top-color: var(--blue);
   border-radius: 50%;
 }
+/* Only if the view behind its last picture takes unusually long to come back. */
+.view-loading.late { animation: late-loading 1ms 700ms both; }
+@keyframes late-loading { from { opacity: 0; } }
+/* Both views show the same from top to bottom, however wide the window is.
+   Centred by margins, because a transform could end on half a pixel. The
+   labels of both views follow with --picture-width. */
+:is(.unit-canvas,.complex-canvas) .last-picture {
+  position: absolute; inset: 0 -100vw; margin: 0 auto; width: auto; height: 100%; pointer-events: none;
+}
+canvas:has(+ .last-picture) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   /* The compositor turns this even while building a model blocks the page. */
   .view-loading i { animation: view-loading 900ms linear infinite; }

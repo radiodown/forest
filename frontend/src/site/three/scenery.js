@@ -171,7 +171,7 @@ const steepest = .15
 // the visitor has walked since, in metres. Reflections use it as well, not the
 // place of their own camera, which can be many metres behind the glass. Draw
 // this after the rooms, so that only the pixels in the windows pay for it.
-function backdrop(sunlight) {
+function backdrop(sunlight,darkness) {
   const mesh = new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({
     vertexShader:`varying vec3 ray;
       void main() {
@@ -179,7 +179,25 @@ function backdrop(sunlight) {
         gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
         gl_Position.z = gl_Position.w;
       }`,
-    fragmentShader:`uniform samplerCube image; uniform vec3 from; uniform float sunlight, gain; varying vec3 ray;
+    fragmentShader:`uniform samplerCube image; uniform vec3 from; uniform float sunlight, darkness, gain; varying vec3 ray;
+      // Keep the first 12 m sharp. The cube stores closest / distance,
+      // so the blur radius tends to a fixed angle as the view recedes.
+      vec3 nightView(vec4 field,vec3 at,vec3 dx,vec3 dy) {
+        float radius = .0048*darkness*(1.-12.*field.a/${closest.toFixed(2)});
+        if (radius<=0.) return field.rgb;
+        float pixels = radius/length(dy);
+        vec3 u = dx*max(1.,pixels), v = dy*max(1.,pixels);
+        // Overlap six filtered samples around the centre for round lights.
+        vec3 sum = textureGrad(image,at,u,v).rgb;
+        for (int i=0;i<6;i++) {
+          float angle = float(i)*radians(60.);
+          sum += textureGrad(image,at+cos(angle)*u+sin(angle)*v,u,v).rgb;
+        }
+        // A coarser mip spreads just the highlights beyond the disc.
+        vec3 halo = textureGrad(image,at,4.*u,4.*v).rgb;
+        vec3 light = max(halo-mix(.45,.045,darkness),0.)*vec3(.5,.28,.14);
+        return mix(field.rgb,sum/7.+light,smoothstep(0.,1.,pixels));
+      }
       void main() {
         vec3 to = normalize(ray), at = to;
         float along = dot(from,to), aside = along*along-dot(from,from);
@@ -189,7 +207,8 @@ function backdrop(sunlight) {
           at = to+from*near/(sqrt(1.+aside*near*near)-along*near);
         }
         // Edges in the distance would otherwise pick a blurred mipmap.
-        vec4 field = textureGrad(image,at,dFdx(to),dFdy(to));
+        vec3 dx = dFdx(to), dy = dFdy(to);
+        vec4 field = textureGrad(image,at,dx,dy);
         if (sunlight>0.) {
           float haze = .006+.038*(1.-smoothstep(0.,.12,field.a));
           vec3 outdoor = mix(field.rgb,vec3(.85,.94,1.),haze);
@@ -197,11 +216,14 @@ function backdrop(sunlight) {
           float light = dot(outdoor,vec3(.2126,.7152,.0722));
           vec3 bright = mix(1.-exp(-outdoor*1.9),outdoor*(1.-exp(-light*1.9))/max(light,.001),.6);
           field.rgb = mix(field.rgb,min(bright,1.),sunlight);
+        } else if (darkness>0.) {
+          field.rgb = nightView(field,at,dx,dy);
         }
         gl_FragColor = vec4(field.rgb*gain,1.);
         #include <colorspace_fragment>
       }`,
-    uniforms:{image:{value:null},from:{value:new Vector3()},sunlight:{value:sunlight},gain:{value:1}},
+    uniforms:{image:{value:null},from:{value:new Vector3()},
+      sunlight:{value:sunlight},darkness:{value:darkness},gain:{value:1}},
     side:BackSide,depthWrite:false,toneMapped:false,
   }))
   mesh.frustumCulled = false
@@ -230,11 +252,16 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
   const sky = skyAt(altitude)
   // Most homes are up in the evening, few before dawn.
   const night = {strength:1-MathUtils.smoothstep(altitude,-5,3),share:minutes>720 ? .55 : .16}
+  const darkness = MathUtils.smoothstep(-altitude,0,7)
   const h = Math.max(altitude,0)*rad
   const beam = [altitude<12 ? '#ffd9ae' : highQuality ? '#ffeed6' : '#fff3dd',
     (highQuality ? 2.56 : 2.25)*Math.sqrt(Math.sin(h))]
   const daylight = highQuality && altitude>0 ? ['#dceeff','#e6dccc',.92+.72*Math.sin(h)] : ['#edf6ff','#f3eee8',
     altitude>0 ? 1.1+.8*Math.sin(h) : MathUtils.mapLinear(Math.max(altitude,-8),-8,0,.16,1.1)]
+  if (darkness>0) {
+    daylight[0] = new Color(daylight[0]).lerp(new Color('#9ebef4'),darkness)
+    daylight[1] = new Color(daylight[1]).lerp(new Color('#7383a6'),darkness)
+  }
   function light(parent) {
     const sun = new DirectionalLight(...beam)
     sun.position.set(direction[0]*Math.cos(h),Math.sin(h),direction[1]*Math.cos(h)).multiplyScalar(640)
@@ -344,7 +371,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
     cube.rotation.y = Math.atan2(normal[0],normal[1])
     return cube
   })
-  const view = backdrop(highQuality ? Math.sqrt(Math.sin(h)) : 0), origin = new Vector3()
+  const view = backdrop(highQuality ? Math.sqrt(Math.sin(h)) : 0,darkness), origin = new Vector3()
   let target = null, shaded = false, disposed = false
 
   // The view from a point in viewer millimetres. Draws one side per frame

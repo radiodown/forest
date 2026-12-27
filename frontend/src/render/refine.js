@@ -222,8 +222,9 @@ function accumulator(renderer) {
 // resolution(scale) resizes the drawing buffer, which clears it, and
 // returns whether it had to. restore() runs when a new
 // frame interrupts the refinement halfway. look() may name the finished
-// picture. It is then kept for recall(name) until forget().
-export function createRefiner(renderer,{sample,resolution,restore,look,highlight,count=12}) {
+// picture. It is then kept for recall(name) until forget(). complete() is
+// false while something is still missing from the view.
+export function createRefiner(renderer,{sample,resolution,restore,look,highlight,complete=()=>true,count=12}) {
   const canvas = renderer.domElement
   const pace = pacing()
   const average = accumulator(renderer)
@@ -233,8 +234,28 @@ export function createRefiner(renderer,{sample,resolution,restore,look,highlight
   // held: the average has begun. resting: it is complete. stale: but it
   // still shows the previous highlight.
   let held=false, resting=false, stale=false
+  // cover: the last picture of an earlier canvas, on top of this one.
+  // touched: it is outdated, but this canvas is still empty.
+  let cover=null, inputs=null, drawn=false, touched=false
+  // Around the canvas and its labels, which keep their places in the picture
+  // until the first frame places them anew.
+  const view = canvas.parentElement.parentElement
+  function takeCover() {
+    const picture = cover
+    inputs?.abort()
+    cover = inputs = null
+    return picture
+  }
+  function uncover() {
+    const picture = takeCover()
+    if (!picture) return
+    picture.remove()
+    // Free the pixels, whoever still knows the element.
+    picture.width = picture.height = 0
+  }
   // Tells the visual checks when the picture is final.
   function mark(settled) {
+    if (settled && complete()) uncover()
     const value = String(settled)
     if (canvas.dataset.settled!==value) canvas.dataset.settled = value
   }
@@ -313,6 +334,9 @@ export function createRefiner(renderer,{sample,resolution,restore,look,highlight
     // Call around every ordinary frame, with the time of that frame.
     begin(now,motionScale=1) {
       interrupt()
+      if (!drawn) view.style.removeProperty('--picture-width')
+      drawn = true
+      if (touched) uncover()
       // While walking, the next frame comes before its own probe.
       if (probe) {
         cancelAnimationFrame(probe)
@@ -354,7 +378,40 @@ export function createRefiner(renderer,{sample,resolution,restore,look,highlight
       return true
     },
     forget() { average?.forget() },
+    // A viewer that closes can leave its finished picture in place of its
+    // canvas. show() draws that picture once more, and the size is that of the
+    // view. Returns null if there is no such picture, because the visitor left
+    // too early.
+    take(show,width,height) {
+      if (cover || canvas.dataset.settled!=='true' || !complete() || renderer.getContext().isContextLost()) return takeCover()
+      show()
+      const picture = document.createElement('canvas')
+      picture.className = 'last-picture'
+      picture.width = canvas.width
+      picture.height = canvas.height
+      // The pixels are rounded. Half of one more would blur the picture.
+      picture.style.aspectRatio = width/height
+      view.style.setProperty('--picture-width',width+'px')
+      picture.getContext('2d').drawImage(canvas,0,0)
+      canvas.after(picture)
+      return picture
+    },
+    // The next viewer lays it over its own canvas until the same view is
+    // finished there, or until the visitor does anything.
+    cover(picture) {
+      cover = picture
+      picture.before(canvas)
+      inputs = new AbortController()
+      const {signal} = inputs
+      for (const type of ['pointerdown','keydown','wheel'])
+        window.addEventListener(type,()=>{
+          touched = true
+          if (drawn) uncover()
+        },{capture:true,passive:true,signal})
+      canvas.addEventListener('webglcontextlost',uncover,{signal})
+    },
     dispose() {
+      uncover()
       suspend()
       average?.dispose()
     },

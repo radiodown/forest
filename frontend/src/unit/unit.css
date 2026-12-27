@@ -17,7 +17,7 @@
 .unit-canvas canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .unit-view[data-inside="false"] canvas { filter: drop-shadow(0 18px 16px #0003); }
 .unit-view .unit-alternatives { position: relative; }
-.unit-labels { pointer-events: none; }
+.unit-labels { left: calc(50% - var(--picture-width,100%)/2); pointer-events: none; }
 .unit-labels[aria-hidden="true"] { visibility: hidden; }
 .unit-labels button {
   position: absolute; transform: translate(-50%,-50%); border-radius: 4px; pointer-events: auto;

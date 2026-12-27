@@ -6,8 +6,8 @@ import './sitePanels.css'
 
 const Site3D = lazyView(()=>import('./Site3D.jsx'))
 
-// loaded3D: also while another tab is open.
-export function SitePanels({ active, loaded3D, saved, children, ...props }) {
+// opened3D: the 3D tab has been shown before. asleep: too long ago to stay loaded.
+export function SitePanels({ active, opened3D, asleep, children, ...props }) {
   const showingPlan = active.id === overview.id
   const [visited, setVisited] = useState(showingPlan)
   useEffect(() => {
@@ -18,7 +18,7 @@ export function SitePanels({ active, loaded3D, saved, children, ...props }) {
   return <>
     {(showingPlan || visited) &&
       <div className="site-plan-panel" hidden={!showingPlan}>{children}</div>}
-    {loaded3D && <Site3D {...props} hidden={active.id !== site3D.id} saved={saved.current}
+    {opened3D && <Site3D {...props} hidden={active.id !== site3D.id} asleep={asleep}
       loading={<ViewLoading backdrop="site">단지 3D를 불러오는 중…</ViewLoading>}/>}
   </>
 }

@@ -149,6 +149,14 @@ export function buildModel(plan,sheets=finishSheets()) {
     uniforms.displayOn.value = fullHeight && !!shown.tall && uniforms.displayRun.value.z>0
     update()
   }
+  // Movable furniture, as meshes in plan coordinates. See decor/furnish.js.
+  let furniture=[]
+  function furnish(meshes) {
+    root.remove(...furniture)
+    furniture=meshes
+    if (meshes.length) root.add(...meshes)
+    update()
+  }
   function pickPanel(ray) {
     // Check walls and furniture only when the pointer actually hits a visible leaf.
     const hit=ray.intersectObjects([...visiblePanels.keys()],false)[0]
@@ -192,7 +200,7 @@ export function buildModel(plan,sheets=finishSheets()) {
     surface.dispose()
   }
   function lookThrough(open) { windowGlass.opacity=open ? .05 : clearGlass.opacity }
-  return {root,doors,windows,lookThrough,sashes,sockets,controls,obstacles,show,pickPanel,pickDoor,toggleDoor,toggleSash,dispose,
+  return {root,furnish,decorate:surface.decorate,doors,windows,lookThrough,sashes,sockets,controls,obstacles,show,pickPanel,pickDoor,toggleDoor,toggleSash,dispose,
     blocked:surface.blocked, lighting:surface.lighting,
     // Changes with anything that shows, hides, moves or repaints a surface.
     get revision() { return revision }}

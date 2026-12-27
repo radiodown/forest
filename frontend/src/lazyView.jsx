@@ -5,6 +5,7 @@ import { memo, useEffect, useState } from 'react'
 // show a loading sign, they keep it for 300 ms even if the code is there.
 // While it is `hidden`, it neither starts nor hears of any change, so that a
 // view behind another tab takes no time. It catches up when it is shown again.
+// `asleep` is the exception: it tells a hidden view to give back its memory.
 export function lazyView(load) {
   let loaded
   function LazyView({ loading, ...props }) {
@@ -24,5 +25,5 @@ export function lazyView(load) {
     if (View) return <View {...props} />
     return hidden ? null : loading
   }
-  return memo(LazyView, (before, after) => before.hidden && after.hidden)
+  return memo(LazyView, (before, after) => before.hidden && after.hidden && before.asleep === after.asleep)
 }

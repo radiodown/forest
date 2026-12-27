@@ -122,6 +122,7 @@ export function createViewer(host, plan, ui, options, lastView, home) {
       return true
     },
     look:()=>inside && ['ready','off'].find(status=>status===canvas.dataset.scenery),
+    complete:()=>!inside || canvas.dataset.scenery!=='loading',
   })
   let hidden=false, ready=false
   function redraw() {
@@ -259,6 +260,7 @@ export function createViewer(host, plan, ui, options, lastView, home) {
     refiner.pause()
     renderer.setDrawingBufferSize(1,1,1)
     panes?.release()
+    decor?.release()
     scenery?.release()
     dropShadow()
     // Without another frame, all this would still wait to be carried out.
@@ -288,11 +290,13 @@ export function createViewer(host, plan, ui, options, lastView, home) {
     // The first report only repeats the size that is already in use.
     if (!resized && !hidden) return
     if (resized) resize()
-    else {
-      hidden=false
-      resizeBuffer()
-    }
-    if (hidden || !ready || refiner.recall()) return
+    if (resized && hidden) return
+    present()
+  }
+  function present() {
+    hidden=false
+    resizeBuffer()
+    if (!ready || refiner.recall()) return
     cancelAnimationFrame(frame)
     draw(performance.now())
   }
@@ -362,6 +366,7 @@ export function createViewer(host, plan, ui, options, lastView, home) {
     }
     // A door click has already moved the door itself.
     if (setDoors() || layersChanged) applyLayers()
+    furnish()
     if (rebuilt || lookChanged) prepare()
   }
   function place(name,pose=poses[name]) {
@@ -373,11 +378,21 @@ export function createViewer(host, plan, ui, options, lastView, home) {
         name.startsWith('욕실')?-.17:name.startsWith('침실')?-.21:-.095})
     focus=name
   }
+  // Furniture can be put where the visitor stands, or where a viewpoint is.
+  function stepAside() {
+    if (clearAt(eye.x,eye.z,model.obstacles)) return
+    const room=roomAt(plan,eye.x,eye.z)
+    for (let r=100;r<=3000;r+=100) for (let i=0;i<24;i++) {
+      const x=eye.x+r*Math.cos(i*Math.PI/12), z=eye.z+r*Math.sin(i*Math.PI/12)
+      if (roomAt(plan,x,z)===room && clearAt(x,z,model.obstacles)) return void Object.assign(eye,{x,z})
+    }
+  }
   function showRoom(name,focusCanvas=true,pose) {
     if (!poses[name]) return
     socket=null
     resetInput()
     place(name,pose)
+    if (decor) stepAside()
     indoorProjection()
     if (!inside) {
       inside=true
@@ -545,6 +560,19 @@ export function createViewer(host, plan, ui, options, lastView, home) {
       .multiplyScalar(2.3*Math.min(1,.45+beam.y))
   }
   const updateZoomLimit = watchZoomLimit(outside, orbit, ui.zoomLimit)
+  // Movable furniture, only in a home that is being decorated. The caller
+  // passes decor/furnish.js, so that the other homes never load it.
+  const decor = options.decor?.open(renderer,sheets.uniforms,options.decor.edit && {
+    host,canvas,ray:pointerRay,redraw:invalidate,
+    now:()=>({plan,model,inside,camera:inside?indoor:outside,width,height,eye,focus,options}),
+  })
+  function furnish() {
+    if (!decor) return
+    if (decor.show(model,plan,options.decor)) invalidate()
+    if (inside) stepAside()
+    decor.arrange?.check()
+    decor.arrange?.draw()
+  }
   function draw(now) {
     updateZoomLimit()
     frame=0
@@ -569,6 +597,7 @@ export function createViewer(host, plan, ui, options, lastView, home) {
       nearby=null
       scene.background=null
     }
+    decor?.light(scene,model,plan)
     illuminate()
     mirrorFloor()
     panes?.update(model,inside && indoor,eye,seeThrough,options.highQuality,sharpness<1)
@@ -581,6 +610,7 @@ export function createViewer(host, plan, ui, options, lastView, home) {
       }
       ui.labels(project, outside.zoom)
     }
+    decor?.arrange?.draw()
     ui.status(inside,focus,nearby?.isOpen,socket,!!nearby?.opening)
     if (inside) updateScenery()
     // A picture that is about to change is not worth refining.
@@ -602,7 +632,8 @@ export function createViewer(host, plan, ui, options, lastView, home) {
     const ray=pointerRay(event)
     const panel=model.pickPanel(ray)
     if (panel) return usePanel(panel)
-    if (inside) return
+    // While arranging, a click beside the furniture only lets go of it.
+    if (inside || decor?.arrange) return
     const hit=ray.ray.intersectPlane(new Plane(new Vector3(0,1,0),0),new Vector3())
     if (hit) {
       showRoom(roomAt(plan,flip(hit.x),hit.z))
@@ -677,12 +708,64 @@ export function createViewer(host, plan, ui, options, lastView, home) {
   listen(window,'blur',resetInput)
   listen(document,'visibilitychange',resetInput)
   listen(canvas,'webglcontextlost',ui.failed)
+
+  // What the next viewer of the same home cannot know from its options.
+  function spot() {
+    return {
+      plan, eye:{...eye}, detailFov, closeUp,
+      camera:{position:outside.position.clone(),target:orbit.target.clone(),zoom:outside.zoom},
+      sashes:model.sashes.flatMap((sash,i)=>sash.isOpen ? [i] : []),
+      socket:model.sockets.indexOf(socket),
+    }
+  }
+  function resume(last) {
+    if (inside) {
+      Object.assign(eye,last.eye);
+      ({detailFov,closeUp}=last)
+    } else {
+      outside.position.copy(last.camera.position)
+      orbit.target.copy(last.camera.target)
+      outside.zoom=last.camera.zoom
+      outside.updateProjectionMatrix()
+      orbit.update()
+    }
+    // Other options since then may have changed the windows and the outlets.
+    if (last.plan===plan) {
+      for (const i of last.sashes) model.toggleSash(model.sashes[i])
+      socket=model.sockets[last.socket] ?? null
+    }
+    applyLayers()
+    indoorProjection()
+    ui.status(inside,focus,lastView.open,socket,lastView.sash)
+  }
+  function dispose() {
+    disposed=true
+    scenery?.dispose()
+    events.abort()
+    observer.disconnect()
+    orbit.dispose()
+    cancelAnimationFrame(frame)
+    refiner.dispose()
+    panes?.dispose()
+    decor?.dispose()
+    shadow?.dispose()
+    for (const old of [...retired,model]) old.dispose()
+    sheets.dispose()
+    renderer.dispose()
+    renderer.forceContextLoss()
+    canvas.remove()
+  }
+
+  furnish()
   resize()
   // Retain the selected room on a change of floor, hand or expansion.
   if (lastView.inside) showRoom(initialRoom,false)
   else overview()
+  if (lastView.spot) resume(lastView.spot)
+  if (lastView.picture) refiner.cover(lastView.picture)
   prepare()
   return {
+    arrange:decor?.arrange,
     overview,showRoom,showSocket,zoom,setFov,reset,usePanel,
     showAppliance(id,room) {
       const pose=applianceView(plan,viewObstacles(model),id,room)
@@ -696,21 +779,13 @@ export function createViewer(host, plan, ui, options, lastView, home) {
     },
     configure,openWindows,refit,
     steer(x,z) { stick.x=x; stick.z=z; invalidate() },
-    dispose() {
-      disposed=true
-      scenery?.dispose()
-      events.abort()
-      observer.disconnect()
-      orbit.dispose()
-      cancelAnimationFrame(frame)
-      refiner.dispose()
-      panes?.dispose()
-      shadow?.dispose()
-      for (const old of [...retired,model]) old.dispose()
-      sheets.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
-      canvas.remove()
+    dispose,
+    // Give everything back except for the last picture, which stays in place
+    // of the canvas. The next viewer goes on from there.
+    leave() {
+      const left={picture:refiner.take(present,width,height),spot:spot()}
+      dispose()
+      return left
     },
   }
 }

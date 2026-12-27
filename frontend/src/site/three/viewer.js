@@ -176,6 +176,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
       resizeBuffer()
       return true
     },
+    complete:()=>floors.has(place?.level ?? 'G'),
   })
   function invalidate() {
     refiner.interrupt()
@@ -211,6 +212,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
     paintTowers()
   }
   function setLifts(shafts) {
+    if (!shafts.length && !removeLifts) return
     removeLifts?.()
     removeLifts = shafts.length && !place ? attachLifts(towers.get(selected).mesh,shafts) : null
     colors()
@@ -439,8 +441,10 @@ export function createSiteViewer(host, buildings, saved, ui) {
     move({target:target.toArray(),yaw,polar,zoom},animate)
   }
   function resizeBuffer() {
-    const ratio = Math.min(2,window.devicePixelRatio,Math.sqrt(3000000/(width*height)))
-    renderer.setDrawingBufferSize(width,height,sharpness*ratio)
+    const ratio = Math.min(2,window.devicePixelRatio,Math.sqrt(3000000/(width*height)))*sharpness
+    // Setting the size clears the picture, even if it stays the same.
+    if (canvas.width===Math.floor(width*ratio) && canvas.height===Math.floor(height*ratio)) return
+    renderer.setDrawingBufferSize(width,height,ratio)
   }
   // The view stays loaded behind another tab. Give back everything that it
   // only draws into, more than half of its graphics memory.
@@ -464,9 +468,12 @@ export function createSiteViewer(host, buildings, saved, ui) {
     const resized = host.clientWidth!==width || host.clientHeight!==height
     // The observer begins with the size that is already in use.
     if (!resized && !hidden) return
-    hidden = false
     if (resized) resize()
-    else resizeBuffer()
+    present()
+  }
+  function present() {
+    hidden = false
+    resizeBuffer()
     if (!ready || refiner.recall()) return
     cancelAnimationFrame(frame)
     render(performance.now())
@@ -669,13 +676,42 @@ export function createSiteViewer(host, buildings, saved, ui) {
   const observer = new ResizeObserver(refit)
   observer.observe(host)
   setWindow(ui.home)
-  // Any other floor is built later, once ui.onSheet has put up a loading sign.
-  if (!place?.level) loadFloor('G')
+  // A basement needs its drawing. If that is not there yet, the floor is built
+  // later, once ui.onSheet has put up a loading sign.
+  const level = place?.level ?? 'G'
+  if (level==='G' || ui.plans[level]) loadFloor(level,ui.plans[level])
   focusDisplay(closeUp,place)
   if (mode==='free' && saved.id!==selected) mode = closeUp ? 'building' : 'all'
   refit()
   sunlight(...ui.light)
+  if (saved?.picture) refiner.cover(saved.picture)
   prepare()
+
+  function dispose() {
+    const last = pose()
+    clearHover()
+    observer.disconnect()
+    events.abort()
+    orbit.dispose()
+    cancelAnimationFrame(frame)
+    refiner.dispose()
+    const resources = new Set()
+    scene.traverse(obj=>{
+      if (obj.isInstancedMesh) obj.dispose()
+      if (!obj.isMesh) return
+      resources.add(obj.geometry)
+      resources.add(obj.material)
+      if (obj.material.map) resources.add(obj.material.map)
+    })
+    resources.forEach(r=>r.dispose())
+    sun.shadow.dispose()
+    skylight?.dispose()
+    renderer.dispose()
+    // Browsers keep only a few contexts. Return this one right away.
+    renderer.forceContextLoss()
+    canvas.remove()
+    return last
+  }
   return {
     select, setLifts, sunlight, frameView, zoomBy, entrance, loadFloor,
     north() {
@@ -683,30 +719,12 @@ export function createSiteViewer(host, buildings, saved, ui) {
       setPose({...pose(),yaw:32*rad})
       invalidate()
     },
-    dispose() {
-      const last = pose()
-      clearHover()
-      observer.disconnect()
-      events.abort()
-      orbit.dispose()
-      cancelAnimationFrame(frame)
-      refiner.dispose()
-      const resources = new Set()
-      scene.traverse(obj=>{
-        if (obj.isInstancedMesh) obj.dispose()
-        if (!obj.isMesh) return
-        resources.add(obj.geometry)
-        resources.add(obj.material)
-        if (obj.material.map) resources.add(obj.material.map)
-      })
-      resources.forEach(r=>r.dispose())
-      sun.shadow.dispose()
-      skylight?.dispose()
-      renderer.dispose()
-      // Browsers keep only a few contexts. Return this one right away.
-      renderer.forceContextLoss()
-      canvas.remove()
-      return last
+    // Both return the pose from which the next viewer goes on. leave() also
+    // leaves the last picture in place of the canvas.
+    dispose,
+    leave() {
+      const picture = refiner.take(present,width,height)
+      return {...dispose(),picture}
     },
   }
 }

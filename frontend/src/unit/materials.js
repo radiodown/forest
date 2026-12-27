@@ -9,6 +9,8 @@ import { windowProfile } from '../plan/windowLayout.js'
 import { photoLoader } from '../render/photoLoader.js'
 import { daylightVolume } from './daylight.js'
 import { lampMap } from './lampMap.js'
+import { lampShader, lampSurroundings, lampUniforms } from '../decor/lampLight.js'
+import { coverGlow, coverShader, coverSurface } from '../decor/coverShader.js'
 import {
   Color, Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4,
   RedFormat, RepeatWrapping, ShaderMaterial, SRGBColorSpace, Vector3, Vector4,
@@ -116,6 +118,9 @@ const vertexShader = /* glsl */ `
   uniform float planWidth;
   uniform mat4 sunMatrix;
   varying vec3 sunSpot;
+  #ifdef DECOR
+    varying vec3 own, ownN;
+  #endif
   float photoSlot(int id) {
     switch (id) {
       ${photoSlots(details.films)}
@@ -141,6 +146,10 @@ const vertexShader = /* glsl */ `
       N.x *= -1.;
       viewDir.x *= -1.;
     }
+    #ifdef DECOR
+      own = position*.001;
+      ownN = normal;
+    #endif
     tint = color;
     frontUV = uv;
     edges = uv1;
@@ -439,6 +448,12 @@ const fragmentShader = /* glsl */ `
     }
     return sum/8.;
   }
+  #ifdef LAMPS
+    ${lampShader}
+  #endif
+  #ifdef DECOR
+    ${coverShader}
+  #endif
   void main() {
     // Open the painted outer panes onto the scenery behind them.
     if (seeThrough && kind>6.5 && kind<7.5) discard;
@@ -450,6 +465,9 @@ const fragmentShader = /* glsl */ `
     vec3 base = tint;
     float luster = .0;
     int k = int(kind+.5);
+    #ifdef DECOR
+    ${coverSurface}
+    #else
     if (cellId>=0. && k==0) base=product(uv);
     if (k==${finish.wall}) {
       base=paper(uv);
@@ -601,8 +619,14 @@ const fragmentShader = /* glsl */ `
       base *= .88+.15*sin(uv.x*4.)+.09*sin((uv.x+uv.y)*2.4);
       luster=.3;
     }
+    #endif
     vec3 light, sheen=vec3(0.);
     float ambientVisibility=ao(n);
+    #ifdef DECOR
+      // The room's grid is too coarse for the piece itself, which brings its
+      // own shading. Keep only part of the grid, for the walls around it.
+      ambientVisibility=mix(1.,ambientVisibility,.35)*(.24+.76*edges.x);
+    #endif
     if (roomLighting) {
       // Sample slightly on the room side of a surface, away from the wall.
       vec4 incoming=texture(daylightField,(p+.16*n)/daylightSize);
@@ -616,7 +640,12 @@ const fragmentShader = /* glsl */ `
       // Occlude only the ambient fill, keeping window and lamp light intact.
       float interior=1.-smoothstep(.02,.42,energy);
       vec3 fill=mix(vec3(.70,.70,.708),vec3(.825,.818,.805),interior);
-      light=mix(vec3(.746,.70,.65),fill,skyAmount)*face*ambientVisibility;
+      vec3 night=vec3(.746,.70,.65);
+      #ifdef LAMPS
+        night*=mix(.07,1.,houseLights);
+        fill*=mix(.80,1.,houseLights);
+      #endif
+      light=mix(night,fill,skyAmount)*face*ambientVisibility;
       float diffuse=skyAmount*(.44*energy+1.30*max(dot(flux,n),0.));
       float bounce=diffuse/(1.+1.05*diffuse);
       light+=mix(vec3(1.,.84,.66),vec3(1.,1.,1.02),skyAmount)
@@ -627,6 +656,9 @@ const fragmentShader = /* glsl */ `
       // Direct light follows the surface normal. A softer warm wash also
       // reaches the ceiling behind the panels and the tops of the walls.
       vec4 lamp=texture2D(lampField,(p.xz+.13*n.xz)/daylightSize.xz);
+      #ifdef LAMPS
+        lamp.ba*=houseLights;
+      #endif
       vec2 toLamp=(lamp.rg*255.-128.)/32.;
       float drop=max(0.,ceilingY-y);
       vec3 direction=normalize(vec3(toLamp.x,drop+.14,toLamp.y));
@@ -648,6 +680,10 @@ const fragmentShader = /* glsl */ `
         float align=max(0.,dot(r,flux)*inversesqrt(dot(flux,flux)+.0005));
         float highlight=pow(align,metal?28.:(wood?4.:10.));
         float edge=pow(1.-clamp(abs(dot(eye,n)),0.,1.),3.);
+        #ifdef DECOR
+          // Furniture mirrors the windows themselves instead.
+          highlight=edge=0.;
+        #endif
         sheen=vec3(.96,1.,1.06)*skyAmount*energy*luster*(.18+highlight*(2.8+3.*edge))
           *(1.+.38*relief);
         bool worktop=k==${finish.stone} || k==${finish.top1620} || k==${finish.top1600};
@@ -667,6 +703,9 @@ const fragmentShader = /* glsl */ `
         if (r.y>.12 && (worktop || metal || k>=${finish.bathWide})) {
           vec2 hit=p.xz+r.xz*(drop/r.y);
           float glint=texture2D(lampField,hit/daylightSize.xz).a;
+          #ifdef LAMPS
+            glint*=houseLights;
+          #endif
           sheen+=warm*lamp.b*luster*glint*glint*3.3*smoothstep(.12,.32,r.y);
         }
         // The bevels already modelled on cabinet doors catch the light
@@ -810,6 +849,14 @@ const fragmentShader = /* glsl */ `
           * smoothstep(.67,.86,y)*(1.-smoothstep(2.31,2.39,y));
       }
     }
+    #ifdef LAMPS
+      #ifndef DECOR
+        float gloss=luster*.8;
+      #endif
+      // Dim the standard room before adding the light from placed lamps.
+      if (!roomLighting) light*=mix(.05,1.,max(houseLights,skyAmount));
+      light+=lampLight(p,n,eye,gloss,sheen)*mix(1.,ambientVisibility,.5);
+    #endif
     float spec = pow(max(dot(reflect(-eye,n),normalize(vec3(.12,.43,.9))),0.),7.);
     vec3 lit = base*light+vec3(.03+spec)*luster+sheen;
     if (!roomLighting) lit*=ambientVisibility;
@@ -837,7 +884,14 @@ const fragmentShader = /* glsl */ `
       }
     }
     #endif
+    #ifdef LAMPS
+      if (k==6) lit=base*mix(light,vec3(6.),houseLights);
+    #else
     if (k==6) lit=base*6.;
+    #endif
+    #ifdef DECOR
+    ${coverGlow}
+    #endif
     if (k==${finish.deviceGlass}) {
       // The display emits its own light. A soft highlight moves across both
       // the black border and the illuminated markings as the viewer passes.
@@ -870,7 +924,7 @@ export function finishSheets(onReady) {
     floors:{value:null}, floorsReady:{value:false},
     panels:{value:null}, panelsReady:{value:false},
     grain:{value:noiseMap()},
-    seeThrough:{value:false},skyAmount:{value:1},
+    seeThrough:{value:false},skyAmount:{value:1},...lampUniforms(),
     // Set by sunlight.js and reflections.js in the high-quality mode.
     sunMap:{value:null},sunMatrix:{value:new Matrix4()},sunTexel:{value:0},
     sunDirection:{value:new Vector3()},sunColor:{value:new Color(0,0,0)},
@@ -982,8 +1036,22 @@ export function surfaceMaterial(plan,sheets,{boxLights=[],kitchenLights,controls
       reflection:{value:plan.mirrored?1:0},
     },
   })
+  // Movable furniture shares every input with the home around it.
+  let furniture=null
+  function decorate() {
+    if (furniture) return furniture
+    material.defines.LAMPS=1
+    material.needsUpdate=true
+    lampSurroundings(material.uniforms,plan)
+    furniture=new ShaderMaterial({
+      vertexColors:true, dithering:true, vertexShader, fragmentShader,
+      defines:{...material.defines,DECOR:1},
+    })
+    furniture.uniforms=material.uniforms
+    return furniture
+  }
   return {
-    material, blocked:field.blocked,
+    material, decorate, blocked:field.blocked,
     update(groups) {
       field.update(groups)
       dirty=true
@@ -994,6 +1062,10 @@ export function surfaceMaterial(plan,sheets,{boxLights=[],kitchenLights,controls
       if (!!defines.HIGH_QUALITY!==!!highQuality) {
         defines.HIGH_QUALITY=!!highQuality
         material.needsUpdate=true
+        if (furniture) {
+          furniture.defines.HIGH_QUALITY=!!highQuality
+          furniture.needsUpdate=true
+        }
       }
       u.roomLighting.value=!!highQuality && inside
       if (daylight && (!highQuality || pools!==sunshine)) {
@@ -1003,8 +1075,9 @@ export function surfaceMaterial(plan,sheets,{boxLights=[],kitchenLights,controls
         ceilingLights=u.lampField.value=null
         dirty=true
       }
+      // Placed lamps respond to the sky in both modes. Keep the overhead view bright.
+      u.skyAmount.value=inside ? Math.sqrt(Math.max(0,Math.sin(altitude*Math.PI/180))) : 1
       if (!highQuality || !inside) return
-      u.skyAmount.value=Math.sqrt(Math.max(0,Math.sin(altitude*Math.PI/180)))
       if (!dirty) return
       daylight??=daylightVolume(plan,(sunshine=pools)?.())
       ceilingLights??=lampMap(plan,ceilingLamps)
@@ -1020,6 +1093,7 @@ export function surfaceMaterial(plan,sheets,{boxLights=[],kitchenLights,controls
       ceilingLights?.texture.dispose()
       field.texture.dispose()
       material.dispose()
+      furniture?.dispose()
     },
   }
 }

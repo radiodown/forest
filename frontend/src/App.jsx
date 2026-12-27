@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Box, Building2, ChevronRight, DraftingCompass, House, Keyboard, Layers, Maximize, Minimize,
-  MapPin, PanelLeft, Settings,
+  MapPin, PanelLeft, Settings, Sofa,
 } from 'lucide-react'
 import { BalconyChoice, Dialog, IconButton, IconButtons, StatusBar, TypeIcon, ViewLoading } from './Controls.jsx'
 import { Explorer, modes } from './Explorer.jsx'
 import { complex } from './complex/complex.js'
 import { migrateFavorites } from './favorites.js'
+import { useDecor } from './decor/useDecor.js'
 import { contractFor, homesIn, restoreContract, sameHome, viewerSettings } from './home/contract.js'
 import { MyHome } from './home/MyHome.jsx'
 import { Search } from './Search.jsx'
@@ -20,16 +21,19 @@ import { floors, locate } from './site/site.js'
 import { SitePanels } from './site/SitePanels.jsx'
 import { hasModel, modelTypes, windowSeat } from './unit/types.js'
 import {
-  initialWorkspace, loadedViews, myHomeTab, overview, planTab, settingsTab, site3D, siteTabs, unitTab, workspaceReducer, workspaceSnapshot,
+  decorTab, initialWorkspace, myHomeTab, overview, planTab, recent3D, settingsTab, site3D, siteTabs, unitTab, workspaceReducer, workspaceSnapshot,
 } from './workspace.js'
 
 const UnitViewer = lazyView(() => import('./unit/UnitViewer.jsx'))
+const DecorView = lazyView(() => import('./decor/DecorView.jsx'))
+const DecorList = lazyView(() => import('./decor/DecorList.jsx'))
 const SiteViewer = lazyView(() => import('./site/SiteWorkspace.jsx'))
 
 // Building a 3D view again takes up to a second, so the last ones stay loaded
 // behind the other tabs. A living room fills 750 MB of graphics memory while
-// it is shown, and 450 MB while it is not. Few browsers tell how much there is.
-const max3D = matchMedia('(pointer: coarse)').matches ? 1 : navigator.deviceMemory >= 16 ? 3 : 2
+// it is shown, and 450 MB while it is not. The older ones only keep their last
+// picture, some 10 MB, to show while they are built again.
+const max3D = matchMedia('(pointer: coarse)').matches ? 1 : 2
 
 // A phone can be wider than 680px when held sideways.
 const mobileLayout = matchMedia('(max-width: 680px), (pointer: coarse) and (max-height: 540px)')
@@ -103,7 +107,8 @@ function useHomeOptions(complex, building, inMyHome, viewedHome) {
   return { editor, currentBuilding, previewDraft, viewerProps }
 }
 
-function Sidebar({ mobile, visible, onClose, children }) {
+// kind: the furniture list has a width of its own.
+function Sidebar({ kind, mobile, visible, onClose, children }) {
   const [widths, setWidths] = usePreference('forest.sidebarWidths', {})
   const [viewport, setViewport] = useState(window.innerWidth)
   const [drag, setDrag] = useState(null)
@@ -117,13 +122,13 @@ function Sidebar({ mobile, visible, onClose, children }) {
     return () => window.removeEventListener('resize', resize)
   }, [])
 
-  const layout = mobile ? 'mobile' : 'desktop'
+  const layout = kind + (mobile ? 'mobile' : 'desktop')
   // Leave room for the activity bar and either a dismiss area or the editor and its gaps.
   const reserved = mobile ? 16 : 320 + 8
   const max = Math.max(0, viewport - 48 - reserved)
   const min = Math.min(200, max)
   const clamp = value => Math.max(min, Math.min(max, Math.round(value)))
-  const initial = mobile ? 244 : Math.max(232, Math.min(260, viewport * 0.18))
+  const initial = kind ? 300 : mobile ? 244 : Math.max(232, Math.min(260, viewport * 0.18))
   const saved = Number.isFinite(widths[layout]) ? widths[layout] : initial
   const width = clamp(drag?.width ?? saved)
   const save = value => setWidths({ ...widths, [layout]: value })
@@ -190,8 +195,31 @@ function TitleBar({ theme, mobile, visible, toggleSidebar, children }) {
   )
 }
 
+function HomeChoice({ home, mobile, icon: Icon, types, onChange }) {
+  const { typeId, buildingId, line, floor, firstFloor, lastFloor } = home
+  const change = values => onChange({ typeId, buildingId, line, floor, ...values })
+  return <div className="home-choice">
+    <Icon size={15} />
+    {types && <select aria-label="타입" value={typeId} onChange={e => change({ typeId: e.target.value })}>
+      {types.map(id => <option key={id}>{id}</option>)}
+    </select>}
+    <select aria-label="동" value={buildingId} onChange={e => change({ buildingId: e.target.value })}>
+      {complex.buildings.filter(b => b.typeIds.includes(typeId)).map(b =>
+        <option key={b.id} value={b.id}>{b.name}</option>)}
+    </select>
+    <select aria-label="호 라인" value={line} onChange={e => change({ line: Number(e.target.value) })}>
+      {complex.buildings.find(b => b.id === buildingId).placements.filter(p => p.typeId === typeId).map(p =>
+        <option key={p.line} value={p.line}>{p.line}호{!mobile && ' 라인'}</option>)}
+    </select>
+    <select aria-label="층" value={floor} onChange={e => change({ floor: Number(e.target.value) })}>
+      {Array.from({ length: lastFloor - firstFloor + 1 }, (_, i) => i + firstFloor)
+        .map(n => <option key={n} value={n}>{n}층</option>)}
+    </select>
+  </div>
+}
+
 function linkedTab() {
-  return [...siteTabs, myHomeTab].find(tab => tab.hash === location.hash)
+  return [...siteTabs, myHomeTab, decorTab].find(tab => tab.hash === location.hash)
 }
 
 function Workbench({ theme, setTheme }) {
@@ -209,8 +237,8 @@ function Workbench({ theme, setTheme }) {
   const mobilePanel = mobile && { open:sitePanelOpen, setOpen:setSitePanelOpen }
   // The workspace always has a default building, even before the first pick.
   const [showLifts, setShowLifts] = useState(false)
-  // Camera, home and time of day of the 3D site. Homes use the same light.
-  const siteView = useRef({})
+  // Set in the 3D site. Homes use the same light.
+  const siteLight = useRef({ date: '2026-05-15', minutes: 660 })
   const indoorFov = useRef(null)
   const [highQuality, setHighQuality] = usePreference('forest.highQuality', false)
   useEffect(() => {
@@ -230,9 +258,12 @@ function Workbench({ theme, setTheme }) {
   const inMyHome = active.kind === 'home'
   const showingPlan = active.kind === 'plan'
   const view = returnTab ?? active
-  const [previous3D, setPrevious3D] = useState([])
-  const loaded3D = loadedViews(previous3D, workspace, max3D)
-  if (String(loaded3D) !== String(previous3D)) setPrevious3D(loaded3D)
+  const [previous3D, setPrevious3D] = useState({ opened: [], loaded: [] })
+  const opened3D = recent3D(previous3D.opened, workspace)
+  const loaded3D = recent3D(previous3D.loaded, workspace, max3D)
+  if (String([opened3D, loaded3D]) !== String([previous3D.opened, previous3D.loaded])) {
+    setPrevious3D({ opened: opened3D, loaded: loaded3D })
+  }
   const showingModel = !inMyHome && view.kind === 'unit' && hasModel(view.typeId)
   const [layouts,setLayouts] = useState({})
   const furnishingFor = id=>[layouts[id],value=>setLayouts(prev=>({...prev,[id]:value}))]
@@ -241,18 +272,28 @@ function Workbench({ theme, setTheme }) {
   function selectedHome(id) {
     return resolveHome(complex, id, homes[id], homes[id] ? undefined : building.id)
   }
-  const home = (showingPlan || showingModel) && selectedHome(view.typeId)
+  const unitHome = (showingPlan || showingModel) && selectedHome(view.typeId)
   function chooseHome(id, selection) {
     const { buildingId, line, floor } = resolveHome(complex, id, selection)
     setHomes(prev => ({ ...prev, [id]: { buildingId, line, floor } }))
   }
+  const findBuilding = id => complex.buildings.find(item => item.id === id)
   const viewedHome = inMyHome && view.typeId && selectedHome(view.typeId)
   const { editor, currentBuilding, previewDraft, viewerProps } = useHomeOptions(complex, building, inMyHome, viewedHome)
+  const decorating = active.kind === 'decor'
+  // The visitor's own home, until they choose another one.
+  const decor = useDecor(chosen => {
+    const own = editor.saved && homesIn(findBuilding(editor.saved.buildingId)).find(item => item.number === editor.saved.number)
+    const next = chosen && hasModel(chosen.typeId) ? resolveHome(complex, chosen.typeId, chosen)
+      : own && hasModel(own.typeId) ? own : selectedHome('84A')
+    return viewerProps(next)
+  })
+  const home = view.kind === 'decor' ? decor.view.home : unitHome
   const selection = inMyHome ? { ...active, typeId: editor.home?.typeId } : view
   const place = selection.id === overview.id ? site.place : null
   const [visible, setVisible] = useState(!mobile)
   const [buildingMode, setBuildingMode] = useState('complex')
-  const mode = view.kind === 'unit' ? 'types' : view.kind === 'plan' ? 'plans' : buildingMode
+  const mode = decorating ? 'decor' : view.kind === 'unit' ? 'types' : view.kind === 'plan' ? 'plans' : buildingMode
   const searchInput = useRef(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
   const favorites = useFavorites(complex.buildings)
@@ -288,7 +329,7 @@ function Workbench({ theme, setTheme }) {
     openTab(tab(findType(typeId)))
   }
   // Only for the visit that starts here. A later one goes on where this one
-  // ended, or from the plan if the view had to be unloaded.
+  // ended.
   const [arrival, setArrival] = useState(null)
   useEffect(() => { if (active.id !== arrival?.tabId) setArrival(null) }, [active, arrival])
   const onOutlook = row => {
@@ -308,7 +349,8 @@ function Workbench({ theme, setTheme }) {
 
   function switchMode(next) {
     if (next === mode && !returnTab) return toggleSidebar()
-    setVisible(next !== 'types' || !mobile)
+    setVisible(!mobile || (next === 'decor' ? !decor.layout.items.length : next !== 'types'))
+    if (next === 'decor') return dispatch({ type: 'open', tab: decorTab })
     if (next === 'types' || next === 'plans') {
       if (editor.home) return previewHome(next === 'types' ? unitTab : planTab)
       const type = (next === 'types' ? findType(hasModel(view.typeId)?view.typeId:modelTypes[0])
@@ -339,28 +381,16 @@ function Workbench({ theme, setTheme }) {
 
   const currentViewer = home && viewerProps(home)
   const viewerFor = tab => active.id === tab.id ? currentViewer : viewerProps(selectedHome(tab.typeId))
-  const path = !inSettings && !inMyHome && (!mobile || active.typeId) && <div className="path">
+  const path = !inSettings && !inMyHome && (!mobile || active.typeId || decorating) && <div className="path">
     {!mobile && <span className="complex-path"><Layers size={15} />{complex.name}<ChevronRight size={13} /></span>}
-    {active.typeId ? <>
-      {home ? <div className="home-choice">
-        {showingPlan ? <DraftingCompass size={15} /> : <Box size={15} />}
-        <select aria-label="동" value={home.buildingId}
-          onChange={e => chooseHome(active.typeId, { ...home, buildingId:e.target.value })}>
-          {complex.buildings.filter(b => b.typeIds.includes(active.typeId)).map(b =>
-            <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <select aria-label="호 라인" value={home.line}
-          onChange={e => chooseHome(active.typeId, { ...home, line:Number(e.target.value) })}>
-          {complex.buildings.find(b => b.id === home.buildingId).placements
-            .filter(p => p.typeId === active.typeId).map(p =>
-              <option key={p.line} value={p.line}>{p.line}호{!mobile && ' 라인'}</option>)}
-        </select>
-        <select aria-label="층" value={home.floor}
-          onChange={e => chooseHome(active.typeId, { ...home, floor:Number(e.target.value) })}>
-          {Array.from({length:home.lastFloor-home.firstFloor+1}, (_,i) => i+home.firstFloor)
-            .map(n => <option key={n} value={n}>{n}층</option>)}
-        </select>
-      </div> : modes[mode].label}
+    {decorating ? <>
+      <HomeChoice {...{home,mobile}} icon={Sofa} types={modelTypes}
+        onChange={next => decor.setHome(resolveHome(complex, next.typeId, next))}/>
+      {mobile ? <BalconyChoice expanded={decor.view.expansion[0]} onChange={decor.view.expansion[1]}/>
+        : <><ChevronRight size={13} />{active.name}</>}
+    </> : active.typeId ? <>
+      {home ? <HomeChoice {...{home,mobile}} icon={showingPlan ? DraftingCompass : Box}
+        onChange={next => chooseHome(active.typeId, next)}/> : modes[mode].label}
       {mobile && currentViewer?.expansion
         ? <BalconyChoice expanded={currentViewer.expansion[0]} onChange={currentViewer.expansion[1]}/>
         : <><ChevronRight size={13} /><TypeIcon id={active.typeId} />{active.name}</>}
@@ -377,6 +407,11 @@ function Workbench({ theme, setTheme }) {
     }
   </div>
   const tabList = <Tabs {...{ tabs, active, dispatch }} />
+  const modeButton = id => {
+    const { label, icon, text } = modes[id]
+    return <IconButton key={id} label={label} text={text} icon={icon} size={23} aria-pressed={visible && !inMyHome && id === mode}
+      onClick={() => switchMode(id)} />
+  }
   return (
     <IconButtons value={iconButtons}>
       <TitleBar theme={theme} mobile={mobile} visible={visible} toggleSidebar={toggleSidebar}>
@@ -384,30 +419,30 @@ function Workbench({ theme, setTheme }) {
       </TitleBar>
       <div className={compact ? 'body compact' : 'body'}>
         <nav aria-label="탐색 도구">
-          {Object.entries(modes).map(([id, { label, icon, text }]) =>
-            <IconButton key={id} label={label} text={text} icon={icon} size={23} aria-pressed={visible && !inMyHome && id === mode}
-              onClick={() => switchMode(id)} />)}
+          {Object.keys(modes).filter(id => id !== 'decor').map(modeButton)}
           <IconButton label={myHomeTab.name} icon={House} size={23} aria-pressed={inMyHome}
             onClick={() => openTab(myHomeTab)} />
+          {modeButton('decor')}
           <div className="spacer" />
           <IconButton label="키보드 단축키" text="단축키" icon={Keyboard} size={22} onClick={() => setShowShortcuts(true)} />
           <IconButton label={settingsTab.name} text="설정" icon={Settings} size={22} aria-pressed={inSettings}
             onClick={() => openTab(settingsTab)} />
         </nav>
-        <Sidebar mobile={mobile} visible={visible} onClose={toggleSidebar}>
-          <Explorer key={mode === 'favorites' ? 'favorites' : 'explorer'}
+        <Sidebar kind={decorating ? 'decor-' : ''} mobile={mobile} visible={visible} onClose={toggleSidebar}>
+          {decorating ? <DecorList decor={decor} onAdd={mobile ? toggleSidebar : undefined}
+            loading={<aside id="explorer" aria-label={modes.decor.label}><header><h2>{modes.decor.label}</h2></header></aside>}/> : <Explorer key={mode === 'favorites' ? 'favorites' : 'explorer'}
             {...{ mode, complex, onSelect, onOpen, onPlan, favorites }}
             showInfo={showInfo && !(mobile && place)}
             building={currentBuilding}
             place={place}
             active={selection}
-            unit={unit} />
+            unit={unit} />}
         </Sidebar>
         <main>
           {!mobile && tabList}
           {!mobile && path}
           <section id="workspace" role="tabpanel" aria-labelledby={'tab-' + active.id}>
-            <SitePanels saved={siteView} loaded3D={loaded3D.includes(site3D.id)}
+            <SitePanels siteLight={siteLight} opened3D={opened3D.includes(site3D.id)} asleep={!loaded3D.includes(site3D.id)}
               {...{active,complex,building,siteStatus,mobilePanel,onSelect,onLine,onOutlook,showLifts,setShowLifts,highQuality}}
               onUnit={row=>onLine(row,unitTab)} onShowPlan={() => openTab(overview)}>
               <SiteViewer loading={<p role="status">단지 도면을 불러오는 중…</p>}
@@ -416,11 +451,15 @@ function Workbench({ theme, setTheme }) {
             {tabs.filter(tab => tab.kind === 'plan').map(tab =>
               <PlanViewer key={tab.id} mobile={mobile} active={active.id === tab.id}
                 {...viewerFor(tab)} unit={findType(tab.typeId)} />)}
-            {tabs.filter(tab => tab.kind === 'unit' && loaded3D.includes(tab.id)).map(tab =>
-              <UnitViewer key={tab.id} mobile={mobile} hidden={active.id !== tab.id}
+            {tabs.filter(tab => tab.kind === 'unit' && opened3D.includes(tab.id)).map(tab =>
+              <UnitViewer key={tab.id} mobile={mobile} hidden={active.id !== tab.id} asleep={!loaded3D.includes(tab.id)}
                 loading={<ViewLoading backdrop="unit">{tab.typeId} 3D를 불러오는 중…</ViewLoading>}
-                {...viewerFor(tab)} furnishing={furnishingFor(tab.typeId)} {...{siteView, indoorFov, highQuality}}
+                {...viewerFor(tab)} furnishing={furnishingFor(tab.typeId)} {...{siteLight, indoorFov, highQuality}}
                 arrival={arrival?.tabId === tab.id ? arrival : null} onPlan={() => onPlan(tab.typeId)} />)}
+            {opened3D.includes(decorTab.id) && <DecorView mobile={mobile} hidden={!decorating} asleep={!loaded3D.includes(decorTab.id)}
+              loading={<ViewLoading backdrop="unit">집꾸미기를 불러오는 중…</ViewLoading>}
+              furnishing={furnishingFor(decor.view.home.typeId)} {...{decor, siteLight, indoorFov, highQuality}}
+              onPlan={() => onPlan(decor.view.home.typeId)} />}
             {active.kind === 'unit' && !showingModel && <div className="unit-alternatives">
               <p>현재 3D는 {modelTypes.join(' · ')}에서 볼 수 있습니다.</p>
               {modelTypes.map(id=><button key={id} onClick={() => onOpen(id)}>{id} 3D 열기</button>)}
@@ -435,7 +474,7 @@ function Workbench({ theme, setTheme }) {
       </div>
       {active.id === overview.id || active.id === site3D.id
         ? !mobile && <div ref={setSiteStatus} className="site-status" role="group" aria-label="단지 도면 상태바"/>
-        : <StatusBar active={inMyHome ? active : view} {...{ building, complex, home, place }}/>}
+        : <StatusBar active={inMyHome ? active : view.kind === 'decor' ? { ...view, typeId: home.typeId } : view} {...{ building, complex, home, place }}/>}
       {showShortcuts &&
         <Dialog title="키보드 단축키" onClose={() => setShowShortcuts(false)}>
           {!mobile && <div className="option">빠른 검색<kbd>Ctrl K</kbd></div>}
@@ -446,6 +485,10 @@ function Workbench({ theme, setTheme }) {
           <div className="option">단지·세대 3D 시점 이동<kbd>W A S D</kbd></div>
           <div className="option">단지·세대 3D 시점 낮추기 / 높이기<kbd>Q E</kbd></div>
           <div className="option">세대 3D 실내에서 가까운 문·내창 여닫기<kbd>F</kbd></div>
+          <div className="option">집꾸미기에서 선택한 가구 90° 돌리기<kbd>R</kbd></div>
+          <div className="option">집꾸미기에서 1 cm / 10 cm 옮기기<kbd>← → / Shift ← →</kbd></div>
+          <div className="option">집꾸미기에서 벽에 붙지 않게 끌기<kbd>Alt 드래그</kbd></div>
+          <div className="option">집꾸미기 복제 / 삭제 / 실행 취소<kbd>Ctrl D / Delete / Ctrl Z</kbd></div>
           <div className="option">탭에서 이전 / 다음 탭 선택<kbd>← →</kbd></div>
           <div className="option">탭 메뉴 열기<kbd>Shift F10</kbd></div>
           <div className="option">선택한 탭 닫기<kbd>Delete</kbd></div>
