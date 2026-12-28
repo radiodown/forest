@@ -252,16 +252,18 @@ test('TV는 스탠드와 벽걸이를 오가고, 크기를 바꿔도 걸어 둔 
   assert.deepEqual([deep.x,deep.z],[2500,100+930/2])
 })
 
-test('건조기는 세탁기 위에 쌓이고 함께 움직인다',()=>{
-  const washer=at(1,'washer',1000,540), dryer=at(2,'dryer',1100,640,90)
-  const on=snap(dryer,[washer],empty)
-  assert.deepEqual([on.x,on.z,on.turn],[1000,540,0])
-  const stacked={...on,y:support(on,[washer])}
-  assert.equal(stacked.y,984)
-  assert.deepEqual(trouble(stacked,[washer],empty),[])
-  assert.deepEqual(riders(washer,[washer,stacked]),[stacked])
-  // Nothing else carries a dryer.
-  assert.equal(support({...dryer,x:4000},[at(3,'bestaDoors',4000,640)]),0)
+test('건조기는 짝이 되는 세탁기 위에 쌓이고 함께 움직인다',()=>{
+  for (const [below,above] of [['washer','dryer'],['aiWasher','aiDryer']]) {
+    const washer=at(1,below,1000,540), dryer=at(2,above,1100,640,90)
+    const on=snap(dryer,[washer],empty)
+    assert.deepEqual([on.x,on.z,on.turn],[1000,540,0])
+    const stacked={...on,y:support(on,[washer])}
+    assert.equal(stacked.y,984)
+    assert.deepEqual(trouble(stacked,[washer],empty),[])
+    assert.deepEqual(riders(washer,[washer,stacked]),[stacked])
+    // Nothing else carries a dryer.
+    for (const other of ['bestaDoors','aiCombo','trom']) assert.equal(support({...dryer,x:4000},[at(3,other,4000,640)]),0)
+  }
 })
 
 test('모든 타입에서 냉장고는 냉장고장에, 세탁기와 건조기는 도면의 자리에 놓인다',()=>{
@@ -291,6 +293,13 @@ test('모든 타입에서 냉장고는 냉장고장에, 세탁기와 건조기�
         : Math.abs(Math.hypot(dryer.x-washer.x,dryer.z-washer.z)-686)<3,where)
       const drawn=plan.fittings.find(f=>f.item[0]==='washer')?.item
       if (drawn) assert.ok(Math.hypot(washer.x-drawn[1],washer.z-drawn[2])<260,where)
+      // Any other washing machine finds the same place in an empty home.
+      for (const [product] of Object.entries(catalog).filter(([id,p])=>p.place==='washer' && !p.onto && id!=='washer')) {
+        const item={...freeSpot(product,undefined,[],around,plan),id:1}, at=[where,product].join(' ')
+        assert.deepEqual(trouble(item,[],around),[],at)
+        assert.equal(room(item),room(washer),at)
+        if (drawn) assert.ok(Math.hypot(item.x-drawn[1],item.z-drawn[2])<260,at)
+      }
     } finally {
       model.dispose()
     }

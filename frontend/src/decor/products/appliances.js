@@ -6,10 +6,10 @@ import { ahead, move, rect, rounded, spun } from './parts.js'
 const dark=['#1a1b1c','matte'], soot=['#0f1010','matte'], hole=['#060606','rubber'], rubber=['#151516','rubber']
 const grey=['#575452','matte'], black=['#050607','glass'], steel=['#8d9298','polished']
 const circle=(r,n=48)=>Array.from({length:n},(_,i)=>[r*Math.cos(i/n*Math.PI*2),r*Math.sin(i/n*Math.PI*2)])
-const darker=([hex,kind],k)=>['#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join(''),kind]
+export const darker=([hex,kind],k)=>['#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join(''),kind]
 
 // The thin gap around a flap.
-function seam(s,[x,y,w,h],z,paint) {
+export function seam(s,[x,y,w,h],z,paint) {
   for (const v of [-1,1]) {
     s.box([x,y+v*h/2,z],[w+2,2,1],paint,{bevel:.3})
     s.box([x+v*w/2,y,z],[2,h-2,1],paint,{bevel:.3})
@@ -60,9 +60,15 @@ export function fridge1(s,{front:paint}) {
 // ---- Laundry. The door is a ring of black glass around a bowl of glass,
 // through which the drum is seen.
 function drumDoor(s,x,y,z,{r,window:open,dryer}) {
-  const at=ahead(x,y,z), glass=['#0b0e13','glass'], steelDark=['#5b626b','satin']
+  const at=ahead(x,y,z)
   s.lathe([[r,-3],[r,16],[r-2.5,27],[r-10,35],[r-26,39],[open+8,42],[open,40.5]],black,{matrix:at,segments:72})
   s.lathe([[open,40.5],[open-2,43],[open-7,43],[open-9,38]],dryer ? ['#3a3f46','satin'] : steel,{matrix:at,segments:72})
+  drum(s,at,open,dryer)
+}
+// Behind the glass, from a radius of `open` less 9 inwards. The y axis of
+// `at` looks to the front.
+export function drum(s,at,open,dryer) {
+  const glass=['#0b0e13','glass'], steelDark=['#5b626b','satin']
   if (dryer) {
     s.lathe([[open-9,38],[open-14,10],[open-20,-20],[open-22,-34]],['#171b20','satin'],{matrix:at,segments:56})
     s.lathe([[open-21.6,-34],[34,-30],[0,-30]],['#757b83','satin'],{matrix:at,segments:56})

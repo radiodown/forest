@@ -61,6 +61,15 @@ const oneDoor=(kind,article)=>appliance('삼성',`비스포크 AI 키친핏 1도
   white:look('코타 화이트',article,null,null,'#e4e4e1',{front:cota}),
 },{family:'oneDoor',cells:kind,way:null,back:true,ahead:700,place:'fridge'})
 const satin=['#cfc5bc','matte']
+const tromCase=['#1c1d20','matte'], tromDark=['#26282a','satin'], tromRim=['#c6cacd','satin'], tromSilver=['#d6d1c8','satin'], tromSteel=['#46454b','matte']
+// The Bespoke AI machines that share one design. Model names by colour.
+const bespoke=(names)=>Object.fromEntries(Object.entries({
+  greige:['그레이지','#e4e3de',['#e2e1dc','matte']],
+  white:['화이트','#ecedee',['#ebeced','matte']],
+  silver:['실버스틸','#b9babd',['#d2d4d6','satin']],
+  steel:['다크스틸','#56575a',['#6e7074','satin']],
+  black:['블랙캐비어','#2b2c2e',['#2b2c2e','matte']],
+}).filter(([id])=>names[id]).map(([id,[label,chip,body]])=>[id,look(label,names[id],null,null,chip,{body})]))
 const billy=(w,h,looks)=>ikea('storage',`BILLY 책장 ${w}×${h}`,[w*10,280,h*10],looks,{back:true,...(h<150 ? {top:h*10} : {})})
 const trolley=(name,article,page,chip,wheel='#222223')=>look(name,article,42900,
   'raskog-trolley-'+page+'-'+article.replaceAll('.',''),chip,{metal:[chip,'matte'],wheel:[wheel,'rubber']})
@@ -309,11 +318,40 @@ export const catalog = {
   dryer:appliance('삼성','비스포크 AI 건조기 22 kg',[686,872,984],{
     beige:look('새틴 라이트베이지','DV22DB8890BB',null,null,'#cfc5bc',{body:satin}),
   },{back:true,ahead:600,place:'washer',onto:'washer',about:'세탁기 옆에 두거나, 세탁기 위로 끌어 쌓을 수 있습니다. 쌓을 때 필요한 거치대는 따로 삽니다.'}),
+  aiWasher:appliance('삼성','비스포크 AI 세탁기 25 kg, 7형 화면',[686,875,984],
+    bespoke({greige:'WF90F25ADY',silver:'WF90F25ADT',steel:'WF90F25ADS'}),{back:true,top:984,ahead:600,place:'washer'}),
+  aiDryer:appliance('삼성','비스포크 AI 건조기 22 kg, 7형 화면',[686,872,984],
+    bespoke({greige:'DV90F22CDY',silver:'DV90F22CDT',steel:'DV90F22CDS'}),
+    {back:true,ahead:600,place:'washer',onto:'aiWasher',about:'7형 화면 세탁기 옆에 두거나, 그 위로 끌어 쌓을 수 있습니다. 쌓을 때 필요한 거치대는 따로 삽니다.'}),
   washTower:appliance('삼성','비스포크 AI 원바디 세탁건조기 25/22 kg',[686,875,1890],{
     white:look('화이트','WH90F2522BBHW',null,null,'#e6e6e6',{body:['#e2e2e2','matte']}),
     greige:look('그레이지','WF2522HDEEE',null,null,'#bdb2a7',{body:['#bcb1a6','matte']}),
     steel:look('다크스틸','WH90F2522AAHS',null,null,'#56585b',{body:['#7b7d81','satin']}),
   },{back:true,ahead:600,place:'washer'}),
+  aiCombo:appliance('삼성','비스포크 AI 콤보 25/20 kg',[686,875,1110],
+    bespoke({greige:'WD90H25AHY',white:'WD90H25BHW',silver:'WD90H25AHT',steel:'WD90H25AHS',black:'WD90H25BHB'}),
+    {back:true,top:1110,ahead:600,place:'washer',about:'한 대로 세탁과 건조를 모두 합니다.'}),
+  trom:appliance('LG','트롬 오브제컬렉션 세탁기 25 kg',[700,830,990],{
+    white:look('릴리 화이트','FX25WSQR',null,null,'#ececea',{body:['#ececea','matte'],shell:['#ececea','matte'],rim:tromDark}),
+    beige:look('네이처 베이지','FX25ENR',null,null,'#e6e2da',{body:['#e6e2da','matte'],shell:tromCase,rim:tromDark}),
+    green:look('네이처 그린','FX25GFG',null,null,'#4d5b56',{body:['#4d5b56','matte'],shell:tromCase,rim:tromDark}),
+    black:look('스페이스 블랙','FX25KF',null,null,'#363737',{body:['#363737','matte'],shell:tromCase,rim:tromDark}),
+  },{back:true,top:990,ahead:600,place:'washer'}),
+  tromTower:appliance('LG','트롬 워시타워 세탁 25 kg, 건조 25 kg',[700,830,1890],{
+    beige:look('네이처 베이지/그린','WA2525EGP6R',null,null,'#66736f',{lower:['#ede6e0','matte'],upper:['#66736f','matte'],shell:tromCase,rim:tromRim}),
+    taupe:look('토프','WA2525TTP6R',null,null,'#c4bab2',{lower:['#c4bab2','matte'],upper:['#c4bab2','matte'],shell:tromCase,rim:tromRim}),
+    silver:look('럭스 실버','WA2525UUP6R',null,null,'#cbc6bd',{lower:tromSilver,upper:tromSilver,shell:tromCase,rim:tromRim}),
+    black:look('스틸 블랙','WA2525SSP6R',null,null,'#434248',{lower:tromSteel,upper:tromSteel,shell:tromCase,rim:tromRim}),
+    navy:look('네이처 네이비/크림 그레이','WA2525YMP6R',null,null,'#393f55',{lower:['#393f55','matte'],upper:['#d0ccd4','matte'],shell:tromCase,rim:tromRim}),
+  },{back:true,ahead:600,place:'washer'}),
+  combo:appliance('LG','트롬 워시콤보 25/21 kg',[700,885,990],{
+    taupe:look('토프','FC2521TX6C',null,null,'#d0c7bf',{body:['#d0c7bf','matte'],shell:tromCase,rim:tromRim}),
+    silver:look('럭스 실버','FC2521UX6C',null,null,'#cbc6bd',{body:tromSilver,shell:tromCase,rim:tromRim}),
+    black:look('스틸 블랙','FC2521SX6C',null,null,'#434248',{body:tromSteel,shell:tromCase,rim:tromRim}),
+  },{family:'combo',cells:'25/21 kg',way:null,back:true,top:990,ahead:600,place:'washer',about:'한 대로 세탁과 건조를 모두 합니다.'}),
+  comboSmall:appliance('LG','트롬 워시콤보 컴팩트 11/6 kg',[600,565,850],{
+    beige:look('네이처 베이지','FH11EA',null,null,'#d6cdc7',{body:['#d6cdc7','matte'],shell:tromCase,rim:tromRim}),
+  },{family:'combo',cells:'컴팩트 11/6 kg',way:null,back:true,top:850,ahead:600,place:'washer',about:'한 대로 세탁과 건조를 모두 합니다. 옆면 사진으로 보아 뒤쪽 배수 호스는 치수에 빠진 것으로 추정합니다.'}),
   styler:appliance('LG','스타일러 AI 오브제컬렉션',[600,620,1965],{
     beige:look('샌드 베이지','SC5MBR52S',null,null,'#e4dccb',{front:['#e2dac9','matte']}),
     mirror:look('블랙틴트미러','SC5GMR5ES',null,null,'#5f676e',{front:['#6d747b','mirror']}),
@@ -336,6 +374,7 @@ export const families={
   frame:{name:'더 프레임 TV',first:'frame65Wall',sizes:'화면 크기',unit:'형',turns:'설치',ways:['스탠드','벽걸이']},
   fourDoor:{name:'비스포크 AI 냉장고 4도어',first:'fridge875',sizes:'용량',unit:''},
   oneDoor:{name:'비스포크 AI 키친핏 1도어',first:'fridgeCold',sizes:'종류',unit:''},
+  combo:{name:'트롬 워시콤보',first:'combo',sizes:'용량',unit:''},
 }
 export const members=family=>Object.entries(catalog).filter(([,product])=>product.family===family)
 export function memberOf(family,cells,way) {

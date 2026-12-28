@@ -1,6 +1,7 @@
 import { dryer, fridge1, fridge4, purifier, robotStation, styler, washer, washTower } from './products/appliances.js'
 import { denton, leak, lintonBody, lintonStand, ls50, ls50Stand } from './products/audio.js'
 import { malmBed, stoense } from './products/beds.js'
+import { aiCombo, aiDryer, aiWasher } from './products/bespoke.js'
 import { bestaDoors, bestaLong, bestaOpen, billy, brimnesNightstand, brimnesWardrobe, kallax, malmDresser, nordkisa, nordli } from './products/cabinets.js'
 import { ekenaeset, lisaboChair, markus, pinntorp, poaeng, strandmon, strandmonStool } from './products/chairs.js'
 import { alex, lagkaptenAlex, micke } from './products/desks.js'
@@ -14,6 +15,7 @@ import { ektorp, jaettebo, landskrona } from './products/sofas.js'
 import { borgeby, docksta, gladom, holmerud, lack, moerbylanga, stenared, stockholm } from './products/tables.js'
 import { tizio, tizio35 } from './products/tizio.js'
 import { tolomeoFloor, tolomeoTable } from './products/tolomeo.js'
+import { combo, comboSmall, trom, tromTower } from './products/trom.js'
 
 // The shape of every product in catalog.js, modelled here from its
 // published size. None of the makers' own 3D files are used.
@@ -38,6 +40,6 @@ export const builds = {
   frame75:frame(1682,960,30,[1244,320,39]), frame85:frame(1904,1085,30,[1410,369,45]),
   frame55Wall:frame(1238,709,28), frame65Wall:frame(1457,832,28), frame75Wall:frame(1682,960,30), frame85Wall:frame(1904,1085,30),
   stanbyme, fridge875:fridge4(912,930), fridge615:fridge4(912,683), fridgeCold:fridge1, fridgeFrozen:fridge1, fridgeKimchi:fridge1,
-  washer, dryer, washTower, styler, robot:robotStation, purifier,
+  washer, dryer, washTower, aiWasher, aiDryer, aiCombo, trom, tromTower, combo, comboSmall, styler, robot:robotStation, purifier,
   denton, linton:lintonStand, lintonBody, ls50, ls50Stand, leak,
 }
