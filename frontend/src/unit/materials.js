@@ -289,18 +289,22 @@ const fragmentShader = /* glsl */ `
   // q follows the leaf from hinge to latch. A fine mip-filtered grain
   // supplies close-range detail below the resolution of the scan.
   vec3 film(vec2 q,bool grainOnly) {
-    if (photoId<0.) return product(q.yx);
-    if (!filmsReady) return tint;
-    vec2 grid=vec2(${details.films.columns}.,${details.films.rows}.);
-    vec3 scan=photo(films,grid,vec2(q.x,1.-q.y),photoId);
-    if (grainOnly) {
-      // Use the scan for grain only. Light the unlit tint once below,
-      // without inheriting the green-yellow cast of the printed samples.
-      scan=tint+dot(scan-tint,vec3(.2126,.7152,.0722));
+    // Keep a defined fallback while the window view loads its finishes.
+    vec3 colour=tint;
+    if (photoId<0.) colour=product(q.yx);
+    else if (filmsReady) {
+      vec2 grid=vec2(${details.films.columns}.,${details.films.rows}.);
+      vec3 scan=photo(films,grid,vec2(q.x,1.-q.y),photoId);
+      if (grainOnly) {
+        // Use the scan for grain only. Light the unlit tint once below,
+        // without inheriting the green-yellow cast of the printed samples.
+        scan=tint+dot(scan-tint,vec3(.2126,.7152,.0722));
+      }
+      float fibre=noise(q*vec2(1370.,165.))-.5;
+      float pore=noise(q*vec2(2320.,1880.))-.5;
+      colour=mix(tint,scan,.76)+.042*fibre+.018*pore;
     }
-    float fibre=noise(q*vec2(1370.,165.))-.5;
-    float pore=noise(q*vec2(2320.,1880.))-.5;
-    return mix(tint,scan,.76)+.042*fibre+.018*pore;
+    return colour;
   }
   float occupied(vec3 p, float level) {
     return textureLod(field,(p+origin)/size,level).r;
@@ -422,8 +426,12 @@ const fragmentShader = /* glsl */ `
   float sunshine() {
     if (any(greaterThan(abs(sunSpot-.5),vec3(.499)))) return 0.;
     float sum=0.;
-    for (int i=-1;i<=1;i++) for (int j=-1;j<=1;j++)
-      sum+=texture(sunMap,vec3(sunSpot.xy+vec2(i,j)*1.4*sunTexel,sunSpot.z));
+    // Keep shadow sampler derivatives outside dynamic loops on D3D11.
+    #pragma unroll_loop_start
+    for (int i=0;i<9;i++) {
+      sum+=texture(sunMap,vec3(sunSpot.xy+vec2(UNROLLED_LOOP_INDEX/3-1,UNROLLED_LOOP_INDEX%3-1)*1.4*sunTexel,sunSpot.z));
+    }
+    #pragma unroll_loop_end
     return sum/9.;
   }
   // The room mirrored in a satin floor. Only the camera that the picture was

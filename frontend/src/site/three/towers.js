@@ -3,7 +3,7 @@ import { heights } from '../amenities.js'
 import envelopes from '../cad/envelopes.json' with { type:'json' }
 import cad from '../cad/amenities.json' with { type:'json' }
 import { facade, metres } from '../siteMetrics.js'
-import { contains, edge, outside, rectangle, surfaces, toWorld } from './geometry.js'
+import { contains, edge, outside, rectangle, surfaces, toPlan, toWorld } from './geometry.js'
 
 // Only the shadow camera includes this layer. Hidden foreground towers
 // still shade the site but cost no facade pass or pointer intersections.
@@ -234,6 +234,10 @@ export function passages(id) {
   })
 }
 
+// A white patch in the otherwise unused right half of tile zero. The
+// night shader uses it to identify light strips in the same facade batch.
+const stripUV = Array(4).fill([.09,.5])
+
 function passage(mesh,{ends,half,depth,at}) {
   const h = 3.65, a = at(-half,0), b = at(half,0), c = at(half,depth), d = at(-half,depth)
   mesh.panel(a,d,0,h,'#99918a')
@@ -246,7 +250,7 @@ function passage(mesh,{ends,half,depth,at}) {
   for (let v=1.1;v<depth-.45;v+=1.9) {
     const r = Math.min(half-.11,1)
     const ring = [at(-r,v),at(r,v),at(r,v+.14),at(-r,v+.14)]
-    mesh.quad(ring.reverse(),Array(4).fill(h-.034),'#fff5ca')
+    mesh.quad(ring.reverse(),Array(4).fill(h-.034),'#fff5ca',stripUV)
   }
 }
 
@@ -271,7 +275,12 @@ function lobby(mesh,id,at,open) {
   mesh.panel(at(open ? .12 : -2.35,.19),at(2.35,.19),.04,2.84,'#ffdfad',7)
   for (const x of [.1,1.24,2.07]) box(x-.29,.22,x+.29,1.64,0,2.82,dark)
   for (const x of [.82,1.69]) box(x-.039,.85,x+.039,1.38,.08,2.71,'#aa8f71')
-  box(-2.26,2.802,2.26,2.819,2.835,2.865,'#ffe6b1')
+  const strip = [at(-2.26,2.819),at(2.26,2.819)]
+  mesh.quad([...strip,strip[1],strip[0]],[2.835,2.835,2.865,2.865],'#ffe6b1',stripUV)
+  for (const x of [-1.62,-.6,.62,1.64]) {
+    const lamp = [at(x-.085,2.05),at(x+.085,2.05),at(x+.085,2.22),at(x-.085,2.22)]
+    mesh.quad(lamp,Array(4).fill(2.745),'#fff4ce',stripUV)
+  }
   box(-2.46,1.49,-2.32,1.525,.83,1.33,dark)
   box(-2.43,1.53,-2.35,1.54,1.15,1.27,'#93bccc')
   const [x,y] = numberCell(id)
@@ -391,7 +400,7 @@ function rooftop(mesh, ring, lifts, roof, above) {
   })
 }
 
-export function towerGeometry(id) {
+export function towerGeometry(id,lights) {
   const mesh = surfaces()
   const steps = envelopes[id]
   const openings = new Map()
@@ -414,7 +423,13 @@ export function towerGeometry(id) {
   const lobbyStart = mesh.vertexCount
   for (const entry of doorways(id)) {
     const open = openings.get(entry.index)?.some(([l,r])=>entry.s>=l && entry.s<=r)
-    if (entry.distance<11) lobby(mesh,id,entry.at,open)
+    if (entry.distance<11) {
+      lobby(mesh,id,entry.at,open)
+      if (lights) {
+        const [x,z] = entry.at(-.66,2.05)
+        lights.pool(toPlan({x,z}),1.78,5.6,3.2,1.45)
+      }
+    }
   }
   const geometry = mesh.build()
   const center = geometry.boundingBox.getCenter(new Vector3())

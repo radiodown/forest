@@ -23,6 +23,10 @@ function frontage(m,a,b) {
 function tunnel(m,a,b,y,id) {
   const {pt,box,wall,sign,w} = frontage(m,a,b)
   const top = y+3.18
+  for (const x of [-w*.48,w*.48]) {
+    m.lights?.pool(pt(x,-2.2),y+1.85,6,3.9,1.15)
+    m.lights?.pool(pt(x,3.5),y+.6,7,3.8,.63)
+  }
   box(-w,-11,w,.2,y-.05,y+.01,'#535658')
   wall(-w,w,-11,y,top,'#10181d')
   for (let i=0;i<5;i++) {
@@ -78,10 +82,18 @@ function portico(m,points,y,top,depth=2.5) {
     const {at,length} = edge([a,b],0)
     m.beam(at(-.04),at(length+.04),top-1.24,top,depth,trim)
     m.wall(at(0,depth/2+.014),at(length,depth/2+.014),top-1.23,top,trim,'tile',length/5)
+    m.lights?.strip(at(0,depth/2+.026),at(length,depth/2+.026),top)
     m.beam(at(0,depth/2-.2),at(length,depth/2-.2),top-1.32,top-1.24,.14,'#ffe4a9')
     m.beam(at(0,-.22),at(length,-.22),top-1.29,top-1.24,depth-.83,wood)
+    const bays = Math.ceil(length/7)
+    for (let j=0;j<bays;j++) {
+      const mid = at(length*(j+.5)/bays)
+      m.lights?.pool(mid,top-1.62,6.7,3.6,.7)
+      m.lights?.pool(mid,y+1,9,5,.64)
+    }
   }
   for (const [x,z] of points) {
+    m.lights?.pool([x,z],y+.9,3.4,6.3,1.64)
     m.box(x-.68,z-depth*.54,x+.68,z+depth*.54,y,top+.06,trim,stone,'tile')
     m.box(x-.44,z-.4,x+.44,z+.4,y,y+.34,'#8f8982')
   }
@@ -94,11 +106,12 @@ function retail(m) {
   m.solid(footprint,y,8.4,'#504e4c','#bfc0b7')
   m.box(459,546,478.7,596,8.4,8.52,'#98af7c')
   m.box(479,584.8,504.1,596,8.4,8.52,'#98af7c')
-  for (const [a,b,n] of [[[457.8,597.5],[505.4,597.5],5],[[457.8,545],[457.8,597.5],6],
+  for (const [a,b,n,front] of [[[457.8,597.5],[505.4,597.5],5,true],[[457.8,545],[457.8,597.5],6],
     [[505.4,597.5],[505.4,583.4],2],[[479.9,583.4],[479.9,545],4]]) {
     const {length,at} = edge([a,b],0)
     for (let j=0;j<n;j++) {
       const u = length*j/n, r = length*(j+1)/n
+      if (front) m.lights?.pool(at(r,1.83),y+1.2,4.6,6.4,.85)
       for (const low of [y,0,4.08]) {
         m.wall(at(u+.31,.07),at(r-.31,.07),low+.18,low+3.5,trim,'glass',1.7)
         m.beam(at(u,.38),at(r,.38),low+3.36,low+3.56,.84,dark)
@@ -110,6 +123,7 @@ function retail(m) {
       }
     }
     m.beam(at(0,.97),at(length,.97),3.14,4.23,1.13,trim)
+    if (front) m.lights?.strip(at(0,1.59),at(length,1.59),4.23)
     m.beam(at(0,.21),at(length,.21),8.23,8.58,.82,dark)
   }
   for (const x of [460.1,473,486,500.8]) {
@@ -168,10 +182,11 @@ function south(m) {
   elevator(m,1,y,-1)
   m.facility('근린생활시설 1',()=>retail(m))
   portico(m,[[398,598.6],[414.5,598.6],[457.8,598.6]],y,4.24,3.5)
+  for (const x of [401,406,411]) m.lights?.pool([x,599],y+2.3,5.8,5,1.3)
   for (let x=400.1;x<414;x+=2.55)
     m.box(x,596.4,x+.94,598.12,y,3.06,trim,stone,'tile')
   m.box(396,600,413.9,603,y,y+1.75,'#766f63',stone,'tile')
-  m.sign([398,603.05],[412,603.05],y+.42,y+1.55,brand)
+  m.sign([398,603.05],[412,603.05],y+.42,y+1.55,brand,'#fff6df',true)
   m.hedge([396.6,601.3],[413,601.3],y+1.75,.6,true)
   m.hedge([396,604.8],[412.8,604.8],y,.55)
   m.hedge([448.7,604],[454,604],y,.81,true)
@@ -237,7 +252,7 @@ function east(m) {
   m.tree([919.4,470],2.5,0,y)
   elevator(m,2,y,1)
   portico(m,[[897.1,504],[897.1,500.4],[897.1,481.6],[897.1,475.8]],y,4.81)
-  m.sign([898.4,498.6],[898.4,483.5],3.72,4.67,brand,'#433f3a')
+  m.sign([898.4,498.6],[898.4,483.5],3.72,4.67,brand,'#433f3a',true)
   m.facility('근린생활시설 3',()=>{
     m.wall([900.2,501],[900.2,524.8],y+.21,-.39,trim,'glass',5)
     m.beam([900.1,501],[900.1,524.8],-.5,.02,1.31,dark)
@@ -276,12 +291,17 @@ function north(m) {
   m.beam([592,340.1],[574,340.1],-2.13,-1.65,1.42,dark)
   elevator(m,3,y,-1)
   portico(m,[[591,337.5],[581.5,337.5],[573.4,337.5],[555.7,337.5],[550.6,337.5]],y,4.14,2.33)
-  m.sign([572.4,336.28],[556.8,336.28],3.02,4.02,brand,'#453f39')
+  m.sign([572.4,336.28],[556.8,336.28],3.02,4.02,brand,'#453f39',true)
   const turn = arc(550.6,326.6,11.5,10.9,90,180,14)
+  const rim = arc(550.6,326.6,11.5-1.18,10.9-1.18,90,180,14)
   for (let i=1;i<turn.length;i++) {
+    if (i%4===2) m.lights?.pool(turn[i],2.62,5,4,.76)
     m.beam(turn[i-1],turn[i],2.9,4.14,2.32,trim)
+    m.lights?.strip(rim[i-1],rim[i],4.14)
     m.beam(turn[i-1],turn[i],2.82,2.91,.24,'#fadd99')
   }
+  for (const point of [turn[8],turn[12]]) m.lights?.pool(point,y+.9,3.4,6.3,1.64)
+  for (const z of [336,341,346]) m.lights?.pool([545,z],y+1.1+(z-335)*.354,6.2,4.5,.67)
   portico(m,[[539.1,326.6],[539.1,319],[539.1,312.6]],y,4.14,2.32)
   for (const [x,z] of [turn[8],turn[12]]) m.box(x-.55,z-.55,x+.55,z+.55,y,4.13,trim,stone,'tile')
 }

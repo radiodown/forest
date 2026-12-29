@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3,
+  CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3,
 } from 'three'
 import { buildings, fieldLines, plannedSites, polygon, radius, roadPaths } from '../neighborhoodMap.js'
 import { perimeter } from '../landscape.js'
@@ -90,8 +90,13 @@ export function neighborhood() {
     new MeshBasicMaterial({map,transparent:true,depthWrite:false}))
   ground.rotation.x = -Math.PI/2
   group.add(ground)
+  const night = new Color('#2b394e')
   return {
     group,
+    shade(darkness) {
+      ground.material.color.set('#ffffff').lerp(night,darkness)
+      material.emissiveIntensity = proposed.emissiveIntensity = 1-.985*darkness
+    },
     planAt(ray) {
       const hit = ray.intersectObject(group).find(h=>h.object.visible)
       if (hit?.object!==ground) return hit?.object.userData.plan

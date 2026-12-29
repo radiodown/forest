@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  AppWindow, ArrowDown, ArrowUp, ArrowUpDown, Box, Check, Crosshair, DraftingCompass, Layers, ArrowDownToLine,
-  Sun, Tags, X,
+  AppWindow, ArrowDown, ArrowUp, ArrowUpDown, Box, Check, Clock3, Crosshair, DraftingCompass, Layers, ArrowDownToLine,
+  Moon, Sun, Tags, X,
 } from 'lucide-react'
 import { ZoomControls } from '../ZoomControls.jsx'
 import { siteStep } from '../zoom.js'
@@ -15,6 +15,7 @@ import { SiteInfo } from './SiteInfo.jsx'
 import { parkingColors } from './three/materials.js'
 import { sunAt } from './siteMetrics.js'
 import { liftShafts } from './three/towers.js'
+import { nightAt } from './three/night.js'
 import { createSiteViewer } from './three/viewer.js'
 import { places, planFacility } from './three/places.js'
 import './site3d.css'
@@ -23,6 +24,8 @@ import './site3d.css'
 const sheets = import.meta.glob('./cad/{B1,B2}.json', {
   eager:true, import:'default', query:'?url&no-inline',
 })
+
+const dayTime = 11*60, nightTime = 21*60
 
 const floorViews = [{id:'all',name:'지상 전체'},...places.filter(p=>p.level && p.id===p.level.toLowerCase())]
 const placeGroups = [[undefined,'지상·진입광장'],['B1','지하 1층'],['B2','지하 2층']].map(([floor,title])=>({
@@ -80,13 +83,12 @@ function HomeActions({ building, analysis, onLine, onUnit, onOutlook }) {
   </div>
 }
 
-function SunPanel({ analysis, onClose }) {
+function SunPanel({ analysis, onClose, lit }) {
   const {options:{date,minutes},setDate,seek} = analysis
   const time = String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(Math.floor(minutes%60)).padStart(2,'0')
-  const night = sunAt(date,minutes).altitude<=0
   return <div className="complex-sun">
     <div>
-      <strong>예상 그림자</strong>
+      <strong>그림자 · 야경</strong>
       <IconButton icon={X} size={15} label="그림자 설정 닫기" text="닫기" onClick={onClose}/>
     </div>
     <div>
@@ -94,8 +96,12 @@ function SunPanel({ analysis, onClose }) {
         onChange={e=>{ if (e.target.value) setDate(e.target.value) }}/>
       <output>{time}</output>
     </div>
+    <div className="complex-presets" role="group" aria-label="시각 바로가기">
+      <button type="button" aria-pressed={minutes===dayTime} onClick={()=>seek(dayTime)}><Sun size={14}/>낮 11:00</button>
+      <button type="button" aria-pressed={minutes===nightTime} onClick={()=>seek(nightTime)}><Moon size={14}/>야경 21:00</button>
+    </div>
     <SunSlider label="한국 시각" {...{minutes,seek}}/>
-    <span>{night ? '일출 전 또는 일몰 후' : '한국 시각 · 주변 지형과 건물 제외'}</span>
+    <span>{lit ? '한국 시각 · 조명 위치와 밝기 추정' : '한국 시각 · 주변 지형과 건물 제외'}</span>
   </div>
 }
 
@@ -137,6 +143,10 @@ export default function Site3D({ hidden, asleep, complex, building, siteStatus, 
   const analysis = useSiteAnalysis(building,site,plans[level],
     ({floor})=>frame(floor==='G'?'all':floor.toLowerCase()),siteLight.current)
   const {home,options:{date,minutes}} = analysis
+  const {altitude} = sunAt(date,minutes)
+  const {darkness,strength} = nightAt(altitude,minutes)
+  const night = altitude<=0
+  const lit = !level && strength>0
   const pick = useEffectEvent(id=>onSelect(complex.buildings.find(b=>b.id===id)))
   const current = useEffectEvent(()=>({home,date,minutes,place,plans}))
   // By now `asleep` has its new value.
@@ -209,7 +219,7 @@ export default function Site3D({ hidden, asleep, complex, building, siteStatus, 
     siteLight.current = {date,minutes}
     viewer.current?.sunlight(date,minutes)
   },[date,minutes,siteLight])
-  return <div className="complex-view" hidden={hidden} onKeyDown={event=>{
+  return <div className="complex-view" hidden={hidden} data-night={lit} style={{'--dusk':level ? 0 : darkness}} onKeyDown={event=>{
     if (panel==='sun' && event.key==='Escape') {
       event.stopPropagation()
       closeSun()
@@ -227,10 +237,19 @@ export default function Site3D({ hidden, asleep, complex, building, siteStatus, 
           <IconButton icon={ArrowUp} label="지하 1층" text="B1" tabIndex={level==='B1'?0:-1} onClick={()=>frame('b1')} aria-pressed={level==='B1'}/>
           <IconButton icon={ArrowDown} label="지하 2층" text="B2" tabIndex={level==='B2'?0:-1} onClick={()=>frame('b2')} aria-pressed={level==='B2'}/>
         </ChoiceGroup>
-        : <div role="group" aria-label="단지 표시">
-          <IconButton icon={Tags} label="동 번호" aria-pressed={labels} onClick={()=>setLabels(!labels)}/>
-          <IconButton ref={sunButton} icon={Sun} label="그림자" aria-expanded={panel==='sun'} onClick={()=>setPanel(panel==='sun'?'':'sun')}/>
-        </div>}
+        : <>
+          <ChoiceGroup className="complex-daynight" label="낮·밤 선택">
+            <IconButton icon={Sun} label="낮" caption="낮" tooltip="낮 11:00" aria-pressed={!night}
+              tabIndex={night?-1:0} onClick={()=>analysis.seek(dayTime)}/>
+            <IconButton icon={Moon} label="밤" caption="밤" tooltip="밤 21:00" aria-pressed={night}
+              tabIndex={night?0:-1} onClick={()=>analysis.seek(nightTime)}/>
+          </ChoiceGroup>
+          <div role="group" aria-label="단지 표시">
+            <IconButton icon={Tags} label="동 번호" aria-pressed={labels} onClick={()=>setLabels(!labels)}/>
+            <IconButton ref={sunButton} icon={Clock3} label="그림자" tooltip="날짜·시각과 그림자 설정"
+              aria-expanded={panel==='sun'} onClick={()=>setPanel(panel==='sun'?'':'sun')}/>
+          </div>
+        </>}
     </div>
     <div className="complex-stage">
       <div className="complex-canvas" ref={host}>
@@ -258,7 +277,7 @@ export default function Site3D({ hidden, asleep, complex, building, siteStatus, 
       {showing && <ZoomControls limit={zoomLimit} step={siteStep}
         onZoom={factor=>viewer.current?.zoomBy(factor)} resetLabel="전체 보기" resetText="전체" onReset={()=>frame('all')}/>}
       <ViewLayers open={panel==='layers'} onOpenChange={open=>setPanel(open?'layers':'')} selected={selectedPlace} frame={frame}/>
-      {panel==='sun' && !level && <SunPanel analysis={analysis} onClose={closeSun}/>}
+      {panel==='sun' && !level && <SunPanel analysis={analysis} onClose={closeSun} lit={lit}/>}
       {(state==='loading' || state==='waking') && <ViewLoading late={state==='waking'}>단지 3D를 불러오는 중…</ViewLoading>}
       {state==='failed' && <div className="site-preview" role="status">
         <h2>단지 3D를 표시할 수 없습니다</h2>
@@ -278,8 +297,9 @@ export default function Site3D({ hidden, asleep, complex, building, siteStatus, 
         <span>{level} 단면 · {level==='B1' ? '주차 도형 2,267면' : '주차 도형 2,684면'}</span>
         <span>{level==='B1' ? '계획표 2,269면' : '창고 도형 3,241칸'} · 내부 마감 추정</span>
       </> : <>
-        <span className="complex-overview-note">{place ? '앞쪽 동 생략 · 마감·조경 추정' : '외장·조경·보행로는 개략 표시'}</span>
-        <span className="complex-focus-note">앞쪽 동 생략 · 창 위치 추정</span>
+        <span className="complex-overview-note">{lit ? (place ? '앞쪽 동 생략 · 조경 조명 추정' : '조경 조명 위치·밝기 추정')
+          : place ? '앞쪽 동 생략 · 마감·조경 추정' : '외장·조경·보행로는 개략 표시'}</span>
+        <span className="complex-focus-note">{lit ? '앞쪽 동 생략 · 창 위치·조명 추정' : '앞쪽 동 생략 · 창 위치 추정'}</span>
       </>}>
       <HomeActions {...{building,analysis,onLine,onUnit,onOutlook}}/>
     </SiteInfo>

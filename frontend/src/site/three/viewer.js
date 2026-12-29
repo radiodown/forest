@@ -1,6 +1,6 @@
 import { siteStep, watchZoomLimit } from '../../zoom.js'
 import {
-  Box3, DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
+  Box3, Color, DirectionalLight, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   OrthographicCamera, PCFShadowMap, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -12,6 +12,8 @@ import { toWorld } from './geometry.js'
 import { facilityAt, hoverTargets, tintFacility } from './hover.js'
 import { grounds } from './grounds.js'
 import { neighborhood } from './neighborhood.js'
+import { lightWindows, nightAt } from './night.js'
+import { outdoorLights } from './outdoorLights.js'
 import { basement, entryPoint, garage } from './basement.js'
 import { places } from './places.js'
 import { createSkylight } from './skylight.js'
@@ -67,6 +69,9 @@ export function createSiteViewer(host, buildings, saved, ui) {
   canvas.tabIndex = 0
   const scene = new Scene()
   const sky = highQuality ? new HemisphereLight('#dceeff','#e6dccc',1.8) : new HemisphereLight('#edf6ff','#f3eee8',1.8)
+  const daylight = sky.color.clone(), reflected = sky.groundColor.clone()
+  const moon = new Color('#9ebef4'), shade = new Color('#7383a6')
+  const lights = outdoorLights()
   const sun = sunSource(highQuality)
   sun.shadow.camera.layers.enable(smallPlants)
   const skylight = highQuality ? createSkylight(sky,matchMedia('(pointer: coarse)').matches ? 512 : 1024) : null
@@ -86,10 +91,12 @@ export function createSiteViewer(host, buildings, saved, ui) {
     return new Vector3(x,0,z)
   })
   for (const building of buildings) {
-    const {geometry,center,anchor,lobbyStart} = towerGeometry(building.id)
+    const {geometry,center,anchor,lobbyStart} = towerGeometry(building.id,lights)
     const mesh = new Mesh(geometry,facadeMaterial(atlas,highQuality))
     mesh.castShadow = mesh.receiveShadow = true
     mesh.name = building.id
+    lightWindows(mesh,'estate',lights.windows)
+    lights.receive(mesh.material)
     skylight?.receive(mesh.material)
     scene.add(mesh)
     mesh.userData.building = building.id
@@ -133,7 +140,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
   let ready = false, hidden = false
   const look = new Vector3()
   const sunlightOffset = new Vector3()
-  let lighting, backdrop
+  let lighting, backdrop, darkness = 0
 
   // The sun is a disc. Move the light across it while the picture rests, so
   // that shadows soften with the distance to whatever casts them, and the
@@ -226,7 +233,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
   }
   function loadFloor(level,cad) {
     if (level!==(place?.level ?? 'G') || floors.has(level)) return
-    const group = level==='G' ? grounds(highQuality,skylight?.receive) : basement(level,cad)
+    const group = level==='G' ? grounds(highQuality,skylight?.receive,lights) : basement(level,cad)
     group.name = level
     floors.set(level,group)
     const meshes = hoverTargets(group)
@@ -238,10 +245,11 @@ export function createSiteViewer(host, buildings, saved, ui) {
       for (const {mesh} of towers.values()) meshes.push(mesh)
       // Add after collecting pick targets so the backdrop never intercepts a click.
       backdrop = neighborhood()
+      backdrop.shade(darkness)
       group.add(backdrop.group)
     }
     if (skylight && level==='G') {
-      group.traverse(mesh=>{ if (mesh.isMesh) skylight.receive(mesh.material) })
+      backdrop.group.traverse(mesh=>{ if (mesh.isMesh) skylight.receive(mesh.material) })
       skylight.refresh()
     }
     targets.set(level,meshes)
@@ -518,6 +526,8 @@ export function createSiteViewer(host, buildings, saved, ui) {
   }
   function sunlight(date,minutes) {
     lighting = [date,minutes]
+    sky.color.copy(daylight)
+    sky.groundColor.copy(reflected)
     if (place?.level) {
       // Constant oblique fill for section models, independent of solar time.
       sunlightOffset.set(-235,555,223)
@@ -530,13 +540,20 @@ export function createSiteViewer(host, buildings, saved, ui) {
       return
     }
     const {direction,altitude} = sunAt(date,minutes)
+    const night = nightAt(altitude,minutes)
+    darkness = night.darkness
+    lights.update(night)
+    backdrop?.shade(darkness)
+    sky.color.lerp(moon,darkness)
+    sky.groundColor.lerp(shade,darkness)
     const h = altitude*rad
     sunlightOffset.set(direction[0]*Math.cos(h),Math.sin(h),direction[1]*Math.cos(h)).multiplyScalar(640)
     sun.position.copy(sunlightOffset).add(sun.target.position)
     const elevation = Math.max(0,Math.sin(h))
     sun.intensity = (highQuality ? 2.85 : 2.25)*Math.sqrt(elevation)
-    sky.intensity = highQuality ? 1.08+.86*elevation : 1.1+.8*elevation
+    sky.intensity = MathUtils.lerp(highQuality ? 1.08+.86*elevation : 1.1+.8*elevation,.24,darkness)
     sun.visible = altitude>0
+    if (skylight) skylight.light.color.set('#e2efff').lerp(moon,darkness)
     skylight?.update()
     renderer.shadowMap.needsUpdate = true
     invalidate()
@@ -704,6 +721,7 @@ export function createSiteViewer(host, buildings, saved, ui) {
       if (obj.material.map) resources.add(obj.material.map)
     })
     resources.forEach(r=>r.dispose())
+    lights.dispose()
     sun.shadow.dispose()
     skylight?.dispose()
     renderer.dispose()

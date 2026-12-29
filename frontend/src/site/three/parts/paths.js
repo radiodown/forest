@@ -42,6 +42,7 @@ export function stream(m,nodes,radius) {
     }
     if (i%12===5) {
       const [x,z] = path[i]
+      m.lights?.pool(path[i],.27,4.25,1.7,1.55,true)
       for (const [r,h] of [[.12,.48],[.068,.94]]) m.box(x-r,z-r,x+r,z+r,.12,h,'#e1ffff')
       for (const r of [.51,.69]) {
         const ring = arc(x,z,r,r,0,360,14)

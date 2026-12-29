@@ -15,6 +15,9 @@ function signature(m) {
   const spine = [[450,373],[446.5,398],[440.5,420],[435.5,437],[431,453]]
   walkway(m,spine,8.1,.27,'#fff4dc','paver')
   for (const d of [-3.9,3.9]) walkway(m,spine.map(([x,z])=>[x+d,z]),.23,.28,trim)
+  // Stay off the bridge over the stream and the sunken court.
+  for (const [x,z,side] of [[449,381,-1],[447,391,1],[445,404,-1],[442,414,1],[440,422,-1],[435,439,1]])
+    m.lights?.post([x+4.55*side,z],[x+2.7*side,z])
   const deck = curve([[461,446],[474,448],[485,444],[491,436],[494,424],[490,415]],22)
   walkway(m,deck,6,.064,trim,'paver')
   pergola(m,deck.slice(4,18))
@@ -34,6 +37,7 @@ function signature(m) {
   for (const [x,z] of [[381,397],[386,394],[393,394]]) cafeTable(m,[x,z],.045)
   walkway(m,curve([[454,412],[463,411],[473,417],[476,426],[473,431],[470,430],[469,427]],36),.46,.09,metal)
   leafSculpture(m,[469,427])
+  m.lights?.pool([469,427],1,4.8,4.2,.94)
   for (const [x,z] of [[384,383],[404,389],[446,444],[488,414]]) bench(m,[x,z],[x+3.35,z])
 }
 
@@ -41,11 +45,13 @@ function art(m,{at:[x,z],areas:[[,,w,d]]}) {
   for (const [a,b] of [[5,65],[98,166],[190,252],[290,348]]) {
     flowerBed(m,arc(x,z,w+2,d+2,a,b,10),1.36,true)
     const path = arc(x,z,w-2.2,d-2.3,a,b,26)
+    for (const i of [4,12,21]) m.lights?.pool(path[i],.65,6.7,3.7,.88)
     for (const [u,v] of path) m.box(u-.085,v-.085,u+.085,v+.085,0,1.47+.67*Math.cos(u*.43),'#cfc5b0')
     const [u,v] = path[11]
     bench(m,[u-1.7,v],[u+1.7,v])
   }
   ringSculpture(m,[x-1,z-1])
+  m.lights?.pool([x-1,z-1],1.1,7,5,1.24)
 }
 
 const lawns = outdoor.filter(f=>f.category==='green' && f.areas)
@@ -75,6 +81,7 @@ function neighborhood(m) {
     const [x,z] = shift(at,[dx,dz])
     const path = arc(x,z,rx,rz,0,360,32)
     walkway(m,path,2.5,.049,trim,'paver')
+    for (const i of [3,11,19,27]) m.lights?.pool(path[i],.51,6,3,.65)
     for (const a of [16,190]) {
       flowerBed(m,arc(x,z,rx-2.2,rz-2.2,a,a+66,10),.86,true)
       const p = arc(x,z,rx+2,rz+2,a,a+10,1)

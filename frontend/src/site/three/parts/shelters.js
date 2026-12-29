@@ -18,12 +18,16 @@ export function pergola(m,path) {
     }
     for (let k=0;k<length;k+=.32)
       m.beam(at(k,-1.9),at(k,1.9),3.32,3.38,.18,'#c2bab0')
-    if (i%3===2) cafeTable(m,p,.065)
+    if (i%3===2) {
+      cafeTable(m,p,.065)
+      m.lights?.pool(p,1.23,5.2,2.9,.9)
+    }
   })
 }
 
 // A round pavilion on six posts with a table inside.
 export function pavilion(m,[x,z]) {
+  m.lights?.pool([x,z],1.36,6.7,3.2,1.2)
   const roof = arc(x,z,4,4,0,360,14).slice(0,-1)
   m.solid(roof,.02,.12,stone,wood)
   m.solid(roof,2.91,3.17,trim,stone)

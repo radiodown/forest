@@ -2,6 +2,59 @@ import { expect, test } from '@playwright/test'
 
 test.use({reducedMotion:'reduce'})
 
+test('시그니처필드 야경은 보행등과 분수를 밝히고 낮으로 돌아오면 원래 밝기를 복원한다',async({page})=>{
+  await page.addInitScript(()=>{
+    const getContext=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(type,options) {
+      return getContext.call(this,type,type==='webgl2' ? {...options,preserveDrawingBuffer:true} : options)
+    }
+  })
+  await page.goto('/?sitePlace=signature#site-3d')
+  const site=page.locator('.complex-view')
+  const button=name=>site.getByRole('button',{name,exact:true})
+  const canvas=site.locator('.complex-canvas canvas')
+  async function picture() {
+    await expect(canvas).toHaveAttribute('data-settled','true')
+    return canvas.evaluate(el=>{
+      const sample=document.createElement('canvas')
+      sample.width=240
+      sample.height=150
+      const ctx=sample.getContext('2d')
+      ctx.drawImage(el,0,0,240,150)
+      const {data}=ctx.getImageData(0,0,240,150)
+      let brightness=0,amber=0,blue=0
+      for (let i=0;i<data.length;i+=4) {
+        const r=data[i],g=data[i+1],b=data[i+2]
+        brightness+=g
+        if (r>150 && r>b+55 && g>100) amber++
+        if (b>150 && b>r+65 && g>r+40) blue++
+      }
+      return {brightness:brightness/(240*150),amber,blue}
+    })
+  }
+  const day=await picture()
+  await expect(button('낮')).toHaveAttribute('aria-pressed','true')
+  await button('밤').click()
+  await expect(button('밤')).toHaveAttribute('aria-pressed','true')
+  await expect(site.locator('.complex-sun')).toBeHidden()
+  await button('그림자').click()
+  await expect(button('야경 21:00')).toHaveAttribute('aria-pressed','true')
+  await expect(site.getByLabel('한국 시각',{exact:true})).toHaveAttribute('aria-valuetext','21:00')
+  await expect(site.locator('.complex-sun')).toContainText('조명 위치와 밝기 추정')
+  const night=await picture()
+  expect(night.brightness).toBeLessThan(day.brightness*.7)
+  expect(night.amber).toBeGreaterThan(100)
+  expect(night.blue).toBeGreaterThan(20)
+  await button('밤').press('ArrowLeft')
+  await expect(button('낮')).toBeFocused()
+  await expect(site.locator('.complex-sun output')).toHaveText('11:00')
+  expect(Math.abs((await picture()).brightness-day.brightness)).toBeLessThan(1)
+  await button('야경 21:00').click()
+  await expect(button('밤')).toHaveAttribute('aria-pressed','true')
+  await button('낮 11:00').click()
+  await expect(button('낮')).toHaveAttribute('aria-pressed','true')
+})
+
 test('단지 3D의 동 정보와 분석은 같은 세대를 기준으로 하고 일조 시각은 그림자에 반영된다',async({page})=>{
   await page.goto('/#site')
   const map=page.locator('.site-viewer')
@@ -56,6 +109,8 @@ test('모바일 단지 3D에서 하단 정보를 접고 시설과 층별 주차 
   const panel=site.locator('.site-lower')
   await expect(site.locator('canvas')).toBeVisible()
   await expect(panel).toBeHidden()
+  await button('밤').click()
+  await expect(site).toHaveAttribute('data-night','true')
   await button('동 정보').click()
   await expect(panel).toBeInViewport({ratio:1})
   const info=await panel.boundingBox()
@@ -66,6 +121,7 @@ test('모바일 단지 3D에서 하단 정보를 접고 시설과 층별 주차 
   await expect(button('창밖 보기')).toBeInViewport({ratio:1})
   await button('주차').click()
   await expect(button('지하 1층')).toHaveAttribute('aria-pressed','true')
+  await expect(button('밤')).toBeHidden()
   await site.getByLabel('주차 반경').selectOption('30')
   await button('지하 1층').press('ArrowRight')
   await expect(button('지하 2층')).toBeFocused()
@@ -86,4 +142,8 @@ test('모바일 단지 3D에서 하단 정보를 접고 시설과 층별 주차 
   await expect(button('지상 전체')).toHaveAttribute('aria-pressed','true')
   await button('레이어').click()
   await expect(site.getByLabel('일조 시각')).toBeInViewport()
+  await expect(site.getByLabel('일조 시각')).toHaveAttribute('aria-valuetext','21:00')
+  await expect(button('밤')).toHaveAttribute('aria-pressed','true')
+  await button('낮').click()
+  await expect(site.getByLabel('일조 시각')).toHaveAttribute('aria-valuetext','11:00')
 })

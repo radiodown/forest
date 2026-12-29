@@ -11,7 +11,7 @@ const blooms = ['#dc9dcc','#b895ce','#f9e5d8','#ebeeba']
 
 // Plan points stay in the native CAD system until the last step. Heights
 // are always metres. Batch built surfaces by material, not by object.
-export function details(highQuality=false) {
+export function details(highQuality=false,lights) {
   const leaves = highQuality ? ['#809e67','#5b835d','#37684f','#95a967','#d5ada5'] :
     ['#85a249','#5c8a43','#356c4d','#a5b950','#dbb9bd']
   const layers = new Map()
@@ -53,10 +53,10 @@ export function details(highQuality=false) {
   function box(x,z,r,b,...args) {
     solid(rectangle(x,z,r,b),...args)
   }
-  function sign(a,b,low,high,text,tint='#fff6df') {
+  function sign(a,b,low,high,text,tint='#fff6df',lit=false) {
     letters ??= lettering()
     const ratio = edge([a,b],0).length*metres/(high-low)
-    face([a,b,b,a],[low,low,high,high],'#ffffff','sign',letters.label(text,ratio,tint))
+    face([a,b,b,a],[low,low,high,high],'#ffffff',lit?'brand':'sign',letters.label(text,ratio,tint))
   }
   function marking(a,b,y,height,text,tint='#fffdf1') {
     const {at,length} = edge([a,b],0)
@@ -132,6 +132,12 @@ export function details(highQuality=false) {
   function tree([x,z],r,species=0,y=0,baked=false) {
     const radius = r*.75
     const high = 1.7+radius*.55
+    // Accent the specimen trees and a few of the larger trees along the
+    // walks. The same positions must be lit in both quality modes.
+    if (lights && (baked ? r>=3.3 && (x+3*z)%9===0 : r>=2.5)) {
+      lights.pool([x+.57,z+.52],y+.42,3.3,3.7,1.18)
+      lights.pool([x+.91,z+.94],y+high,radius+1.85,4.7,.84)
+    }
     planting.trunk.push([x,z,y+high/2,.11,high,.11,'#685744'])
     // Random planting takes its look from its place, not from its turn. Then
     // a tree more or less changes nothing elsewhere.
@@ -156,7 +162,7 @@ export function details(highQuality=false) {
   function build() {
     const root = new Group()
     for (const [name,{surface,runs}] of layers) {
-      const ink = name==='sign', shadow = name==='shade'
+      const ink = name==='sign' || name==='brand', shadow = name==='shade'
       const options = {side:DoubleSide,vertexColors:true}
       if (ink) Object.assign(options,{map:letters.map,alphaTest:.32})
       else if (shadow) Object.assign(options,{map:textureFor(name),transparent:true,depthWrite:false})
@@ -219,5 +225,5 @@ export function details(highQuality=false) {
     }
     return root
   }
-  return {facilities,facility,face,floor,wall,solid,box,beam,sign,marking,rail,stairs,tree,shrub,hedge,contact,build}
+  return {lights,facilities,facility,face,floor,wall,solid,box,beam,sign,marking,rail,stairs,tree,shrub,hedge,contact,build}
 }

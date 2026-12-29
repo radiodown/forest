@@ -7,7 +7,7 @@ import { boundary, estate, trails, trees, walks } from '../landscape.js'
 import { metres, nearest } from '../siteMetrics.js'
 import cad from '../cad/amenities.json' with { type:'json' }
 import envelopes from '../cad/envelopes.json' with { type:'json' }
-import { toPlan } from './geometry.js'
+import { between, toPlan } from './geometry.js'
 import { daycarePlots } from './daycare.js'
 import { details, stone, trim } from './details.js'
 import { entrances } from './entrances.js'
@@ -23,7 +23,42 @@ import { scaleModels } from './scaleModels.js'
 const padColors = ['#e7bd87','#d98962','#f3ac6f']
 const left = 15, top = 179, width = 1024, depth = 512
 
-function gardenMap(highQuality) {
+// Follow the same curves as the paving. Try the other verge and a short
+// shift along the path if the planned spot is a junction, tree or building.
+function pathLights(lights,plantable,planting) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path')
+  const chosen = []
+  function place(s,tall) {
+    const p = path.getPointAtLength(s), a = path.getPointAtLength(s-.5), b = path.getPointAtLength(s+.5)
+    const dx = b.x-a.x, dz = b.y-a.y, d = Math.hypot(dx,dz)
+    if (!d) return false
+    for (const side of [1,-1]) {
+      const k = side*(tall ? 4.65 : 2.04)/d
+      const x = p.x-k*dz, z = p.y+k*dx
+      // Leave room for the pond banks and the trees and lamps placed
+      // individually just outside the clearings.
+      if (!plantable(Math.round(x*4)/4,Math.round(z*4)/4,4.5)) continue
+      if (chosen.some(([u,v])=>(x-u)**2+(z-v)**2<(tall ? 155 : 78))) continue
+      if (planting.some(({cx,cy,r})=>(x-cx)**2+(z-cy)**2<(tall ? r*.7 : 1.25)**2)) continue
+      chosen.push([x,z])
+      lights.post([x,z],between([x,z],[p.x,p.y],.56),tall)
+      return true
+    }
+    return false
+  }
+  for (const [lines,tall] of [[walks,true],[trails,false]]) {
+    for (const line of lines) for (const segment of line.split('M').slice(1)) {
+      path.setAttribute('d','M'+segment)
+      const length = path.getTotalLength(), count = Math.round(length/(tall ? 19 : 13))
+      for (let i=0;i<count;i++) {
+        const s = (i+.5)*length/count
+        for (const delta of [0,2,-2,4,-4]) if (place(s+delta,tall)) break
+      }
+    }
+  }
+}
+
+function gardenMap(highQuality,lights) {
   const lawn = '#92b175', path = '#e6dfd1'
   const canvas = document.createElement('canvas')
   const scale = 4
@@ -94,8 +129,8 @@ function gardenMap(highQuality) {
     return pixels[i+1]>pixels[i]+9 && pixels[i+1]>pixels[i+2]+30 && pixels[i+3]>245
   }
   const random = noise(309)
-  function plantable(x,y) {
-    return inGrass(x,y) && !clearings.some(([left,top,right,bottom])=>x>=left && x<=right && y>=top && y<=bottom) &&
+  function plantable(x,y,margin=0) {
+    return inGrass(x,y) && !clearings.some(([l,t,r,b])=>x>=l-margin && x<=r+margin && y>=t-margin && y<=b+margin) &&
       !shelters.some(([u,v])=>(x-u)**2+(y-v)**2<54) &&
       (x-artX)**2/(artWidth+2)**2+(y-artY)**2/(artHeight+2)**2>=1
   }
@@ -122,6 +157,7 @@ function gardenMap(highQuality) {
     if (plantable(cx,cy)) planting.push({cx,cy,r,species:i%13===1?4:i%4})
   }
   planting = planting.filter(tree=>!beside(tree))
+  if (lights) pathLights(lights,plantable,planting)
   // Subtle variation on paths and turf at eye level. Only touch the
   // painted area, once, before baking the shadows under the planting.
   const turfNoise = highQuality ? 16 : 32, pathNoise = highQuality ? 8 : 12
@@ -190,10 +226,10 @@ function foundation(m) {
   })
 }
 
-export function grounds(highQuality=false,receive) {
+export function grounds(highQuality=false,receive,lights) {
   const root = new Group()
-  const {texture,planting} = gardenMap(highQuality)
-  const model = details(highQuality)
+  const {texture,planting} = gardenMap(highQuality,lights)
+  const model = details(highQuality,lights)
   foundation(model)
   plazas(model)
   entrances(model)
@@ -232,7 +268,17 @@ export function grounds(highQuality=false,receive) {
   const {facilities} = model
   garden.userData.areaAt = point=>facilities.get(gardenArea(...toPlan(point)))
   const structures = model.build()
-  if (highQuality) root.userData.focusLeaves = foliage(structures,receive)
   root.add(garden,shadow,structures)
+  const seen = new Set()
+  function illuminate(material,name) {
+    if (lights && !seen.has(material)) {
+      seen.add(material)
+      lights.receive(material,name)
+    }
+    return receive ? receive(material) : material
+  }
+  root.traverse(mesh=>{ if (mesh.isMesh) illuminate(mesh.material,mesh.name) })
+  if (highQuality) root.userData.focusLeaves = foliage(structures,illuminate)
+  lights?.finish(root)
   return root
 }

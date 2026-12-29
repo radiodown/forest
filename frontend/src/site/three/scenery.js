@@ -10,6 +10,8 @@ import { requestShaders, shadersReady } from '../../render/shaders.js'
 import { homeStack } from '../../unit/stack.js'
 import { grounds } from './grounds.js'
 import { textureFor } from './materials.js'
+import { lightWindows, nightAt } from './night.js'
+import { outdoorLights } from './outdoorLights.js'
 import { placeHome, restOfBuilding, stackHeights } from './ownBuilding.js'
 import { surroundings, patchNames } from './surroundings.js'
 import { facadeMaterial, facadeTexture, floorBase, homeWindow, shadowOnly, towerGeometry } from './towers.js'
@@ -119,44 +121,6 @@ function dispose(scene) {
   for (const resource of resources) resource.dispose()
 }
 
-// After sunset some homes have their lights on. Every window takes its own
-// chance from the number of its wall panel, its bay and its storey. Seen
-// from afar, where a window is smaller than a pixel, use the average.
-const glow = 'vec3 glow(vec3 seed) { float a = fract(sin(dot(seed,vec3(12.9898,78.233,37.719)))*43758.5453);\n'+
-  ' return mix(vec3(1.,.72,.41),vec3(.93,.92,.82),fract(a*17.))*(.35+.5*fract(a*31.))*step(a,lit); }\n'
-const lamps = {
-  // Living rooms, bedrooms, services, lobbies and shops of facadeTexture().
-  estate:`float tile = floor(vMapUv.x*8.), high = fract(vMapUv.y);
-    vec2 span = tile<2.5 ? vec2(.2,.91) : tile<3.5 ? vec2(.44,.85) : vec2(.1,.85);
-    float glass = step(.5,tile)*(1.-step(4.5,tile)*step(tile,6.5))*step(span.x,high)*step(high,span.y);
-    vec3 lamp = tile>3.5 ? vec3(.5,.4,.26) : glow(vec3(panel,floor(vMapUv.y),tile));
-    float blur = smoothstep(.25,.8,fwidth(vMapUv.y));`,
-  // The single bay of neighbourFacade().
-  town:`vec2 at = fract(vMapUv);
-    float glass = step(.18,at.x)*step(at.x,.82)*step(.26,at.y)*step(at.y,.73)*step(.01,abs(vMapUv.x)+abs(vMapUv.y));
-    vec3 lamp = glow(vec3(panel,floor(vMapUv)));
-    float blur = smoothstep(.25,.8,max(fwidth(vMapUv.x),fwidth(vMapUv.y)));`,
-}
-function lightUp({geometry,material},kind,{strength,share}) {
-  if (!strength) return
-  const {array} = geometry.index, panel = new Float32Array(geometry.attributes.position.count)
-  for (let i=0;i<array.length;i+=3) for (let k=0;k<3;k++) panel[array[i+k]] = array[i]%4093
-  geometry.setAttribute('panel',new BufferAttribute(panel,1))
-  material.onBeforeCompile = shader=>{
-    Object.assign(shader.uniforms,{night:{value:strength},lit:{value:share}})
-    shader.vertexShader = 'attribute float panel; varying float vPanel;\n'+
-      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPanel = panel;')
-    shader.fragmentShader = 'uniform float night, lit; varying float vPanel;\n'+glow+
-      shader.fragmentShader.replace('#include <opaque_fragment>',`{
-        float panel = floor(vPanel+.5);
-        ${lamps[kind]}
-        outgoingLight += night*glass*mix(lamp,vec3(.6,.5,.38)*lit,blur);
-      }
-      #include <opaque_fragment>`)
-  }
-  material.customProgramCacheKey = ()=>'lamps/'+kind
-}
-
 // The alpha of the cube map holds this many metres over the distance of what
 // it shows: 1 for anything as close as this, 0 for the sky.
 const closest = 3
@@ -250,9 +214,10 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
 
   const {direction,altitude} = sunAt(date,minutes)
   const sky = skyAt(altitude)
-  // Most homes are up in the evening, few before dawn.
-  const night = {strength:1-MathUtils.smoothstep(altitude,-5,3),share:minutes>720 ? .55 : .16}
-  const darkness = MathUtils.smoothstep(-altitude,0,7)
+  const night = nightAt(altitude,minutes)
+  const {darkness} = night
+  const lights = night.strength ? outdoorLights() : null
+  lights?.update(night)
   const h = Math.max(altitude,0)*rad
   const beam = [altitude<12 ? '#ffd9ae' : highQuality ? '#ffeed6' : '#fff3dd',
     (highQuality ? 2.56 : 2.25)*Math.sqrt(Math.sin(h))]
@@ -296,7 +261,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
   far.fog = new FogExp2(sky[0],.00011)
   const facade = neighbourFacade()
   const town = surroundings(data,pictures,facade,woodland(data,images),highQuality ? textureFor('leaves') : null)
-  lightUp(town.children.find(mesh=>mesh.material?.map===facade),'town',night)
+  if (lights) lightWindows(town.children.find(mesh=>mesh.material?.map===facade),'town',lights.windows)
   far.add(heaven,town)
   requestShaders(renderer,far,lens,true)
   await pause()
@@ -308,19 +273,22 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
   const atlas = facadeTexture()
   let own
   for (const id of Object.keys(envelopes)) {
-    const {geometry} = towerGeometry(id)
+    const {geometry} = towerGeometry(id,lights)
     const mesh = new Mesh(geometry,facadeMaterial(atlas,highQuality && !night.strength))
     mesh.castShadow = mesh.receiveShadow = true
     near.add(mesh)
     if (id!==home.buildingId) {
-      lightUp(mesh,'estate',night)
+      if (lights) {
+        lightWindows(mesh,'estate',lights.windows)
+        lights.receive(mesh.material)
+      }
       continue
     }
     // The home's own building only casts its shadow here.
     own = geometry
     mesh.layers.set(shadowOnly)
   }
-  const garden = grounds(highQuality)
+  const garden = grounds(highQuality,undefined,lights)
   // The same surroundings serve all rooms of this home. Above the crowns
   // the coarse foliage is already smaller than a few pixels per sprig.
   if (highQuality && base<40)
@@ -333,6 +301,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
   shadowMap.enabled = enabled
   await pause()
   if (cancelled()) {
+    lights?.dispose()
     dispose(far)
     dispose(near)
     return null
@@ -341,7 +310,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
   const building = new Group()
   const wings = new Mesh(restOfBuilding(own,plan,home,wallLight),
     new MeshBasicMaterial({map:atlas,vertexColors:true,toneMapped:false}))
-  lightUp(wings,'estate',night)
+  if (lights) lightWindows(wings,'estate',lights.windows)
   building.add(homeStack(plan,{...stackHeights(home),light:wallLight}),wings)
 
   const print = new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
@@ -449,6 +418,7 @@ export async function openScenery(renderer,home,{plan,date,minutes,size,highQual
   }
   function close() {
     disposed = true
+    lights?.dispose()
     target?.dispose()
     for (const scene of [far,near,building,copy,view]) dispose(scene)
   }

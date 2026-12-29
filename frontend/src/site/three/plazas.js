@@ -6,6 +6,7 @@ import { cafeTable, planter } from './parts/index.js'
 
 function sunken(m) {
   const y = level.plaza
+  for (const point of [[468,388],[475,383],[482,387]]) m.lights?.pool(point,y+1.6,7,4.3,.88)
   m.floor(plaza,y,trim,'paver',7.2)
   // The B1 lounge faces the stairs. Follow the actual opening with a
   // cantilevered white fascia and a shorter, timber-lined soffit.
@@ -36,6 +37,7 @@ function sunken(m) {
       const outer = z=>plazaEdge(z,side)-side*.04
       const ring = [[inside,a],[outer(a),a],[outer((a+b)/2),(a+b)/2],[outer(b),b],[inside,b]]
       const h = y*(1-(i+1)/count)
+      if (i%3===1) m.lights?.pool([inside,(a+b)/2],h+.39,4,2.8,.78)
       m.solid(ring,y-.04,h,trim,stone,'tile')
       const seat = side>0 && i<5
       if (seat) m.beam([inside,a],[outer(a),a],h,h+.085,.64,wood)
@@ -113,6 +115,7 @@ function pedestrian(m) {
     for (let j=0;j<3;j++) {
       const a = 463+j*8.66, h = y+1.8*(j+1)
       const d = j%2===0 ? 1:-1, v = d===1?x+2:x+10
+      m.lights?.pool([v,a+7.1],h+.33,6.5,3.5,.83)
       m.solid([[v-2,a+8.64],[v+2,a+8.64],[v+d*1.6,a+.75]],h-1.93,h+.07,stone,'#719253')
       m.hedge([v,a+7.9],[v+d*1.3,a+3],h+.08,.67,j!==1)
     }
