@@ -278,7 +278,7 @@ function planKitchen(upper,plan,counters,f,special,standalone) {
   let hood=false
   for (const {item,rings:[points]} of counters) {
     if (item[5]!=='wall') continue
-    const {start,length,vertical,back,side}=cabinetRun(points,item[6])
+    const {start,length,vertical,back,side,depth}=cabinetRun(points,item[6])
     const face={vertical,axis:back,side}
     const [x,z,w,d]=envelope(points)
     const hasHob=hx>x && hx<x+w && hz>z && hz<z+d
@@ -292,12 +292,25 @@ function planKitchen(upper,plan,counters,f,special,standalone) {
     // Leave a reveal narrower than the cabinet depth clear for a flap
     // door, in particular the 150 mm between the window and hood in 99.
     const minWidth=special?.flap?364:100
+    // A stepped jamb can move the back of the counter into the room.
+    // Mount each cabinet and its light on the corresponding back edge.
+    const along=vertical?1:0
+    function mounted(a,b) {
+      for (const [i,p] of points.entries()) {
+        const q=points[(i+1)%points.length]
+        const axis=p[1-along]
+        if (axis!==q[1-along] || (axis-back)*side+364>depth) continue
+        const from=Math.max(a,Math.min(p[along],q[along]))
+        const to=Math.min(b,Math.max(p[along],q[along]))
+        if (to-from>=minWidth) upperRun(upper,f,{...face,axis},from,to,special)
+      }
+    }
     let cursor=start
     for (const [a,b] of [...breaks.sort(([a],[b])=>a-b),[start+length,Infinity]]) {
       if (cursor>=start+length) break
       const end=Math.min(start+length,a)
       if (end-cursor>=minWidth && !(bare && center>=cursor && center<=end))
-        upperRun(upper,f,face,cursor,end,special)
+        mounted(cursor,end)
       cursor=Math.max(cursor,b)
     }
     if (!standalone && hasHob && !openings.some(o=>o.start<center+380 && o.end>center-380)) {

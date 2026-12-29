@@ -74,6 +74,12 @@ function boxLights(roof,plan,faces) {
   const ceiling=ceilingHeightFor(plan)
   const runs=[]
   function install(face,offset) {
+    // The wall-side channel runs back to the finish. Keep the curtain
+    // pocket open along the windows.
+    if (face.art || face.sofa) {
+      const finish=face.art?9:2
+      cover(roof,face,ceiling-10,10,offset-finish,p.trim,finish)
+    }
     cover(roof,face,ceiling-24,24,18,p.trim,offset+20)
     cover(roof,face,ceiling-13,13,22,strip,offset)
     const [x,z,w,d]=facing(face,face.start,face.end-face.start,0,offset+11)

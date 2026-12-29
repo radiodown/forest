@@ -109,7 +109,7 @@ export function lampRig(renderer,uniforms) {
     Object.assign(scene,{background,overrideMaterial})
     uniforms.lampShadow.value=target.depthTexture
     bounce??=bounceVolume(plan)
-    bounce.bake(shown.filter(lamp=>lamp.on!==false),model.blocked)
+    bounce.bake(shown.filter(lamp=>lamp.on!==false),model.blocked,model.wallBlocked)
     uniforms.lampBounce.value=bounce.texture
   }
   return {update,release() {
@@ -135,7 +135,7 @@ function bounceVolume(plan) {
   const data=new Uint8Array(nx*ny*nz*4)
   const texture=new Data3DTexture(data,nx,ny,nz)
   texture.magFilter=texture.minFilter=LinearFilter
-  function bake(lamps,blocked) {
+  function bake(lamps,blocked,wallBlocked) {
     data.fill(0)
     const spots=[]
     for (const {at,aim,lumens,kelvin,outer} of lamps) {
@@ -153,8 +153,16 @@ function bounceVolume(plan) {
         for (let q=0;q<3;q++) d[q]/=l
         let far=180
         const to=k=>[at[0]+d[0]*k,at[1]+d[1]*k,at[2]+d[2]*k]
-        while (far<6000 && to(far)[1]>0 && to(far)[1]<height && !blocked(to(far-60),to(far),0)) far+=60
+        // Skip the shade, but still check for a wall next to the bulb.
+        let previous=at
+        while (far<6000) {
+          const end=to(far)
+          if (end[1]<=0 || end[1]>=height || wallBlocked(previous,end) || blocked(to(far-60),end,0)) break
+          previous=end
+          far+=60
+        }
         const spot=to(far-150)
+        if (far===180 && wallBlocked(at,spot)) continue
         spots.push({at:spot,power:lumens/7*.42/roomLux/Math.PI,tone})
       }
     }
@@ -166,7 +174,7 @@ function bounceVolume(plan) {
       let r=0,g=0,b=0
       for (const {at,power,tone} of spots) {
         const d2=((at[0]-from[0])**2+(at[1]-from[1])**2+(at[2]-from[2])**2)*1e-6
-        if (d2>42) continue
+        if (d2>42 || wallBlocked(from,at)) continue
         const e=power/(d2+.55)*(1-d2/42)*(d2>.05 && blocked(from,at,120) ? .10 : 1)
         r+=e*tone.r; g+=e*tone.g; b+=e*tone.b
       }
@@ -223,6 +231,8 @@ export const lampShader=/* glsl */ `
       if (c<=lampCone[i].y) continue;
       float facing=dot(n,l);
       if (facing<=0.) continue;
+      // A close wall can be inside the shadow camera's near plane.
+      if (d2<.36 && shadowed(p+.016*n,lampAt[i])) continue;
       float beam=smoothstep(lampCone[i].y,lampCone[i].x,c)*mix(.55,1.,c);
       vec3 e=lampTone[i]*beam/(d2+.09)*lampReach(i,p,n);
       sum+=e*facing;

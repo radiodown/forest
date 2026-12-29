@@ -1,6 +1,5 @@
 import { airCassette } from './installedClimate.js'
 import { clad, cover, crownDrop, crownMolding, isRail, kitchenTiles, skirting } from './roomSurfaces.js'
-import { roomAt } from './movement.js'
 import { windowProfile } from '../plan/windowLayout.js'
 import { windowBay } from './windowBay.js'
 import { paint as p, batch } from './geometry.js'
@@ -9,7 +8,7 @@ import { doorLeaf } from './doorLeaf.js'
 import { slidingDoor } from './slidingDoor.js'
 import { entryCloser, installedServices } from './installedServices.js'
 import { trayCeiling } from './ceiling.js'
-import { ceilingHeightFor } from '../plan/ceilingLayout.js'
+import { ceilingHeightFor, ceilingSpace } from '../plan/ceilingLayout.js'
 import { furnishedOpening, pantryProjection } from '../plan/paidOptions.js'
 import { openingCenter } from '../plan/wallGeometry.js'
 import { jambBounds, openingSides } from '../plan/doors.js'
@@ -26,7 +25,7 @@ export function openingProfile(o,plan) {
   return [0,(o.kind==='door' && length<800 && !o.paired) || o.axis===3080 || o.axis===1745 ? 2200 : 2300]
 }
 
-function portals(layers,plan,f) {
+function portals(layers,plan,f,blockers) {
   const ceiling=ceilingHeightFor(plan)
   const {base,upper} = layers
   const doors = [], windows = []
@@ -38,6 +37,9 @@ function portals(layers,plan,f) {
     const jambDepth=jambEnd-jambStart
     const mid=(a+b)/2
     const [sill,lintel]=openingProfile(o,plan)
+    const span=vertical?[jambStart,a,jambDepth,b-a]:[a,jambStart,b-a,jambDepth]
+    if (sill) blockers.push([...span,0,sill])
+    if (lintel<ceiling) blockers.push([...span,lintel,ceiling])
     const adj=[]
     let interior
     for (const {room,sign,face} of openingSides(plan,o)) {
@@ -80,6 +82,7 @@ function portals(layers,plan,f) {
     const panelTop=ceiling-crownDrop
     panel(upper,a,jambStart,width,jambDepth,head,ceiling-head,p.wall)
     if (kind==='cabinet') {
+      blockers.push(span)
       const face=axis+depth/2
       panel(base,a,face-19,width,19,0,65,p.dark)
       // Back the reveal so the hallway cupboard never opens into the pantry.
@@ -105,6 +108,7 @@ function portals(layers,plan,f) {
     }
     panel(upper,a,jambStart-12,width,jambDepth+24,head-40,45,door)
     for (const j of [a,b-35]) {
+      blockers.push(vertical?[jambStart,j,jambDepth,35]:[j,jambStart,35,jambDepth])
       panel(base,j,jambStart-10,35,jambDepth+20,0,cut,stile)
       panel(upper,j,jambStart-10,35,jambDepth+20,cut,head-cut,stile)
     }
@@ -113,6 +117,7 @@ function portals(layers,plan,f) {
       panel(base,b-96,axis-26,60,52,0,cut,stile)
       panel(upper,b-96,axis-26,60,52,cut,head-cut,stile)
       base.block(...toBox(b-96,axis-26,60,52))
+      blockers.push(toBox(b-96,axis-26,60,52))
       continue
     }
     if (kind==='door' && !o.paired && !o.exterior) {
@@ -186,6 +191,7 @@ function portals(layers,plan,f) {
       group.block(...toBox(t,n,w,d))
     }
     if (o.exterior) {
+      blockers.push(span)
       // The HDC entry door has a graphite panel and a contrasting lock rail.
       // Exterior equipment-room doors stay fixed without the entry lock.
       const entry=adj.some(r=>r.endsWith('현관'))
@@ -217,7 +223,8 @@ function portals(layers,plan,f) {
       leaf(closed,false,false,closedGlass)
       leaf(openLow,true,true)
       leaf(closedLow,false,true)
-      doors.push({open,closed,openLow,closedLow,openGlass,closedGlass,rooms:adj,at:openingCenter(o)})
+      doors.push({open,closed,openLow,closedLow,openGlass,closedGlass,rooms:adj,at:openingCenter(o),
+        closedSpan:toBox(a,axis-17,width,34),head})
     }
   }
   return {doors,windows}
@@ -225,6 +232,7 @@ function portals(layers,plan,f) {
 
 export function structure(layers,plan,f,faces) {
   const ceiling=ceilingHeightFor(plan)
+  const blockers=[]
   const {base,upper,slice} = layers
   base.polygon(plan.frame.points,-180,178,'#857467')
   base.polygon(plan.frame.points,-2,2,f.wood)
@@ -242,6 +250,7 @@ export function structure(layers,plan,f,faces) {
     const [x,z,w,d]=solid.box
     slice.box(x,z,0,w,d,cut,p.wall)
     const rail=isRail(plan,solid)
+    blockers.push(rail?[x,z,w,d,0,cut+35]:solid.box)
     upper.box(x,z,0,w,d,rail?cut:ceiling,p.wall)
     if (rail) upper.box(x-1,z-1,cut,w+2,d+2,35,p.steel)
     slice.box(x,z,cut,w,d,16,cap)
@@ -251,20 +260,29 @@ export function structure(layers,plan,f,faces) {
     base.polygon(ring,0,cut,p.wall)
     slice.polygon(ring,cut,16,cap)
     upper.polygon(ring,cut,ceiling-cut,p.wall)
+    const start=base.occluders.length
     base.footprint(ring,cut)
+    for (const [[x,,z],[r,,b]] of base.occluders.slice(start)) {
+      blockers.push([x,z,r-x,b-z])
+      upper.occluders.push([[x,cut,z],[r,ceiling,b]])
+    }
   }
   base.occluders.push([[-300,-180,0],[plan.width,0,plan.height]])
-  return portals(layers,plan,f)
+  return {...portals(layers,plan,f,blockers),blockers}
 }
 
 // Selected ceiling packages replace the corresponding standard lights.
 function roomLights(roof,plan,faces) {
   const ceiling=ceilingHeightFor(plan)
-  for (const {room,x,y:z,width,height} of plan.rooms) {
+  const space=ceilingSpace(plan,plan.installation.air,plan.installation.ceiling)
+  for (const r of plan.rooms) {
+    const {room,x,y:z,width,height}=r
     if (plan.installation.ceiling.some(o=>o.room===room && !['fan','diffuser','sensor'].includes(o.kind))) continue
-    function panel(w,d,dx=0,dz=0) {
-      roof.box(x+dx-w/2,z+dz-d/2,ceiling-40,w,d,42,'#d6d6d4',12)
-      roof.box(x+dx-w/2+14,z+dz-d/2+14,ceiling-42,w-28,d-28,6,p.glow)
+    function panel(w,d,cx=x,cz=z) {
+      const at=space.place(r,cx,cz,w,d)
+      if (!at) return
+      roof.box(at.x-w/2,at.z-d/2,ceiling-40,w,d,42,'#d6d6d4',12)
+      roof.box(at.x-w/2+14,at.z-d/2+14,ceiling-42,w-28,d-28,6,p.glow)
     }
     if (room.includes('실외기실')) {
       const face=faces.filter(f=>f.room===room && !f.rail).sort((a,b)=>b.end-b.start-a.end+a.start)[0]
@@ -274,21 +292,22 @@ function roomLights(roof,plan,faces) {
       cover(roof,{...face,start:m-74,end:m+74},1856,193,44,p.glow)
     } else if (room.startsWith('욕실')) {
       const lamp=bathPanel(plan.installation.vanities.find(c=>c.room===room && c.main))
-      panel(lamp.w,lamp.d,lamp.x-x,lamp.z-z)
+      panel(lamp.w,lamp.d,lamp.x,lamp.z)
     } else if (room==='파우더룸') {
       if (width>height) panel(Math.min(width*.6,1100),98)
       else panel(98,Math.min(height*.6,1100))
     } else if (/발코니|다용도실|팬트리|드레스룸|주방|복도|조리대|수납/.test(room)) {
       const balcony=/발코니|다용도실/.test(room)
-      const r=balcony?140:room.includes('팬트리')?88:75
+      const radius=balcony?140:room.includes('팬트리')?88:75
       const h=balcony?64:14
       const count=Math.max(1,Math.floor(Math.max(width,height)/1250))
       for (let i=0;i<count;i++) {
         const u=(i-(count-1)/2)*1160
         const a=x+(width>height?u:0), b=z+(width>height?0:u)
-        if (u && roomAt(plan,a,b)!==room) continue
-        roof.round(a,b,ceiling-h,r,h,p.trim)
-        roof.round(a,b,ceiling-h-2,r*(balcony ? .94 : .75),4,p.glow)
+        const at=space.place(r,a,b,2*radius,2*radius)
+        if (!at) continue
+        roof.round(at.x,at.z,ceiling-h,radius,h,p.trim)
+        roof.round(at.x,at.z,ceiling-h-2,radius*(balcony ? .94 : .75),4,p.glow)
       }
     } else {
       const w=room.endsWith('현관')?320:600

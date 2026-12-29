@@ -6,13 +6,13 @@ import { ceilingHeightFor } from '../plan/ceilingLayout.js'
 // direction weighted by the light from all windows, and its diffuse energy.
 // The same volume serves ceilings, walls, floors and reflected cameras.
 // Pools of sunshine on the floor act as further sources that face up.
-export function daylightVolume(plan,pools=[]) {
+export function daylightVolume(plan,pools=[],ny=6) {
   const height=ceilingHeightFor(plan)
   const extent=new Vector3(plan.width,height,plan.height).multiplyScalar(.001)
   // Keep roughly 20 cm spacing in typical homes and bound the work in
   // wide penthouses. The lighting is much smoother than the shadow field.
   const spacing=Math.max(200,Math.sqrt(plan.width*plan.height/4800))
-  const nx=Math.ceil(plan.width/spacing), nz=Math.ceil(plan.height/spacing), ny=6
+  const nx=Math.ceil(plan.width/spacing), nz=Math.ceil(plan.height/spacing)
   const data=new Uint8Array(nx*ny*nz*4)
   const texture=new Data3DTexture(data,nx,ny,nz)
   texture.magFilter=texture.minFilter=LinearFilter
@@ -32,7 +32,7 @@ export function daylightVolume(plan,pools=[]) {
     lights.push({x,y:0,z,area:strength*.34,pool:true,left,right})
   }
   const sum=new Float32Array(4*ny)
-  function bake(blocked) {
+  function bake(blocked,wallBlocked) {
     const from=[0,Math.min(1550,height*.65),0]
     for (let iz=0;iz<nz;iz++) for (let ix=0;ix<nx;ix++) {
       from[0]=(ix+.5)*plan.width/nx
@@ -43,8 +43,11 @@ export function daylightVolume(plan,pools=[]) {
         const r2=dx*dx+dz*dz
         if (r2>49) continue
         // Two samples across the glazing soften shadows at a doorway.
-        // Reuse the occupancy field, excluding the window frame itself.
-        const visibility=1-.44*Number(blocked(from,light.left,350))-.44*Number(blocked(from,light.right,350))
+        // Only the furniture grid needs clearance around the window frame.
+        const left=wallBlocked?.(from,light.left) || blocked(from,light.left,350)
+        const right=wallBlocked?.(from,light.right) || blocked(from,light.right,350)
+        if (left && right) continue
+        const visibility=left || right ? .5 : 1
         const face=light.pool ? 1 : Math.abs(light.vertical?dx:dz)/Math.sqrt(.25+r2)
         const energy=light.area*visibility*(.24+.76*face)*Math.min(1,(49-r2)/20)
         for (let iy=0;iy<ny;iy++) {

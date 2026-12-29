@@ -61,18 +61,45 @@ export function ceilingTrays(plan) {
   return trays
 }
 
+// A room can extend to the centre of a doorway, even though the lintel
+// occupies the full wall depth. Check the whole fixture, including its trim.
+export function ceilingSpace(plan,air,fixtures) {
+  const obstacles=[...air,...fixtures.filter(o=>o.kind!=='sensor')]
+  for (const {kind,vertical,axis,start,end,depth} of plan.geometry.openings) {
+    if (kind==='gap') continue
+    const mid=(start+end)/2
+    obstacles.push(vertical?{x:axis,z:mid,w:depth,d:end-start}:{x:mid,z:axis,w:end-start,d:depth})
+  }
+  for (const {item:[kind,x,z,w,d,id]} of plan.fittings) {
+    if (kind==='fridge' || id==='tall' || (kind==='counter' && id==='wall'))
+      obstacles.push({x:x+w/2,z:z+d/2,w,d})
+  }
+  function place(room,x,z,w,d,reserve=true) {
+    for (let radius=0;radius<=1000;radius+=50) {
+      const candidates=radius?[[x,z+radius],[x,z-radius],[x+radius,z],[x-radius,z]]:[[x,z]]
+      for (const [a,b] of candidates) {
+        if (!fits(room,a,b,w+50,d+50)) continue
+        if (obstacles.some(o=>Math.abs(o.x-a)<(w+o.w)/2+65 && Math.abs(o.z-b)<(d+o.d)/2+65)) continue
+        const at={x:a,z:b,w,d}
+        if (reserve) obstacles.push(at)
+        return at
+      }
+    }
+  }
+  return {place,obstacles}
+}
+
 export function ceilingLayout(plan,air,cabinets,trays=ceilingTrays(plan)) {
   const s=plan.selection
   const lamps=[...trays]
-  const obstacles=[...air,...trays]
-  const add=entry=>{ lamps.push(entry); obstacles.push(entry) }
+  const space=ceilingSpace(plan,air,trays)
   const table=trays.find(t=>t.room==='주방')
   if (table) {
     const count=dining[plan.key][4]
     const vertical=['192','197'].includes(plan.key)
     for (let i=0;i<count;i++) {
       const offset=(i-(count-1)/2)*(vertical?table.d:table.w)/(count+1)
-      add({kind:'surface',room:table.room,w:100,d:100,
+      lamps.push({kind:'surface',room:table.room,w:100,d:100,
         x:table.x+(vertical?0:offset),z:table.z+(vertical?offset:0)})
     }
   }
@@ -87,14 +114,8 @@ export function ceilingLayout(plan,air,cabinets,trays=ceilingTrays(plan)) {
     const bedroom=/^(침실 [1-4]|멀티룸|스터디룸|알파룸)$/.test(room)
     const long=width>height
     function place(kind,w,d,dx=0,dz=0) {
-      const offsets=[[0,0],[0,320],[0,-320],[345,0],[-345,0],[0,615],[0,-615],[610,0],[-610,0]]
-      for (const [a,b] of offsets) {
-        const cx=x+dx+a,cz=z+dz+b
-        if (!fits(r,cx,cz,w+50,d+50)) continue
-        if (obstacles.some(o=>Math.abs(o.x-cx)<(w+o.w)/2+65 && Math.abs(o.z-cz)<(d+o.d)/2+65)) continue
-        add({kind,room,x:cx,z:cz,w,d})
-        return
-      }
+      const at=space.place(r,x+dx,z+dz,w,d)
+      if (at) lamps.push({kind,room,...at})
     }
     if (s.lightBedroom && bedroom) {
       const size=room==='침실 1'?650:500
@@ -107,7 +128,7 @@ export function ceilingLayout(plan,air,cabinets,trays=ceilingTrays(plan)) {
       if (s.lightBath) lamps.push(vanityLight(cabinet))
       if (s.fan) {
         const panel=bathPanel(cabinet)
-        obstacles.push(panel)
+        space.obstacles.push(panel)
         const shift=cabinet.side*560
         const {width,depth}=bathFan
         place('fan',cabinet.transposed?width:depth,cabinet.transposed?depth:width,
@@ -117,8 +138,21 @@ export function ceilingLayout(plan,air,cabinets,trays=ceilingTrays(plan)) {
     if ((s.downlight && (entry || room==='복도' || kitchen || room.includes('조리대'))) || dressing) {
       const span=Math.max(width,height)
       const count=Math.max(1,Math.round(span/1180))
+      let pitch=span/count, start=-(count-1)*pitch/2
+      // Redistribute a straight row when a tall cabinet cuts off one end.
+      if (kitchen && !table && count>2) {
+        const endAt=u=>space.place(r,long?x+u:x,long?z:z+u,100,100,false)
+        const a=endAt(start), b=endAt(-start)
+        if (a && b && (long?a.z===z && b.z===z:a.x===x && b.x===x)) {
+          const step=(long?b.x-a.x:b.z-a.z)/(count-1)
+          if (step>=500) {
+            start=long?a.x-x:a.z-z
+            pitch=step
+          }
+        }
+      }
       for (let i=0;i<count;i++) {
-        const u=(i-(count-1)/2)*span/count
+        const u=start+i*pitch
         place('spot',100,100,long?u:0,long?0:u)
       }
     }

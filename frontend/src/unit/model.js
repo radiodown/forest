@@ -46,7 +46,8 @@ export function buildModel(plan,sheets=finishSheets()) {
   const kitchenLights=fittings(layer,plan,f,faces)
   const sockets=electrical(layer('electrical'),plan,faces)
   const controls=equipment(layer('equipment'),plan,faces,sockets)
-  const surface = surfaceMaterial(plan,sheets,{boxLights,kitchenLights,controls,ceilingLamps,taskLamps})
+  const surface = surfaceMaterial(plan,sheets,{boxLights,kitchenLights,controls,ceilingLamps,taskLamps,
+    blockers:portals.blockers})
   const root = new Group()
   if (plan.mirrored) {
     root.scale.x = -1
@@ -82,7 +83,8 @@ export function buildModel(plan,sheets=finishSheets()) {
       pieces.push({id,level,mesh})
     }
   }
-  const doors = portals.doors.map(({open,closed,openLow,closedLow,openGlass,closedGlass,rooms,at,screen})=>({
+  const doors = portals.doors.map(({open,closed,openLow,closedLow,openGlass,closedGlass,rooms,at,screen,closedSpan,head})=>({
+    closedSpan,head,
     open:attach(open),closed:attach(closed),openLow:attach(openLow),closedLow:attach(closedLow),isOpen:true,rooms,at,screen,
     openGlass:openGlass ? attach(openGlass,screen?screenGlass:clearGlass) : null,
     closedGlass:closedGlass ? attach(closedGlass,screen?screenGlass:clearGlass) : null,
@@ -119,7 +121,7 @@ export function buildModel(plan,sheets=finishSheets()) {
     }
     for (const part of root.children) if (part.visible)
       obstacles.push(...part.userData.obstacles)
-    surface.update(root.children)
+    surface.update(root.children,doors)
   }
   function show({inside=false,layout=drawing,cutaway=true}={}) {
     if (selection!==layout.finishes) {
@@ -182,7 +184,7 @@ export function buildModel(plan,sheets=finishSheets()) {
     // mesh transforms. The fixed outer window still blocks the whole bay.
     for (const bounds of frame.userData.occluders)
       for (const point of bounds) point[i]+=delta
-    surface.update(root.children)
+    surface.update(root.children,doors)
   }
   function toggleDoor(door,eye) {
     const next = door.isOpen ? door.closed : door.open
@@ -201,7 +203,7 @@ export function buildModel(plan,sheets=finishSheets()) {
   }
   function lookThrough(open) { windowGlass.opacity=open ? .05 : clearGlass.opacity }
   return {root,furnish,decorate:surface.decorate,doors,windows,lookThrough,sashes,sockets,controls,obstacles,show,pickPanel,pickDoor,toggleDoor,toggleSash,dispose,
-    blocked:surface.blocked, lighting:surface.lighting,
+    blocked:surface.blocked, wallBlocked:surface.wallBlocked, lighting:surface.lighting,
     // Changes with anything that shows, hides, moves or repaints a surface.
     get revision() { return revision }}
 }
