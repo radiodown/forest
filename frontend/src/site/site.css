@@ -272,7 +272,7 @@
   }
 }
 @media (max-width: 680px), (pointer: coarse) and (max-height: 540px) {
-  .site-viewer, .complex-view {
+  .site-viewer, .complex-view:not([hidden]) {
     position: relative;
     display: grid;
     grid-template: minmax(0,1fr) auto / minmax(0,1fr);

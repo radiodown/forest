@@ -290,6 +290,25 @@ test.describe('터치 기기',()=>{
   })
 })
 
+// The phone layout sets a display of its own, which must not outdo `hidden`.
+for (const [name,viewport] of [['세로',{width:390,height:844}],['가로',{width:844,height:390}]])
+  test.describe('휴대폰 '+name,()=>{
+    test.use({viewport,isMobile:true,hasTouch:true})
+    test('단지 3D를 떠나면 고른 탭만 화면에 남는다',async({page})=>{
+      const {site,open,finished}=await start(page,['plan-84B','unit-84B'])
+      const workspace=page.locator('#workspace')
+      const shown=workspace.locator(':scope > :visible')
+      for (const [id,view] of [['plan-84B','plan-view'],['overview','site-plan-panel'],['unit-84B','unit-view']]) {
+        await open('site-3d')
+        await finished(site)
+        await expect(shown).toHaveClass(['complex-view'])
+        await open(id)
+        await expect(shown).toHaveClass([view])
+        expect((await shown.boundingBox()).y).toBe((await workspace.boundingBox()).y)
+      }
+    })
+  })
+
 test('숨은 동안 브라우저가 그래픽 메모리를 회수해도 돌아오면 다시 만든다',async({page})=>{
   const app=await start(page,['unit-84A'])
   const {site,home,room,open,finished}=app
